@@ -2,11 +2,10 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.security.KeyStore;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.sql.PreparedStatement;
 
 public class Main {
     public static void main(String[] args) {
@@ -58,56 +57,48 @@ public class Main {
         panel.add(btn);
         btn.setBackground(Color.green);
 
-//        JLabel paldies = new JLabel("paldies");
-//        paldies.setBounds(65, 185, 80, 25);
-//        panel.add(paldies);
-//        paldies.setBackground(Color.GREEN);
-//        paldies.setVisible(true);
+        JLabel paldies = new JLabel("");
+        paldies.setBounds(20, 185, 200, 25);
+        panel.add(paldies);
 
 
         btn.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent actionEvent) {
 
-                String vaVal = vardsTextField.getText();
-                String pasVal = paroleTextField.getText();
+                String vards = vardsTextField.getText().trim();
+                String password = new String(paroleTextField.getPassword());
+
+                if (vards.isEmpty() || password.isEmpty()) {
+                    paldies.setForeground(Color.RED);
+                    paldies.setText("Aizpildi visus laukus");
+                    return;
+                }
 
                     try {
                         String DB = "jdbc:mysql://localhost:3306/registrs";
                         String USER = "root";
                         String PASS = "Kirzaka112";
                         Connection conn = DriverManager.getConnection(DB, USER, PASS);
-                        Statement stmt = conn.createStatement();
-
-
-
-
-
-
-
-                        String vards = vardsTextField.getText();
-                        String password = paroleTextField.getText();
-
-                        String register = "INSERT INTO users (username, password) VALUES ('"+ vards + "','"+ password +"')";
-
-
-
-
-                        stmt.executeUpdate(register);
-
-
-
-
+                        PreparedStatement stmt = conn.prepareStatement(
+                                "INSERT INTO users (username, password) VALUES (?, ?)");
+                        stmt.setString(1, vards);
+                        stmt.setString(2, password);
+                        stmt.executeUpdate();
                         conn.close();
-//                        paldies.setVisible(true);
-//
-//                        paldies.setText("Paldies");
+
+                        paldies.setForeground(new Color(0, 128, 0));
+                        paldies.setText("Paldies");
+                        vardsTextField.setText("");
+                        paroleTextField.setText("");
 
                     }
 
                     catch (SQLException e) {
 
                         e.printStackTrace();
+                        paldies.setForeground(Color.RED);
+                        paldies.setText("Kļūda saglabājot");
 
                     }
                 }
