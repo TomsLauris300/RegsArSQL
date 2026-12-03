@@ -1,0 +1,79 @@
+{
+  "clipsDir": "clips",
+
+  "overlay": {
+    "mode": "overlay",
+    "reactionLayout": "pip",
+    "menuTitle": "Gift reactions",
+    "showMenu": true,
+    "showLeaderboard": true,
+    "leaderboardSize": 3,
+    "showGoal": true,
+    "showBattle": true,
+    "accent": "#ff2d6f"
+  },
+  "baseLoop": { "src": "base_loop.mp4", "durationMs": 8000 },
+
+  "tiers": [
+    { "id": "spark",  "label": "Spark",     "minCoins": 1,    "menuIcon": "🌹", "menuText": "quick spark",          "caption": "{users} ✨ {gift} x{count}",
+      "clips": [{ "src": "t1_spark_a.mp4", "durationMs": 3000 }, { "src": "t1_spark_b.mp4", "durationMs": 3000 }] },
+    { "id": "pop",    "label": "Pop",       "minCoins": 10,   "menuIcon": "🍩", "menuText": "pop reaction",         "caption": "{users} 🎉 {gift} x{count}",
+      "clips": [{ "src": "t2_pop_a.mp4", "durationMs": 5000 }, { "src": "t2_pop_b.mp4", "durationMs": 5000 }] },
+    { "id": "wow",    "label": "Wow",       "minCoins": 99,   "menuIcon": "💖", "menuText": "big wow",              "caption": "WOW {users}! {gift} x{count}",
+      "clips": [{ "src": "t3_wow_a.mp4", "durationMs": 8000 }, { "src": "t3_wow_b.mp4", "durationMs": 8000 }] },
+    { "id": "big",    "label": "Big",       "minCoins": 500,  "menuIcon": "🔫", "menuText": "full reaction",        "caption": "🔥 {users} — {gift}! 🔥", "mergeable": false,
+      "clips": [{ "src": "t4_big_a.mp4", "durationMs": 12000 }] },
+    { "id": "huge",   "label": "Huge",      "minCoins": 1000, "menuIcon": "🌌", "menuText": "huge show",            "caption": "🌌 {users} sent {gift}! 🌌", "mergeable": false,
+      "clips": [{ "src": "t5_huge_a.mp4", "durationMs": 18000 }] },
+    { "id": "legend", "label": "Legendary", "minCoins": 5000, "menuIcon": "🦁", "menuText": "legendary event",      "caption": "👑 LEGEND {users} 👑", "mergeable": false, "interrupt": true,
+      "clips": [{ "src": "t6_legend_a.mp4", "durationMs": 25000 }] }
+  ],
+
+  "gifts": {},
+
+  "goal": {
+    "label": "Community goal",
+    "targetCoins": 1000,
+    "growBy": 1.5,
+    "caption": "GOAL REACHED — thank you all!",
+    "clips": [{ "src": "goal_reached.mp4", "durationMs": 10000 }]
+  },
+
+  "battle": {
+    "enabled": true,
+    "durationSec": 180,
+    "teams": [
+      { "name": "RED",  "color": "#c1121f", "keyword": "!red",  "gifts": ["Rose"],      "winClips": [{ "src": "battle_win_red.mp4",  "durationMs": 8000 }] },
+      { "name": "BLUE", "color": "#0353a4", "keyword": "!blue", "gifts": ["TikTok"],    "winClips": [{ "src": "battle_win_blue.mp4", "durationMs": 8000 }] },
+      { "name": "GOLD", "color": "#b08900", "keyword": "!gold", "gifts": ["Ice Cream Cone"], "winClips": [{ "src": "battle_win_gold.mp4", "durationMs": 8000 }] }
+    ],
+    "tieClips": [{ "src": "battle_tie.mp4", "durationMs": 6000 }]
+  },
+
+  "social": {
+    "follow": { "cooldownMs": 20000, "caption": "{users} followed — welcome!", "clips": [{ "src": "follow_thanks.mp4", "durationMs": 3000 }] },
+    "likes":  { "every": 1000, "cooldownMs": 30000, "caption": "1,000 likes! Thank you!", "clips": [{ "src": "likes_goal.mp4", "durationMs": 4000 }] }
+  },
+
+  "queue": { "maxLength": 40, "agingMs": 45000, "gapMs": 300 },
+
+  "currency": {
+    "usdPerCoin": 0.0133,
+    "coinsPerJewel": 2,
+    "coinsPerGiftedMembership": 375,
+    "rates": { "EUR": 1.08, "GBP": 1.27, "CAD": 0.73, "AUD": 0.66, "BRL": 0.18, "MXN": 0.055, "INR": 0.012, "JPY": 0.0067, "PLN": 0.25 }
+  },
+
+  "sources": {
+    "tiktok":  { "enabled": false, "username": "your_tiktok_username" },
+    "youtube": { "enabled": false, "videoId": "YOUR_LIVE_VIDEO_ID", "minPollMs": 8000 }
+  },
+
+  "giftCatalog": [
+    { "name": "Rose", "coins": 1 }, { "name": "TikTok", "coins": 1 }, { "name": "Ice Cream Cone", "coins": 1 },
+    { "name": "Finger Heart", "coins": 5 }, { "name": "Rosa", "coins": 10 }, { "name": "Perfume", "coins": 20 },
+    { "name": "Doughnut", "coins": 30 }, { "name": "Hand Hearts", "coins": 100 }, { "name": "Corgi", "coins": 299 },
+    { "name": "Money Gun", "coins": 500 }, { "name": "Galaxy", "coins": 1000 }, { "name": "Whale diving", "coins": 2150 },
+    { "name": "Lion", "coins": 29999 }, { "name": "Super Chat $5", "coins": 376 }
+  ]
+}

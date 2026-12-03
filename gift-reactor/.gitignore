@@ -1,0 +1,4 @@
+node_modules/
+config.json
+clips/*.mp4
+clips/*.webm

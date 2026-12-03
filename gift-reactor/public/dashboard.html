@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>gift-reactor dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; --bg: #0f1115; --card: #181b22; --line: #2a2f3a; --muted: #8a93a6; --accent: #ff2d6f; --ok: #3ecf8e; --warn: #f5a524; --err: #f25f5c; }
+  @media (prefers-color-scheme: light) { :root { --bg: #f4f5f8; --card: #fff; --line: #e3e6ec; --muted: #687083; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  .pill { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; }
+  .pill.connected { border-color: var(--ok); color: var(--ok); } .pill.error, .pill.disconnected { border-color: var(--err); color: var(--err); } .pill.connecting, .pill.warn { border-color: var(--warn); color: var(--warn); }
+  main { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr) 300px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; } .stat span { color: var(--muted); font-size: 12px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; cursor: pointer; }
+  button:hover { border-color: var(--accent); } button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .gifts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .gifts button small { color: var(--muted); margin-left: 4px; }
+  input, select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: transparent; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  ol, ul { margin: 0; padding-left: 20px; } li { margin: 2px 0; }
+  .now { font-size: 16px; font-weight: 600; } .muted { color: var(--muted); }
+  #log { max-height: 320px; overflow: auto; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  #log .warn { color: var(--warn); } #log .goal, #log .battle { color: var(--accent); }
+  iframe { width: 100%; aspect-ratio: 9/16; border: 1px solid var(--line); border-radius: 12px; background: repeating-conic-gradient(#2224 0 25%, #0000 0 50%) 0 0/24px 24px; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--line); margin-right: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎁 gift-reactor</h1>
+  <span class="pill" id="wsPill">server: connecting</span>
+  <span id="sources"></span>
+  <span style="flex:1"></span>
+  <button id="pause">Pause reactions</button>
+  <button id="skip">Skip clip</button>
+  <button id="clear">Clear queue</button>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Session</h2>
+      <div class="stats">
+        <div class="stat"><b id="sCoins">0</b><span>coins received</span></div>
+        <div class="stat"><b id="sEarn">$0</b><span>est. creator payout</span></div>
+        <div class="stat"><b id="sGifters">0</b><span>unique gifters</span></div>
+        <div class="stat"><b id="sGifts">0</b><span>gifts</span></div>
+        <div class="stat"><b id="sPlayed">0</b><span>reactions played</span></div>
+        <div class="stat"><b id="sMerged">0 / 0</b><span>merged / dropped</span></div>
+      </div>
+    </section>
+    <section>
+      <h2>Now playing</h2>
+      <div class="now" id="now">—</div>
+      <h2 style="margin-top:14px">Queue (<span id="qLen">0</span>)</h2>
+      <ol id="queue"></ol>
+    </section>
+    <section>
+      <h2>Activity</h2>
+      <div id="log"></div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Simulate a gift</h2>
+      <div class="row"><label>Viewer <input id="simUser" value="TestViewer" size="14"></label><label>× <input id="simCount" type="number" value="1" min="1" style="width:64px"></label></div>
+      <div class="gifts" id="giftButtons" style="margin-top:10px"></div>
+      <div class="row">
+        <input id="customName" placeholder="custom gift name" size="14">
+        <input id="customCoins" type="number" placeholder="coins" style="width:90px">
+        <button id="customSend">Send</button>
+      </div>
+      <div class="row">
+        <button data-social="follow">Follow</button><button data-social="share">Share</button><button data-social="like">+1000 likes</button>
+        <button id="burst">Burst test (25 random gifts)</button>
+      </div>
+      <div class="row" id="battleRow" hidden>
+        <input id="chatText" placeholder="chat e.g. !red" size="12"><button id="chatSend">Send chat</button><button id="endBattle">End battle round</button>
+      </div>
+    </section>
+    <section>
+      <h2>Top gifters</h2>
+      <ol id="leader"></ol>
+    </section>
+    <section>
+      <h2>Tiers</h2>
+      <ul id="tiers"></ul>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Overlay preview</h2>
+      <iframe id="preview" title="overlay preview"></iframe>
+      <p class="muted">OBS / LIVE Studio: add a Browser Source with URL <code id="ovUrl"></code>, size 1080×1920, and tick “Control audio via OBS”.</p>
+    </section>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const token = new URLSearchParams(location.search).get('token') || '';
+  const ovUrl = `${location.origin}/overlay.html`;
+  $('ovUrl').textContent = ovUrl;
+  $('preview').src = '/overlay.html?preview=1';
+  let ws, paused = false, catalog = [], usdPerCreatorCoin = 0.005; // ~1 diamond (=2 coins) ≈ $0.01 → ≈ $0.005 per coin gifted
+  const statuses = {};
+  const send = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+  function renderSources() {
+    $('sources').innerHTML = Object.values(statuses).map((s) => `<span class="pill ${esc(s.state)}" title="${esc(s.message || '')}">${esc(s.source)}: ${esc(s.state)}</span>`).join(' ');
+  }
+  function addLog(e) {
+    const div = document.createElement('div');
+    div.className = e.kind || '';
+    div.textContent = `${new Date(e.t).toLocaleTimeString()}  ${e.text}`;
+    $('log').prepend(div);
+    while ($('log').childElementCount > 200) $('log').lastChild.remove();
+  }
+  const itemText = (i) => `<span class="tag">${esc(i.tierId)}</span>${esc(i.caption || `${i.users.join(', ')} — ${i.giftName || i.kind} ×${i.count}`)}${i.replay ? ' <span class="muted">(resumed)</span>' : ''}`;
+  function renderState(s) {
+    $('sCoins').textContent = s.stats.totalCoins.toLocaleString();
+    $('sEarn').textContent = '$' + (s.stats.totalCoins * usdPerCreatorCoin).toFixed(2);
+    $('sGifters').textContent = s.stats.uniqueGifters;
+    $('sGifts').textContent = s.stats.gifts;
+    $('sPlayed').textContent = s.stats.reactionsPlayed;
+    $('sMerged').textContent = `${s.stats.merged} / ${s.stats.dropped}`;
+    $('now').innerHTML = s.current ? itemText(s.current) : '<span class="muted">idle — waiting for gifts</span>';
+    $('qLen').textContent = s.queue.length;
+    $('queue').innerHTML = s.queue.map((i) => `<li>${itemText(i)}</li>`).join('');
+    $('leader').innerHTML = s.leaderboard.map((u) => `<li>${esc(u.name)} — ${u.coins} coins (${u.gifts} gifts)</li>`).join('') || '<li class="muted">no gifts yet</li>';
+    $('tiers').innerHTML = s.tiers.map((t) => `<li><b>${t.minCoins}+</b> ${esc(t.label)}${t.menuText ? ` <span class="muted">“${esc(t.menuText)}”</span>` : ''}</li>`).join('');
+    paused = s.paused;
+    $('pause').textContent = paused ? 'Resume reactions' : 'Pause reactions';
+    $('pause').classList.toggle('primary', paused);
+    $('battleRow').hidden = !s.battle;
+  }
+  function renderCatalog() {
+    $('giftButtons').innerHTML = catalog.map((g, i) => `<button data-i="${i}">${esc(g.name)}<small>${g.coins}</small></button>`).join('');
+  }
+  function sim(name, coins, user, count) {
+    send({ type: 'simulate', userName: user || $('simUser').value || 'TestViewer', giftName: name, unitCoins: coins, count: count || Number($('simCount').value) || 1 });
+  }
+
+  $('giftButtons').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { const g = catalog[b.dataset.i]; sim(g.name, g.coins); } });
+  $('customSend').onclick = () => sim($('customName').value || 'Custom', Number($('customCoins').value) || 1);
+  document.querySelectorAll('[data-social]').forEach((b) => b.onclick = () => send({ type: 'social', socialType: b.dataset.social, userName: $('simUser').value, likeCount: 1000 }));
+  $('burst').onclick = () => {
+    const names = ['Anna', 'Ben', 'Chloe', 'Dev', 'Emil', 'Fatima', 'Goran', 'Hana'];
+    for (let k = 0; k < 25; k++) {
+      // realistic skew: mostly 1-coin gifts, occasionally big ones
+      const r = Math.random();
+      const pool = catalog.filter((g) => (r < .7 ? g.coins <= 5 : r < .93 ? g.coins > 5 && g.coins <= 299 : g.coins > 299));
+      const g = (pool.length ? pool : catalog)[Math.floor(Math.random() * (pool.length || catalog.length))];
+      setTimeout(() => sim(g.name, g.coins, names[Math.floor(Math.random() * names.length)], 1 + Math.floor(Math.random() * 3)), k * 120);
+    }
+  };
+  $('pause').onclick = () => send({ type: 'pause', value: !paused });
+  $('skip').onclick = () => send({ type: 'skip' });
+  $('clear').onclick = () => send({ type: 'clear' });
+  $('endBattle').onclick = () => send({ type: 'endBattle' });
+  $('chatSend').onclick = () => send({ type: 'chat', userName: $('simUser').value, userId: $('simUser').value, text: $('chatText').value });
+
+  function connect() {
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`);
+    ws.onopen = () => { $('wsPill').textContent = 'server: connected'; $('wsPill').className = 'pill connected'; };
+    ws.onclose = () => { $('wsPill').textContent = 'server: offline'; $('wsPill').className = 'pill error'; setTimeout(connect, 1500); };
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'hello') {
+        catalog = m.giftCatalog; renderCatalog();
+        Object.assign(statuses, m.statuses); renderSources();
+        $('log').innerHTML = ''; m.log.forEach(addLog);
+        renderState(m.state);
+      } else if (m.type === 'state') renderState(m.state);
+      else if (m.type === 'log') addLog(m.entry);
+      else if (m.type === 'status') { statuses[m.status.source] = m.status; renderSources(); }
+    };
+  }
+  connect();
+})();
+</script>
+</body>
+</html>

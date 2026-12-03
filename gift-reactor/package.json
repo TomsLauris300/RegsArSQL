@@ -1,0 +1,21 @@
+{
+  "name": "gift-reactor",
+  "version": "0.1.0",
+  "description": "Plays reaction videos on a live stream when viewers send gifts (TikTok LIVE, YouTube Live).",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "clips": "bash scripts/make-sample-clips.sh"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "tiktok-live-connector": "^2.0.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

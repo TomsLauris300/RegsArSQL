@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>gift-reactor overlay</title>
+<meta name="viewport" content="width=1080, height=1920">
+<style>
+  :root { --accent: #ff2d6f; --accent2: #25f4ee; --text: #fff; --shadow: 0 4px 18px rgba(0,0,0,.55); }
+  html { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body { margin: 0; width: 1080px; height: 1920px; position: relative; overflow: hidden; background: transparent; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text); }
+  body.fullscreen { background: #000; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #base { z-index: 1; }
+  #reaction { z-index: 2; opacity: 0; transition: opacity .18s ease-out; }
+  #reaction.show { opacity: 1; }
+  body.pip #reaction { inset: auto; left: 6%; top: 14%; width: 88%; height: auto; aspect-ratio: 9/16; max-height: 62%; border-radius: 28px; box-shadow: 0 0 0 6px var(--accent), var(--shadow); object-fit: cover; transform: scale(.92); transition: opacity .18s, transform .25s cubic-bezier(.2,1.4,.4,1); }
+  body.pip #reaction.show { transform: scale(1); }
+
+  .panel { position: absolute; z-index: 5; background: rgba(0,0,0,.45); backdrop-filter: blur(6px); border-radius: 22px; padding: 18px 24px; box-shadow: var(--shadow); }
+  #caption { z-index: 6; left: 50%; bottom: 23%; transform: translate(-50%, 40px) scale(.9); opacity: 0; transition: all .25s cubic-bezier(.2,1.4,.4,1); font-size: 54px; font-weight: 800; text-align: center; max-width: 88%; background: linear-gradient(90deg, var(--accent), #ff8a00); text-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  #caption.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+  #menu { left: 30px; top: 300px; font-size: 34px; line-height: 1.45; }
+  #menu h3 { margin: 0 0 6px; font-size: 30px; letter-spacing: .04em; text-transform: uppercase; color: var(--accent2); }
+  #menu .row { display: flex; gap: 14px; align-items: center; }
+  #menu .coins { min-width: 112px; font-weight: 800; color: #ffd166; }
+
+  #leader { right: 30px; top: 300px; font-size: 30px; min-width: 300px; }
+  #leader h3 { margin: 0 0 6px; font-size: 28px; color: #ffd166; text-transform: uppercase; }
+  #leader ol { margin: 0; padding-left: 36px; }
+  #leader li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+
+  #goal { left: 30px; right: 30px; top: 150px; padding: 14px 22px; font-size: 30px; }
+  #goal .bar { height: 26px; margin-top: 8px; border-radius: 13px; background: rgba(255,255,255,.2); overflow: hidden; }
+  #goal .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .6s ease; }
+
+  #battle { left: 30px; right: 30px; top: 40px; padding: 12px 22px; font-size: 30px; font-weight: 700; }
+  #battle .vs { display: flex; height: 44px; border-radius: 22px; overflow: hidden; margin-top: 6px; }
+  #battle .side { display: flex; align-items: center; padding: 0 16px; transition: flex-grow .6s ease; white-space: nowrap; overflow: hidden; }
+  #battle .meta { display: flex; justify-content: space-between; font-size: 26px; opacity: .9; }
+
+  #streak { right: 30px; bottom: 34%; font-size: 44px; font-weight: 800; opacity: 0; transition: opacity .2s; }
+  #streak.show { opacity: 1; }
+  #audio { position: absolute; z-index: 99; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); font-size: 48px; cursor: pointer; }
+  .hidden { display: none !important; }
+  /* while a reaction plays, side widgets step back so the clip is readable */
+  body.playing #menu, body.playing #leader, body.playing #goal { opacity: .12; }
+  #menu, #leader, #goal { transition: opacity .3s; }
+</style>
+</head>
+<body>
+<video id="base" muted playsinline loop></video>
+<video id="reaction" playsinline></video>
+
+<div id="battle" class="panel hidden"><div class="meta"><span id="bRound"></span><span id="bTime"></span></div><div class="vs"><div class="side" id="bA"></div><div class="side" id="bB"></div></div></div>
+<div id="goal" class="panel hidden"><div id="goalText"></div><div class="bar"><div class="fill" id="goalFill"></div></div></div>
+<div id="menu" class="panel hidden"></div>
+<div id="leader" class="panel hidden"><h3>Top gifters</h3><ol id="leaderList"></ol></div>
+<div id="streak" class="panel"></div>
+<div id="caption" class="panel"></div>
+<div id="audio">Click once to enable sound</div>
+
+<script>
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+  const base = $('base'), rx = $('reaction');
+  let cfg = { mode: 'overlay' };
+  let current = null, captionTimer = null, streakTimer = null, battle = null, ws = null;
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  // ?preview=1 copies (e.g. the dashboard iframe) never drive the queue: only the real overlay reports clip ends
+  const preview = qs.has('preview');
+  function send(m) { if (!preview && ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+
+  function applyLayout(overlay, baseLoop) {
+    cfg = { ...overlay };
+    document.body.classList.toggle('fullscreen', cfg.mode === 'fullscreen');
+    document.body.classList.toggle('pip', (qs.get('layout') || cfg.reactionLayout) === 'pip');
+    if (cfg.accent) document.documentElement.style.setProperty('--accent', cfg.accent);
+    if (cfg.mode === 'fullscreen' && baseLoop) { base.src = baseLoop.url; base.play().catch(() => {}); }
+    else base.classList.add('hidden');
+    $('menu').classList.toggle('hidden', cfg.showMenu === false);
+    $('leader').classList.toggle('hidden', cfg.showLeaderboard === false);
+  }
+
+  function renderMenu(menu) {
+    if (!menu.length) { $('menu').classList.add('hidden'); return; }
+    $('menu').innerHTML = `<h3>${esc(cfg.menuTitle || 'Gift reactions')}</h3>` + menu.map((m) =>
+      `<div class="row"><span class="coins">${m.icon ? esc(m.icon) + ' ' : ''}${m.minCoins}+</span><span>${esc(m.text)}</span></div>`).join('');
+  }
+
+  function renderState(s) {
+    const lb = s.leaderboard || [];
+    $('leaderList').innerHTML = lb.slice(0, cfg.leaderboardSize || 3).map((u) => `<li>${esc(u.name)} · ${u.coins}</li>`).join('') || '<li>be the first!</li>';
+    if (s.goal && cfg.showGoal !== false) {
+      $('goal').classList.remove('hidden');
+      $('goalText').textContent = `${s.goal.label}: ${s.goal.progress} / ${s.goal.targetCoins}${s.goal.reachedCount ? `  (×${s.goal.reachedCount} done)` : ''}`;
+      $('goalFill').style.width = Math.min(100, (100 * s.goal.progress) / s.goal.targetCoins) + '%';
+    } else $('goal').classList.add('hidden');
+    battle = s.battle;
+    if (battle && cfg.showBattle !== false) {
+      $('battle').classList.remove('hidden');
+      const [a, b] = battle.teams, tot = a.score + b.score;
+      $('bRound').textContent = `Round ${battle.round}`;
+      for (const [el, t] of [[$('bA'), a], [$('bB'), b]]) {
+        el.style.background = t.color || '#555';
+        el.style.flexGrow = tot ? Math.max(.15, t.score / tot) : 1;
+        el.textContent = `${t.name} ${t.score}`;
+      }
+      $('bRound').textContent += ' · join: ' + battle.teams.map((t) => [t.keyword, ...(t.gifts || [])].filter(Boolean).join('/')).join(' vs ');
+    } else $('battle').classList.add('hidden');
+  }
+  setInterval(() => {
+    if (!battle) return;
+    const ms = Math.max(0, battle.endsAt - Date.now());
+    $('bTime').textContent = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+  }, 500);
+
+  function showCaption(text, ms) {
+    const c = $('caption');
+    c.textContent = text;
+    c.classList.add('show');
+    clearTimeout(captionTimer);
+    captionTimer = setTimeout(() => c.classList.remove('show'), ms);
+  }
+
+  function endCurrent(reason) {
+    if (!current) return;
+    const id = current.id;
+    current = null;
+    document.body.classList.remove('playing');
+    rx.classList.remove('show');
+    setTimeout(() => { if (!current) { rx.pause(); rx.removeAttribute('src'); rx.load(); } }, 200);
+    if (reason !== 'stopped') send({ type: 'ended', id });
+  }
+
+  function play(item) {
+    current = item;
+    document.body.classList.add('playing');
+    rx.src = item.clip.url;
+    rx.muted = false;
+    rx.currentTime = 0;
+    if (cfg.mode === 'fullscreen') base.pause();
+    const p = rx.play();
+    if (p) p.catch(() => { // autoplay with sound blocked (normal browser, not OBS): retry muted, offer unlock
+      rx.muted = true; rx.play().catch(() => endCurrent('error'));
+      $('audio').style.display = 'flex';
+    });
+    showCaption(item.caption, Math.min(6000, item.clip.durationMs || 6000));
+  }
+  rx.addEventListener('playing', () => rx.classList.add('show'));
+  rx.addEventListener('ended', () => { endCurrent('ended'); if (cfg.mode === 'fullscreen') base.play().catch(() => {}); });
+  rx.addEventListener('error', () => { if (current) { console.warn('clip failed', current.clip.url); endCurrent('error'); } });
+  $('audio').addEventListener('click', () => { $('audio').style.display = 'none'; rx.muted = false; });
+
+  function showStreak(s) {
+    const el = $('streak');
+    el.innerHTML = `${s.imageUrl ? `<img src="${esc(s.imageUrl)}" style="height:56px;vertical-align:middle"> ` : ''}${esc(s.userName)} ×${s.count}`;
+    el.classList.add('show');
+    clearTimeout(streakTimer);
+    streakTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  function connect() {
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'hello') {
+        applyLayout(m.overlay || {}, m.baseLoop);
+        renderMenu(m.menu || []);
+        renderState(m.state);
+        // a clip that was "playing" before a reconnect is unknown to this page: release it
+        if (m.state.current) send({ type: 'ended', id: m.state.current.id });
+      } else if (m.type === 'play') play(m.item);
+      else if (m.type === 'stop') { if (current && current.id === m.id) endCurrent('stopped'); }
+      else if (m.type === 'state') renderState(m.state);
+      else if (m.type === 'streak') showStreak(m.streak);
+    };
+    ws.onclose = () => setTimeout(connect, 1500);
+  }
+  // design is authored for a 1080x1920 canvas; scale for previews / other sizes
+  function fit() { document.body.style.zoom = Math.min(innerWidth / 1080, innerHeight / 1920); }
+  addEventListener('resize', fit);
+  fit();
+  connect();
+})();
+</script>
+</body>
+</html>
