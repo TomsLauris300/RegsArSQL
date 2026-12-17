@@ -38,6 +38,8 @@ function installBot(strategy) {
     if (G.events && G.events.is('blackout')) mark('blackout1');
     for (const id of S.trialsDone || []) mark('won:' + id);
     if ((S.stats.events || 0) >= 1) mark('event1');
+    if ((S.stats.items || 0) >= 1) mark('item1'); if ((S.stats.finds || 0) >= 1) mark('find1'); if ((S.stats.boostsGot || 0) >= 1) mark('boost1');
+    if ((S.stats.bestRarity || 0) >= 3) mark('epic1'); if ((S.stats.bestRarity || 0) >= 4) mark('legend1');
   }
   function aimAt(p) {
     const eye = new V(P.pos.x, P.pos.y + 1.6, P.pos.z);
@@ -148,6 +150,11 @@ function installBot(strategy) {
         tick(15);
         if (G.openCacheInstant && (S.caches.iron + S.caches.silver + S.caches.core) > 0) { while (G.openCacheInstant()); mark('caches' + Math.min(50, Math.floor((S.stats.caches || 0) / 10) * 10)); }
         if (S.boonPick) { const BB = window.__boreBoons.BOONS, rk = { epic: 3, rare: 2, common: 1 }; let bi = 0; S.boonPick.forEach((id, i) => { if (rk[BB.find(b => b.id === id).rarity] > rk[BB.find(b => b.id === S.boonPick[bi]).rarity]) bi = i; }); G.pickBoon(bi); mark('boon' + Object.values(S.boons).reduce((a, b) => a + b, 0)); }
+        // loot: drink a held boost when none is running, wear better gear
+        if (S.loot && G.loot) {
+          if (!Object.keys(S.loot.act).length) { const bid = Object.keys(S.loot.boosts).find(k => S.loot.boosts[k] > 0); if (bid) G.loot.useBoost(bid); }
+          const D = G.lootDebug; for (const it of S.loot.items) { const cur = S.loot.items.find(x => x.id === S.loot.eq[it.s]); if (!cur || (cur !== it && D.power(it) > D.power(cur))) { S.loot.eq[it.s] = it.id; G.refresh(); } }
+        }
         const full = G.drops.carryFull();
         if (full && G.m.chute && !G.m.autochute && !G.comps.list.some(c => c.id === 'hauler')) G.api.unload('chute');
         // go home when full, or every 2 minutes to spend money
@@ -159,7 +166,7 @@ function installBot(strategy) {
         if (gain >= 5 && B.t - B.lastLayerT > 300) { const TR = window.__boreTrials; const nextT = S.resets >= 2 && !S.trial && TR ? TR.TRIALS.find(t => !S.trialsDone.includes(t.id)) : null; if (nextT) mark('trial:' + nextT.id); if (S.resets >= 3 && strategy === 'greedy') S.pressureNext = { dense: 1, lean: 1, thin: 1 }; G.depthReset(nextT ? nextT.id : undefined); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
       }
     } catch (e) { B.errors.push(String(e && e.stack || e)); }
-    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events, caches: S.stats.caches || 0, cacheCr: Math.round(S.stats.cacheCr || 0), caroms: S.stats.caroms || 0 };
+    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events, caches: S.stats.caches || 0, cacheCr: Math.round(S.stats.cacheCr || 0), caroms: S.stats.caroms || 0, items: S.stats.items || 0, finds: S.stats.finds || 0, uniq: S.loot ? Object.keys(S.loot.col).length : 0, boostsGot: S.stats.boostsGot || 0, boostsUsed: S.stats.boostsUsed || 0, dust: S.loot ? S.loot.dust : 0, bestR: S.stats.bestRarity || 0 };
     B.log.push(snap); return snap;
   };
 }
@@ -193,7 +200,7 @@ async function chaos(page, seconds) {
     const t0 = Date.now();
     for (let m = 0; m < MIN; m++) {
       const snap = await page.evaluate(() => window.__bot.run(60));
-      if (m % 10 === 9 || m === MIN - 1) console.log(`[${strat}] ${JSON.stringify(snap)}`);
+      if (m % 10 === 9 || m === MIN - 1 || process.env.EVERY_MIN) console.log(`[${strat}] ${JSON.stringify(snap)}`);
     }
     const out = await page.evaluate(() => ({ milestones: window.__bot.milestones, log: window.__bot.log, buys: window.__bot.buys, errors: window.__bot.errors, trips: window.__bot.trips }));
     out.pageErrors = errs; out.realSeconds = Math.round((Date.now() - t0) / 1000);

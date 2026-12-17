@@ -347,11 +347,10 @@ const F = {
     s.rect(5, 2.5, 10, 2.5, mat(o.root || '#a08060', 'bevel'));
     s.dot(7, 7, WHITE);
   },
-  claw(s, o) {
-    const m = mat(o.c, 'cyl'); const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push([5 + 9 * t + Math.sin(t * 3) * 1.2, 17 - 14 * t + t * t * 6]); }
-    for (let i = 0; i < pts.length - 1; i++) s.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 6 * (1 - i / 9) + 1, m);
-    s.ellipse(5.5, 16.5, 4, 2.8, mat(o.base || P.bone, 'sphere'));
-    s.dot(8, 11, WHITE);
+  claw(s, o) {   // hooked talon: thick root bottom-left, curling over to a sharp tip
+    s.fn(arcIn(11, 12, 7, Math.PI * 0.85, Math.PI * 1.95, 3.6, 0.6), mat(o.c, 'sphere'), { cx: 9, cy: 8, rx: 8, ry: 7 });
+    s.ellipse(5, 16, 4, 2.6, mat(o.base || P.bone, 'sphere'));
+    s.dots([[6, 9], [7, 7]], WHITE);
   },
   leaf(s, o) {
     if (o.frame) s.rect(2, 2, 16, 16, mat(o.frame, 'bevel'));
@@ -447,10 +446,10 @@ const F = {
     s.dots([[8, 6], [12, 6], [7, 9], [13, 9], [7, 12], [13, 12]], ramp(o.inside || '#3a6a2a')[0]);
     s.dot(5, 5, WHITE); s.dot(6, 5, WHITE);
   },
-  horn(s, o) {
-    const m = mat(o.c, 'cyl'); let px = 15, py = 17;
-    for (let i = 0; i < 12; i++) { const t = i / 11, x = 15 - t * 9 - Math.sin(t * 3) * 2, y = 17 - t * 14; s.line(px, py, x, y, 6 * (1 - t) + 1, m); px = x; py = y; }
-    for (let y = 7; y < 16; y += 3) s.dot(Math.round(15 - (17 - y) / 14 * 9 - Math.sin((17 - y) / 14 * 3) * 2), y, ramp(o.c)[0]);
+  horn(s, o) {   // curved tusk: banded root bottom-right sweeping up-left to a point
+    s.fn(arcIn(14, 7, 9, Math.PI * 0.45, Math.PI * 1.25, 3.4, 0.7), mat(o.c, 'cyl'), { cx: 9, cy: 11, rx: 7, ry: 7 });
+    s.rect(12, 15, 4.5, 3.5, mat(o.base || '#8a6a4a', 'bevel'));
+    s.dots([[9, 12], [7, 10]], WHITE);
   },
   heart(s, o) {
     s.fn((x, y) => Math.hypot(x - 6.8, y - 7.5) < 4.2 || Math.hypot(x - 13.2, y - 7.5) < 4.2 || (y >= 7.5 && y < 18 && Math.abs(x - 10) < (18 - y) * 0.82), mat(o.c, 'sphere'), { cx: 10, cy: 10, rx: 8, ry: 8 });
@@ -507,6 +506,8 @@ const F = {
 };
 
 // The 60 finds' looks: [painter, options]. Ids are defined in collect.js and must match.
+// Tapered arc stroke: circle centre (cx,cy) radius R from angle a0 to a1, width w0 -> w1 (claws, tusks).
+const arcIn = (cx, cy, R, a0, a1, w0, w1) => { const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24, a = a0 + (a1 - a0) * t; pts.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R, w0 + (w1 - w0) * t]); } return (x, y) => pts.some(([px, py, w]) => Math.hypot(x - px, y - py) < w); };
 export const FIND_ART = {
   // The Quarry: fossils
   q_ammo: ['ammonite', { c: '#c8a070' }], q_trilo: ['trilobite', { c: '#8a7a68' }], q_fern: ['leaf', { c: '#7a9a4a', frame: '#6a5e52' }],

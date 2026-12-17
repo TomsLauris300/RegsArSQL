@@ -85,7 +85,7 @@ export class UI {
     const u = this.rq && this.rq[0]; if (!u) return;
     const el = $('reveal'); el.querySelector('img').src = iconURL(u.icon) || ''; el.querySelector('b').textContent = u.name;
     const where = u.kind === 'station' ? 'New station in camp' : u.kind === 'tab' ? `Workshop > ${u.name}` : '';
-    el.querySelector('p').textContent = where ? `${u.desc} (${where})` : u.desc;
+    el.querySelector('p').textContent = where && !/Workshop|camp/.test(u.desc) ? `${u.desc} (${where})` : u.desc;
     el.querySelector('.rk').textContent = u.label || 'UNLOCKED';
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); this.G.sfx.levelup?.();
     setTimeout(() => { this.rq.shift(); el.classList.remove('on'); this.revealNext(); }, 4300);

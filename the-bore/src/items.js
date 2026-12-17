@@ -11,6 +11,7 @@ import { FINDS, FIND_BY_ID, SET_BY_ID, SETS, rollFind, dupeDust, hasFind, setDon
 import { BOOSTS, BOOST_BY_ID, rollBoost, applyBoosts, hudRow, boostsTab, boostsAct, MAX_STACK, fmtT } from './boosts.js';
 import { dayKey } from './daily.js';
 import { sfx } from './audio.js';
+import { ico } from './art/ui-icons.js';
 
 const fmt = n => fmtBig(n);
 export const SLOTS = [
@@ -166,10 +167,10 @@ const CSS = `
 .lt-slot .lbl{font-size:13px;color:#6a5a48;text-align:center;line-height:1}.lt-slot .pxi,.lt-it .pxi{width:56px;height:56px}
 .lt-slot.sel,.lt-it.sel{outline:3px solid #fff;outline-offset:-1px}
 .lt-it .up,.lt-slot .up{position:absolute;left:3px;top:1px;font-size:14px;color:#fff;text-shadow:1px 1px 0 #000}
-.lt-it .lk{position:absolute;right:3px;top:1px;font-size:13px;color:#ffd25a;text-shadow:1px 1px 0 #000}
+.lt-it .lk,.lt-slot .lk{position:absolute;right:3px;top:1px;font-size:13px;color:#ffd25a;text-shadow:1px 1px 0 #000}
 .lt-it .nw{position:absolute;right:3px;bottom:2px;font-size:11px;background:#ff5a3a;color:#fff;padding:0 3px;border:1px solid #000}
 .lt-it .eq{position:absolute;left:3px;bottom:1px;font-size:12px;color:#9fffa0;text-shadow:1px 1px 0 #000}
-.lt-it .dn,.lt-it .uparr{position:absolute;right:3px;bottom:1px;font-size:16px;color:#7aff7a;text-shadow:1px 1px 0 #000}
+.lt-it .uparr{position:absolute;left:3px;bottom:0;font-size:16px;color:#7aff7a;text-shadow:1px 1px 0 #000}
 .lt-inv{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}
 .lt-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.lt-tools button{padding:2px 10px;font-size:16px}
 .lt-det{border:2px solid var(--rc);background:#14110d;padding:10px;display:grid;gap:6px;position:sticky;top:0}
@@ -177,7 +178,7 @@ const CSS = `
 .lt-nm{font-size:24px;line-height:1;color:var(--rc)}
 .lt-afx{display:grid;gap:2px;font-size:18px}.lt-afx div{display:flex;justify-content:space-between;align-items:center;gap:6px}.lt-afx button{min-height:32px;padding:0 8px;font-size:14px}
 .lt-uq{color:#ffd25a;font-size:17px;border-top:1px dashed #6a5020;padding-top:4px}
-.lt-cmp{font-size:16px;display:grid;gap:1px}.lt-cmp .p{color:#7aff7a}.lt-cmp .n{color:#ff7a5a}
+.lt-cmp{font-size:16px;display:grid;gap:1px}.lt-cmp .cp{color:#7aff7a}.lt-cmp .cn{color:#ff7a5a}
 .lt-btns{display:flex;flex-wrap:wrap;gap:6px}.lt-btns button{flex:1 1 auto;font-size:17px;padding:4px 8px}
 .lt-stats{font-size:15px;color:var(--mute);margin-top:8px;max-width:146px;line-height:1.15}
 .lt-sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
@@ -206,7 +207,7 @@ const CSS = `
 #boostRow .bh{height:36px;min-height:0;padding:0 10px;font-size:17px;display:flex;align-items:center;gap:4px;background:rgba(12,10,8,.86);border:2px solid #4ae05a;color:#c8ffb0;animation:bzhint 1.2s infinite alternate}
 #boostRow .bh .pxi{width:24px;height:24px}
 @keyframes bzlow{to{opacity:.4}}@keyframes bzhint{to{border-color:#1a5a2a}}
-body.touch #boostRow{top:4px}body.touch #boostRow .bz{width:54px;height:54px}body.touch #boostRow .bz img{width:48px;height:48px}body.touch #boostRow .bh{height:48px}
+body.touch #boostRow .bz{width:54px;height:54px}body.touch #boostRow .bz img{width:48px;height:48px}body.touch #boostRow .bh{height:48px}
 #lootFeed{position:absolute;right:14px;top:46%;display:grid;gap:6px;justify-items:end;pointer-events:none;z-index:3}
 .lf{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 6px;background:rgba(12,10,8,.9);border:2px solid var(--rc);box-shadow:0 0 12px color-mix(in srgb,var(--rc) 40%,transparent);animation:lfin .3s ease-out,lfout .4s 2.8s forwards;max-width:300px}
 .lf .pxi{width:44px;height:44px;flex:none}.lf b{display:block;font-weight:400;font-size:18px;color:var(--rc);line-height:1}.lf span{font-size:14px;color:#c8b898;line-height:1.1;display:block}
@@ -219,7 +220,11 @@ body.touch #boostRow{top:4px}body.touch #boostRow .bz{width:54px;height:54px}bod
 #findCard .k{font-size:15px;letter-spacing:4px;color:var(--rc)}#findCard b{font-weight:400;font-size:34px;color:#fff2d8;line-height:1}#findCard p{margin:4px 0 0;font-size:17px;color:#d8c8a8}
 @keyframes fcin{0%{opacity:0;transform:translateX(-50%) scale(.6)}7%{opacity:1;transform:translateX(-50%) scale(1.08)}12%{transform:translateX(-50%) scale(1)}86%{opacity:1}100%{opacity:0}}
 @keyframes fcspin{to{transform:rotate(360deg)}}@keyframes fcbob{to{transform:translateY(-5px)}}
-body.touch #lootFeed{top:40%;right:calc(130px + env(safe-area-inset-right))}
+body.touch #lootFeed{top:46%;right:auto;left:calc(10px + env(safe-area-inset-left));justify-items:start}body.touch .lf{max-width:210px;padding:3px 8px 3px 4px}body.touch .lf .pxi{width:28px;height:28px}body.touch .lf span{display:none}
+body.touch #boostRow{left:auto;right:10px;top:150px;transform:none;flex-direction:row-reverse}
+body.touch #findCard{top:16%;zoom:.72}
+body.touch .ov .card .lt-afx button{min-height:44px;min-width:64px}body.touch .ov .card .lt-tools button{min-height:48px}body.touch .ov .card .lt-btns button{min-height:56px}
+body.touch .ov .card .lt-it,body.touch .ov .card .lt-slot,body.touch .ov .card .lt-f{min-height:0;min-width:0}body.touch .ov .card .lt-b button{min-height:56px}
 @media(max-width:900px){.lt-gear{grid-template-columns:auto minmax(0,1fr)}.lt-det{grid-column:1/-1;order:-1;position:static}}
 `;
 
@@ -256,8 +261,8 @@ function beamTex() {
   for (let y = 0; y < BEAM_N; y++) { const a = Math.pow(y / BEAM_N, 1.4); for (let x = 0; x < 8; x++) { const e = 1 - Math.abs(x - 3.5) / 4; g.fillStyle = `rgba(255,255,255,${(a * e * e).toFixed(3)})`; g.fillRect(x, y, 1, 1); } }
   const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t;
 }
-const FIRST_ITEM = 260, FIRST_FIND = 900;   // blocks: pity floor so a new player meets each system early
-const ITEM_P = 1 / 700, FIND_P = 1 / 2600;
+const FIRST_ITEM = 380, FIRST_FIND = 1000, FIND_MIN = 550;   // blocks: pity floors so a new player meets each system early; no random finds before FIND_MIN
+const ITEM_P = 1 / 1000, FIND_P = 1 / 2600;
 const TYPE_MUL = { gold: 3, relic: 6, vault: 8, keystone: 3, capsule: 2, crystal: 1.4, prism: 1.5, well: 1.5, void: 1.5, lucky: 6 };
 
 export class Loot {
@@ -292,19 +297,19 @@ export class Loot {
     if (b.boss) return;
     Lt.since++; Lt.fsince++;
     const tm = TYPE_MUL[b.type] || 1, elite = L.ax ? 2 : L.rich ? 1.3 : 1, luck = m.lootLuck;
-    const pi = ITEM_P * tm * elite * luck * (1 + Lt.since / 500);
+    const pi = ITEM_P * tm * elite * luck * (1 + Lt.since / 700);
     if ((!S.stats.items && S.stats.blocks >= FIRST_ITEM && !this.world.some(w => w.kind === 'item')) || Math.random() < pi) {
       const r = rollRarity(tm >= 3 ? 1 : 0, m.rarLuck, L.n);
       this.spawn('item', makeItem(S, L.n, r), p); Lt.since = 0;
     }
-    if (L.n >= 2) {
+    if (L.n >= 2 && S.stats.blocks >= FIND_MIN) {
       const pf = FIND_P * tm * elite * luck * (1 + Lt.fsince / 1600);
       if ((!S.stats.finds && S.stats.blocks >= FIRST_FIND && !this.world.some(w => w.kind === 'find')) || Math.random() < pf) { this.spawn('find', rollFind(L.n), p); Lt.fsince = 0; }
     }
   }
   onWarden(n, p) {
     const S = this.S, seen = S.loot.wardenSeen = S.loot.wardenSeen || [], first = !seen.includes(n);
-    this.spawn('item', makeItem(S, n, rollRarity(2, this.G.m.rarLuck * 1.5, n)), p);
+    this.spawn('item', makeItem(S, n, rollRarity(2, this.G.m.rarLuck, n)), p);
     if (Math.random() < 0.3) this.spawn('item', makeItem(S, n, rollRarity(1, this.G.m.rarLuck, n)), p);
     if (first || Math.random() < 0.3 * this.G.m.lootLuck) this.spawn('find', rollFind(n, 'warden'), p);
     if (Math.random() < 0.35) this.spawn('boost', rollBoost(), p);
@@ -313,10 +318,10 @@ export class Loot {
   onElite(L, p) {
     const m = this.G.m;
     if (Math.random() < 0.5) this.spawn('item', makeItem(this.S, L.n, rollRarity(1, m.rarLuck, L.n)), p);
-    if (Math.random() < 0.12 * m.lootLuck) this.spawn('find', rollFind(L.n, 'kit'), p);
+    if (this.S.stats.blocks >= FIND_MIN && Math.random() < 0.12 * m.lootLuck) this.spawn('find', rollFind(L.n, 'kit'), p);
     if (Math.random() < 0.25) this.spawn('boost', rollBoost(), p);
   }
-  onQuest() { const S = this.S; if ((!S.stats.boostsGot && S.quest.i >= 5) || Math.random() < 0.3) this.grantBoost(null, 'order'); }
+  onQuest() { const S = this.S; if ((!S.stats.boostsGot && S.quest.i >= 9) || (S.quest.i >= 9 && Math.random() < 0.2)) this.grantBoost(null, "Foreman's order"); }
   onDaily(streak) { for (let i = 0; i < Math.min(3, 1 + Math.floor(streak / 3)); i++) this.grantBoost(null, 'daily'); }
   // reel rewards from caches.js: item / boost / find
   cacheReward(rw) {
@@ -471,7 +476,7 @@ export class Loot {
     if (!box) { box = document.createElement('div'); box.id = 'lootFeed'; document.getElementById('hud')?.appendChild(box); }
     const d = document.createElement('div'); d.className = 'lf'; d.style.setProperty('--rc', col);
     d.innerHTML = `${img(src, 44)}<div><b></b><span></span></div>`; d.querySelector('b').textContent = title; d.querySelector('span').textContent = sub;
-    box.appendChild(d); while (box.children.length > 3) box.firstChild.remove();
+    box.appendChild(d); while (box.children.length > (this.G.touch ? 1 : 3)) box.firstChild.remove();
     setTimeout(() => d.remove(), 3300);
   }
   card(src, kicker, title, sub, col) {
@@ -480,6 +485,7 @@ export class Loot {
   }
   nextCard() {
     const c = this.cardQ[0]; if (!c) return;
+    if (document.getElementById('reveal')?.classList.contains('on')) { setTimeout(() => this.nextCard(), 500); return; }
     let el = document.getElementById('findCard');
     if (!el) { el = document.createElement('div'); el.id = 'findCard'; el.innerHTML = '<div class="fr"><img class="pxi" alt=""></div><div class="k"></div><b></b><p></p>'; document.getElementById('hud')?.appendChild(el); }
     el.style.setProperty('--rc', c.col); el.querySelector('img').src = c.src; el.querySelector('.k').textContent = c.kicker; el.querySelector('b').textContent = c.title; el.querySelector('p').textContent = c.sub;
@@ -495,14 +501,14 @@ function tile(it, L, cls = 'lt-it', extra = '') {
   const eq = Object.values(L.eq).includes(it.id);
   const cur = L.items.find(x => x.id === L.eq[it.s]);
   const better = !eq && cur ? power(it) > power(cur) : !eq && !cur;
-  return `<button class="${cls} ${sel === it.id ? 'sel' : ''}" style="--rc:${RARITY[it.r].col}" data-act="gsel" data-id="${it.id}" title="${itemName(it)}">${img(itemURL(it), 56)}${it.up ? `<span class="up">+${it.up}</span>` : ''}${it.lock ? '<span class="lk">L</span>' : ''}${it.n && !eq ? '<span class="nw">NEW</span>' : ''}${eq && cls === 'lt-it' ? '<span class="eq">E</span>' : ''}${better && cls === 'lt-it' ? '<span class="uparr">▲</span>' : ''}${extra}</button>`;
+  return `<button class="${cls} ${sel === it.id ? 'sel' : ''}" style="--rc:${RARITY[it.r].col}" data-act="gsel" data-id="${it.id}" title="${itemName(it)}">${img(itemURL(it), 56)}${it.up ? `<span class="up">+${it.up}</span>` : ''}${it.lock ? `<span class="lk">${ico('lock', 14)}</span>` : ''}${it.n && !eq ? '<span class="nw">NEW</span>' : ''}${eq && cls === 'lt-it' ? '<span class="eq">E</span>' : ''}${better && cls === 'lt-it' ? '<span class="uparr">▲</span>' : ''}${extra}</button>`;
 }
 export function gearTab(G) {
   const S = G.S, L = S.loot, eqIds = new Set(Object.values(L.eq));
   const it = L.items.find(x => x.id === sel) || null;
   if (it && it.n) it.n = false;
   const inv = L.items.filter(x => !eqIds.has(x.id)).sort(sortBy === 'rar' ? (a, b) => b.r - a.r || power(b) - power(a) : sortBy === 'slot' ? (a, b) => SLOTS.findIndex(s => s.id === a.s) - SLOTS.findIndex(s => s.id === b.s) || b.r - a.r : (a, b) => b.il - a.il || b.r - a.r);
-  let html = `<div class="lt-head"><span>${img(dustImg(), 24, '')}</span><span><b>${fmt(L.dust)}</b> dust</span><span class="small">Bag ${inv.length}/${L.cap} · gear drops from blocks, Wardens, elite walls and caches. Better than what you wear: ▲</span></div>`;
+  let html = `<div class="lt-head"><span>${img(dustImg(), 24, '')}</span><span><b>${fmt(L.dust)}</b> dust</span><span class="small">Bag ${inv.length}/${L.cap}${G.touch ? '' : ' · gear drops from blocks, Wardens, elite walls and caches'} · ▲ = upgrade</span></div>`;
   html += `<div class="lt-gear"><div><div class="lt-eq">` + SLOTS.map(s => {
     const e = L.items.find(x => x.id === L.eq[s.id]);
     return e ? tile(e, L, 'lt-slot') : `<button class="lt-slot" disabled><span class="lbl">${s.name}<br>empty</span></button>`;
@@ -528,8 +534,8 @@ function detail(G, it) {
   if (it.u) h += `<div class="lt-uq">★ ${UNQ[it.u].desc(uk(it))}</div>`;
   if (cur) {
     const a = itemStats(it), b = itemStats(cur), keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
-    h += `<div class="lt-cmp"><span class="small">vs worn ${itemName(cur)} (power ${power(cur)} → ${power(it)})</span>` + keys.map(k => { const d = (a[k] || 0) - (b[k] || 0); if (Math.abs(d) < 1e-6) return ''; return `<span class="${d > 0 ? 'p' : 'n'}">${d > 0 ? '▲' : '▼'} ${afxText(k, Math.abs(d)).replace('+', d > 0 ? '+' : '-')}</span>`; }).join('')
-      + (cur.u && cur.u !== it.u ? `<span class="n">▼ loses ${UNQ[cur.u].name}</span>` : '') + (it.u && cur.u !== it.u ? `<span class="p">▲ gains ${UNQ[it.u].name}</span>` : '') + `</div>`;
+    h += `<div class="lt-cmp"><span class="small">vs worn ${itemName(cur)} (power ${power(cur)} → ${power(it)})</span>` + keys.map(k => { const d = (a[k] || 0) - (b[k] || 0); if (Math.abs(d) < 1e-6) return ''; return `<span class="${d > 0 ? 'cp' : 'cn'}">${d > 0 ? '▲' : '▼'} ${afxText(k, Math.abs(d)).replace('+', d > 0 ? '+' : '-')}</span>`; }).join('')
+      + (cur.u && cur.u !== it.u ? `<span class="cn">▼ loses ${UNQ[cur.u].name}</span>` : '') + (it.u && cur.u !== it.u ? `<span class="cp">▲ gains ${UNQ[it.u].name}</span>` : '') + `</div>`;
   }
   const max = it.up >= 10, dc = upCostDust(it), cc = upCostCr(it);
   h += `<div class="lt-btns">${eq ? `<button data-act="gunq" data-id="${it.id}">Unequip</button>` : `<button class="go" data-act="geq" data-id="${it.id}">Equip</button>`}`
