@@ -5,7 +5,7 @@ export const ASC_MIN_LAYER = 60;
 
 export function essenceFor(S) {
   if (S.maxLayer < ASC_MIN_LAYER) return 0;
-  const shards = S.stats.shardsEarned || 0;
+  const shards = Math.max(0, (S.stats.shardsEarned || 0) - (S.asc.shardsAt || 0));  // only shards earned since the last ascension
   return Math.floor(3 * Math.pow((S.maxLayer - 50) / 10, 1.5) + Math.sqrt(shards) / 4);
 }
 
@@ -22,6 +22,7 @@ export const ASC_UPS = [
   A('tide', 'Eternal Tide', 1, 3, ['head', 'keepauto'], 5, 4, 2.0, l => `Combo never drops below x${10 * l}`, (m, l) => { m.comboFloor = 10 * l; }),
   A('lure', 'Gremlin Lure', 3, 3, ['keepauto', 'mastery'], 5, 3, 1.8, l => `Tunnel events ${Math.round(25 * l)}% more often, gremlins drop relics ${30 * l}% more`, (m, l) => { m.eventRate *= 1 + 0.25 * l; m.gremlinLuck *= 1 + 0.3 * l; }),
   A('pack', 'Pack Leader', 5, 3, ['mastery', 'warp'], 2, 8, 3.0, l => `+${l} companion slot${l > 1 ? 's' : ''}`, (m, l) => { m.compSlots += l; }),
+  A('oracle', 'Oracle Core', 6, 3, ['warp'], 2, 6, 2.5, l => `Warden Boon drafts show ${3 + l} choices and +${l} reroll`, (m, l) => { m.boonChoices += l; m.boonRerolls += l; }),
   A('singular', 'The Singular Bore', 3, 4, ['tide', 'lure', 'pack'], 1, 40, 1, () => 'Every ball fires as a pair. Capstone', (m, l) => { if (l) m.extraShots += 1; }),
 ];
 export function ascCost(u, l) { return Math.round(u.base * Math.pow(u.growth, l)); }

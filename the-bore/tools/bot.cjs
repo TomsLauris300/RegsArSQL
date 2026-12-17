@@ -141,6 +141,7 @@ function installBot(strategy) {
     try {
       while (B.t < end) {
         tick(15);
+        if (S.boonPick) { const BB = window.__boreBoons.BOONS, rk = { epic: 3, rare: 2, common: 1 }; let bi = 0; S.boonPick.forEach((id, i) => { if (rk[BB.find(b => b.id === id).rarity] > rk[BB.find(b => b.id === S.boonPick[bi]).rarity]) bi = i; }); G.pickBoon(bi); mark('boon' + Object.values(S.boons).reduce((a, b) => a + b, 0)); }
         const full = G.drops.carryFull();
         if (full && G.m.chute && !G.m.autochute && !G.comps.list.some(c => c.id === 'hauler')) G.api.unload('chute');
         // go home when full, or every 2 minutes to spend money

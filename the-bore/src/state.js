@@ -31,8 +31,8 @@ export function freshState() {
     fusionsSeen: [],
     contracts: [],
     contractSeed: 1,
-    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0, unloads: 0, sold: 0, contracts: 0, events: 0, gremlins: 0, shardsEarned: 0, bestComboToday: 0 },
-    asc: { n: 0, essence: 0, up: {} },    // permanent: Ascension
+    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0, unloads: 0, sold: 0, contracts: 0, events: 0, gremlins: 0, shardsEarned: 0, bestComboToday: 0, bestComboQ: 0 },
+    asc: { n: 0, essence: 0, up: {}, shardsAt: 0 },    // permanent: Ascension
     runStart: { time: 0, blocks: 0, earned: 0, events: 0, gremlins: 0, shots: 0 },  // stats at the start of this run
     records: {},
     trial: null,       // per run: { id, start, goal } while a Trial is active
@@ -42,6 +42,7 @@ export function freshState() {
     quest: { i: 0, base: 0, gen: null },  // permanent: Foreman's Orders
     xp: 0, level: 0,                 // per run
     talents: {},                     // per run: talent id -> rank
+    boons: {}, boonPick: null, boonRerolls: 0,   // per run: Warden Boons taken, pending draft, rerolls left
     research: { done: [], cur: null, prog: 0 },   // permanent
     comp: { lv: {}, active: [] },    // permanent companions
     relicN: {},                      // permanent relic copies

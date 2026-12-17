@@ -1,7 +1,8 @@
 // DOM HUD, toasts, goals, the workshop and the exchange.
+import { Vector3 } from 'three';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
-  GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf,
+  GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf, valueScale,
 } from './config.js';
 import { priceOf, sell } from './automation.js';
 import { RELIC_SETS, setsOwned } from './meta.js';
@@ -12,6 +13,7 @@ import { EVENTS } from './events.js';
 import { dailyProgress, dailyMod, dailyReward } from './daily.js';
 import { ASC_UPS, ascCost, ascAvailable, essenceFor, ASC_MIN_LAYER } from './ascend.js';
 import { TRIALS, trialById } from './trials.js';
+import { boonById } from './boons.js';
 
 const $ = id => document.getElementById(id);
 export const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.floor(n).toString();
@@ -86,6 +88,7 @@ export class UI {
     const q = S.queue.ore + S.queue.crystal + S.queue.gold;
     this.set('ware', `${fmt(S.ware.scrap)} scrap · ${fmt(S.ware.bar)} bar · ${fmt(S.ware.lens)} lens · ${fmt(S.ware.ingot)} ingot${q >= 1 ? ` · ${fmt(q)} refining` : ''}`);
     this.set('goal', this.goal(), 'innerHTML');
+    this.tags();
     const rec = G.balls.recipe();
     for (let i = 0; i < 3; i++) {
       const id = S.recipe[i], el = 'slot' + SLOTS[i];
@@ -93,6 +96,8 @@ export class UI {
       this.show(el, true);
       this.set(el, id ? `${MODS[id].name}<br>Lv ${S.mods[id]}` : `empty<br><span class="small">Ball Lab</span>`, 'innerHTML');
     }
+    const bk = Object.keys(S.boons || {}); this.show('boonT', bk.length > 0);
+    if (bk.length) this.set('boonT', 'BOONS ' + bk.length + (bk.length <= 3 ? ': ' + bk.map(id => boonById(id).name + (S.boons[id] > 1 ? ' x' + S.boons[id] : '')).join(', ') : ` · ${Object.values(S.boons).reduce((a, b) => a + b, 0)} stacks`));
     const fl = Object.values(rec.fus);
     this.show('fusion', fl.length > 0 || Object.values(S.mods).filter(v => v > 0).length >= 2);
     this.set('fusion', fl.length ? 'FUSION: ' + fl.map(f => f.name).join(' + ') : `No fusion · two mods at Lv ${FUSION_LVL}`);
@@ -151,6 +156,48 @@ export class UI {
   }
 
   // ---------- shared ----------
+  // Floating station labels in camp: the 3D signs are unreadable at 240p, so the HUD names each
+  // station and shows its live state (refinery queue + ETA, affordable upgrades, research).
+  tags() {
+    const G = this.G, S = G.S, st = G.world.stations;
+    if (!this.tagEls) {
+      this.tagV = new Vector3(); this.tagEls = {};
+      for (const k of ['workshop', 'refinery', 'exchange', 'lab', 'campCart']) { const d = document.createElement('div'); d.className = 'tag'; $('tags').appendChild(d); this.tagEls[k] = d; }
+    }
+    const inCamp = G.player.pos.z > 0.5 && !G.menuOpen;
+    if (this.cache.tagsOn !== inCamp) { this.cache.tagsOn = inCamp; $('tags').style.display = inCamp ? '' : 'none'; }
+    if (!inCamp) return;
+    const now = performance.now();
+    if (now - (this.tagT || 0) > 400) {
+      this.tagT = now;
+      const q = S.queue.ore + S.queue.crystal + S.queue.gold, rate = G.m.refine * valueScale(Math.max(1, S.maxLayer));
+      const eta = q >= 1 ? Math.ceil(q / Math.max(1e-9, rate)) : 0;
+      const cheap = UPGRADES.filter(u => S.up[u.id] < this.maxFor(u) && this.canPay([upgradeCost(u, S.up[u.id], G.m.discount)])).length;
+      const goods = S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap;
+      const r = S.research.cur && RESEARCH.find(x => x.id === S.research.cur);
+      this.tagTxt = {
+        workshop: ['WORKSHOP', cheap ? `${cheap} upgrade${cheap > 1 ? 's' : ''} affordable` : 'upgrades · ball lab'],
+        refinery: ['REFINERY', S.carryN ? `unload ${S.carryN} items here` : q >= 1 ? `${fmt(q)} refining · ${eta >= 60 ? Math.ceil(eta / 60) + 'm' : eta + 's'}` : 'idle'],
+        exchange: ['EXCHANGE', goods >= 1 ? `${fmt(goods)} goods to sell` : 'market · contracts'],
+        lab: ['LAB', r ? `${r.name} ${Math.floor(100 * S.research.prog / r.time)}%` : 'research · companions'],
+        campCart: ['CART', `ride to layer ${S.layer}`],
+      };
+    }
+    const cam = G.camera, w = innerWidth, h = innerHeight, hot = G.world.beaconTarget;
+    for (const k in this.tagEls) {
+      const el = this.tagEls[k], p = st[k], v = this.tagV.set(p.x, p.y + (k === 'campCart' ? 1.4 : 2.0), p.z);
+      const dist = v.distanceTo(G.player.pos);
+      v.project(cam);
+      const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && dist > 1.5;
+      if (!vis) { if (el.style.display !== 'none') el.style.display = 'none'; continue; }
+      if (el.style.display === 'none') el.style.display = '';
+      const [t, sub] = this.tagTxt[k], html = `${t}<i>${sub}</i>`;
+      if (el._h !== html) { el._h = html; el.innerHTML = html; }
+      el.classList.toggle('hot', hot === p);
+      el.style.left = ((v.x + 1) / 2 * w).toFixed(0) + 'px'; el.style.top = ((1 - v.y) / 2 * h).toFixed(0) + 'px';
+      el.style.opacity = Math.max(0.6, Math.min(1, 1.5 - dist / 24)).toFixed(2);
+    }
+  }
   canPay(c) { const S = this.G.S; return S.credits >= c[0] && S.ware.bar >= (c[1] || 0) && S.ware.lens >= (c[2] || 0); }
   pay(c) { const S = this.G.S; S.credits -= c[0]; S.ware.bar -= c[1] || 0; S.ware.lens -= c[2] || 0; }
   costHtml(c) {
@@ -209,6 +256,8 @@ export class UI {
     const S = this.G.S;
     const slots = S.slotC ? 3 : 2;
     let html = `<p class="small" style="margin:0 0 8px">Load mods into slots. Two matching mods at Lv ${this.G.m.fusionLvl}+ fuse into a named ball.${S.slotC ? ' Three slots can run up to three fusions at once.' : ''}</p>`;
+    const fusNow = fusionsOf(S.slotC ? S.recipe : S.recipe.slice(0, 2), S.mods, this.G.m.fusionLvl);
+    html += `<div class="loadout">${SLOTS.slice(0, slots).map((sl, i) => { const id = S.recipe[i]; return `<div class="ls ${id ? 'on' : ''}"><b>SLOT ${sl}</b>${id ? `<i class="sw" style="background:#${MODS[id].color.toString(16).padStart(6, '0')}"></i>${MODS[id].name} Lv ${S.mods[id]}${S.mods[id] < this.G.m.fusionLvl ? ` <span class="small">(fuses at ${this.G.m.fusionLvl})</span>` : ''}` : '<span class="small">empty: pick a mod below</span>'}</div>`; }).join('')}<div class="ls fz"><b>FUSION</b>${fusNow.length ? fusNow.map(f => f.name).join(' + ') : '<span class="small">none yet</span>'}</div></div>`;
     if (!S.slotC && Object.values(S.mods).filter(v => v > 0).length >= 3) html += `<div class="up" style="margin-bottom:10px"><div class="t"><span>Slot C</span><span class="small">locked</span></div><div class="d">A third mod slot. Three mods can make up to three fusions.</div><div class="c"><button data-act="slotC" ${this.canPay(SLOT_C_COST) ? '' : 'disabled'}>Unlock</button> ${this.costHtml(SLOT_C_COST)}</div></div>`;
     html += '<div class="grid">' + Object.keys(MODS).map(id => {
       const m = MODS[id], l = S.mods[id];
@@ -216,9 +265,9 @@ export class UI {
       if (l === 0) { const c = m.unlock; btn = `<button data-act="unlock" data-id="${id}" ${this.canPay(c) ? '' : 'disabled'}>Unlock</button> ${this.costHtml(c)}`; }
       else if (l >= MOD_MAX + this.G.m.modMaxAdd) btn = '<span class="small">MAX LEVEL</span>';
       else { const c = modCost(id, l); btn = `<button data-act="mod" data-id="${id}" ${this.canPay(c) ? '' : 'disabled'}>Upgrade</button> ${this.costHtml(c)}`; }
-      const eq = l > 0 ? '<span class="small">Slot</span>' + SLOTS.slice(0, slots).map((s, i) => `<button data-act="slot${i}" data-id="${id}" ${S.recipe[i] === id ? 'disabled' : ''}>${s}</button>`).join('') : '';
+      const eq = l > 0 ? '<span class="small">Slot</span>' + SLOTS.slice(0, slots).map((s, i) => `<button data-act="slot${i}" data-id="${id}" ${S.recipe[i] === id ? 'disabled class="in"' : ''}>${S.recipe[i] === id ? 'in ' + s : s}</button>`).join('') : '';
       const sw = `<i class="sw" style="background:#${m.color.toString(16).padStart(6, '0')}"></i>`;
-      return `<div class="up"><div class="t"><span>${sw}${m.name}</span><span class="small">${l ? 'Lv ' + l + '/' + (MOD_MAX + this.G.m.modMaxAdd) : 'locked'}</span></div><div class="d">${m.desc(Math.max(1, l))}</div><div class="c">${btn}</div><div class="c">${eq}</div></div>`;
+      return `<div class="up ${S.recipe.slice(0, slots).includes(id) ? 'act' : ''}"><div class="t"><span>${sw}${m.name}</span><span class="small">${l ? 'Lv ' + l + '/' + (MOD_MAX + this.G.m.modMaxAdd) : 'locked'}</span></div><div class="d">${m.desc(Math.max(1, l))}</div><div class="c">${btn}</div><div class="c">${eq}</div></div>`;
     }).join('') + '</div>';
     const FL = this.G.m.fusionLvl; const active = fusionsOf(S.slotC ? S.recipe : S.recipe.slice(0, 2), S.mods, FL).map(f => f.id);
     html += `<h2 style="font-size:26px;margin:16px 0 6px">FUSIONS ${S.fusionsSeen.length}/${FUSIONS.length}</h2><div class="grid">` + FUSIONS.map(f => {
@@ -340,7 +389,7 @@ export class UI {
       const done = R.done.includes(r.id), cur = R.cur === r.id, av = researchAvailable(S, r);
       const st = done ? 'done' : cur ? 'cur' : av ? 'av' : 'lock';
       const pct = cur ? Math.min(100, 100 * R.prog / r.time) : done ? 100 : 0;
-      return `<button class="rn ${st} ${sel.id === r.id ? 'sel' : ''}" data-act="sel" data-id="${r.id}" style="left:${r.x * SX}px;top:${r.y * SY}px;width:${W}px;height:${H}px"><b>${r.name}</b><span class="small">${done ? 'done' : cur ? Math.floor(pct) + '%' : fmtTime(r.time / G.m.labSpeed)}</span><i style="width:${pct}%"></i></button>`;
+      return `<button class="rn ${st} ${sel.id === r.id ? 'sel' : ''}" data-act="sel" data-id="${r.id}" style="left:${r.x * SX}px;top:${r.y * SY}px;width:${W}px;height:${H}px"><b>${r.name}</b><span class="small">${done ? 'done' : cur ? Math.floor(pct) + '%' : fmtTime(r.time / G.m.labSpeed)}${av && !done && !cur ? ` · <span style="color:${this.canPay4(r.cost) ? '#8fe07a' : '#d06a5a'}">${fmt(r.cost[0])}cr${r.cost[1] || r.cost[2] || r.cost[3] ? '+' : ''}</span>` : ''}</span><i style="width:${pct}%"></i></button>`;
     }).join('');
     const done = R.done.includes(sel.id), av = researchAvailable(S, sel);
     let btn;

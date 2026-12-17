@@ -20,6 +20,7 @@ const V = {
   bank: S => S.stats.bestBank || 0,
   mods: modsOwned,
   combo: S => S.stats.bestCombo,
+  comboQ: S => S.stats.bestComboQ || 0,
   research: S => S.research.done.length + (S.research.cur ? 1 : 0),
   researchDone: S => S.research.done.length,
   contracts: S => S.stats.contracts || 0,
@@ -94,7 +95,7 @@ export function questAt(i, S) {
   const k = i - QUESTS.length, c = k % 4, step = Math.floor(k / 4) + 1;
   if (c === 0) { const n = Math.ceil((S.deepest + 3) / 5) * 5; return Q('layer', n, `Break through to layer ${n}`, { shards: 3 + step * 2, secs: 300 }); }
   if (c === 1) { const n = 2000 * step; return Q('blocks', n, `Break ${n.toLocaleString()} more blocks`, { secs: 300, lens: 30 * step }, 'delta'); }
-  if (c === 2) { const n = Math.min(500, 100 + 40 * step); return Q('combo', n, `Reach a x${n} combo`, { relic: step > 4 ? 'epic' : 'rare' }); }
+  if (c === 2) { const n = Math.min(500, 100 + 40 * step); return Q('comboQ', n, `Reach a x${n} combo`, { relic: step > 4 ? 'epic' : 'rare' }); }
   return Q('events', (S.stats.events || 0) + 2, 'Survive 2 more tunnel events', { secs: 400, shards: step });
 }
 

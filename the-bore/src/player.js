@@ -134,11 +134,12 @@ export class Player {
     if (G.power.laser <= 0) this.bloom = Math.min(M.bloom * 6, this.bloom + M.bloom);
     let shots = (G.power.multi > 0 ? 3 : 1) + M.extraShots;
     if (Math.random() * 100 < M.multi) shots++;
+    if (M.loneBall) shots = 1;
     const base = this.aim.clone().sub(this.safe);
     if (base.lengthSq() < 1e-4) base.copy(this.fwd);
     base.normalize();
     for (let i = 0; i < shots; i++) {
-      if (G.balls.playerCount() >= max + (shots > 1 ? 2 : 0)) break;
+      if (G.balls.playerCount() >= max + (shots > 1 && !M.loneBall ? 2 : 0)) break;
       const dir = this.cone(base.clone(), spread);
       if (shots > 1) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), (i - (shots - 1) / 2) * 0.07);
       G.balls.spawn(this.safe, dir, {});
@@ -152,6 +153,7 @@ export class Player {
   // ---- active abilities: F Barrage (level 5), R Shockwave (level 15)
   barrage() {
     const G = this.G; if (G.S.level < 5) return G.ui.toast('Barrage unlocks at level 5');
+    if (G.m.loneBall) { G.ui.toast('Lone Ball trial: no Barrage'); return G.sfx.deny(); }
     if (this.cdF > 0) return G.sfx.deny();
     this.cdF = 35 * G.m.abilityCd;
     const cam = G.camera; cam.getWorldDirection(this.fwd);

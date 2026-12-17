@@ -18,6 +18,7 @@ import { Companions } from './companions.js';
 import { Events } from './events.js';
 import { essenceFor } from './ascend.js';
 import { trialById } from './trials.js';
+import { BOONS, BOON_RARITY, boonById, rollBoons } from './boons.js';
 import { rollDaily, dailyProgress, dailyReward, dailyMod } from './daily.js';
 import { QUESTS, questAt, questValue, questProgress, rewardText } from './quests.js';
 import { xpNeed, TALENTS, RESEARCH, ACHIEVEMENTS, rollRelic, relicLevel, RARITY } from './meta.js';
@@ -114,7 +115,7 @@ function start(hotData) {
       G.ui.toast(`TRIAL COMPLETE: ${t.name}. ${t.reward}`); sfx.levelup(); G.fx.screenFlash = 0.5; G.shake(0.6); G.refresh();
     }
   };
-  G.nextQuest = () => { S.quest.i++; S.quest.gen = null; S.quest.since = S.stats.time; S.quest.base = questValue(G.quest(), S); G.ui.questFlash = 1.2; };
+  G.nextQuest = () => { S.quest.i++; S.stats.bestComboQ = 0; S.quest.gen = null; S.quest.since = S.stats.time; S.quest.base = questValue(G.quest(), S); G.ui.questFlash = 1.2; };
   G.skipQuest = () => { G.ui.toast('Order skipped'); sfx.ui(); G.nextQuest(); };
   // ---------------------------------------------------------------- Daily Dig
   G.checkDaily = () => {
@@ -128,7 +129,7 @@ function start(hotData) {
       if (r.relic) G.findRelic(r.relic);
     }
   };
-  rollDaily(S); G.m = computeMods(S);
+  const newDay = rollDaily(S); G.m = computeMods(S);
   G.frontCart = G.world.makeCart(0, layerZ(S.layer) + 7.5);
 
   G.save = () => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
@@ -140,6 +141,7 @@ function start(hotData) {
     if (G.comboN % 50 === 0 && G.frenzyCd <= 0) { G.frenzy = 6; G.frenzyCd = 20; G.ui.toast(`FRENZY! x${G.comboN} combo: faster fire, +25% damage`); sfx.power(); G.fx.screenFlash = 0.3; }
     if (G.comboN > S.stats.bestCombo) S.stats.bestCombo = G.comboN;
     if (G.comboN > (S.stats.bestComboToday || 0)) S.stats.bestComboToday = G.comboN;
+    if (G.comboN > (S.stats.bestComboQ || 0)) S.stats.bestComboQ = G.comboN;
     if (G.comboN % 5 === 0) G.contractEvent('combo', G.comboN);
   };
   G.contractEvent = (kind, val) => {
@@ -189,6 +191,7 @@ function start(hotData) {
       ['Credits earned', fmt(st.earned - (R.earned || 0))], ['Wardens destroyed', S.wardens], ['Talent level', S.level],
       ['Tunnel events', (st.events || 0) - (R.events || 0)], ['Gremlins caught', (st.gremlins || 0) - (R.gremlins || 0)],
     ];
+    const bl = Object.keys(S.boons || {}); if (bl.length) rows.push(['Boons', bl.map(id => boonById(id).name + (S.boons[id] > 1 ? ' x' + S.boons[id] : '')).join(', ')]);
     let html = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('');
     html += extra.map(([k, v]) => `<span>${k}</span><b class="rec">${v}</b>`).join('');
     const recs = Object.keys(S.records).map(Number).sort((a, b) => a - b).filter(k => k <= S.maxLayer).slice(-4);
@@ -208,7 +211,37 @@ function start(hotData) {
     if (!S.wardensEver.includes(n)) { S.wardensEver.push(n); S.shards += 1; G.ui.toast(`WARDEN ${n / 10} DESTROYED. First kill: +1 Core shard`); }
     else G.ui.toast('WARDEN DESTROYED');
     G.drops.spawn('relic', 1, 2, p);
+    // Warden Boon draft: pick one of three run-only boons
+    const pick = rollBoons(S, 3 + G.m.boonChoices, G.m.boonLuck);
+    if (pick.length) { S.boonPick = pick; S.boonRerolls = G.m.boonRerolls; }
   };
+  // ---------------------------------------------------------------- Warden Boons
+  G.pickBoon = i => {
+    const id = S.boonPick && S.boonPick[i]; if (!id) return;
+    S.boons[id] = (S.boons[id] || 0) + 1; S.boonPick = null;
+    const b = boonById(id); G.ui.toast(`BOON: ${b.name} ${S.boons[id] > 1 ? 'x' + S.boons[id] : ''}`); sfx.levelup();
+    G.refresh(); closeBoon(); G.save();
+  };
+  G.rerollBoon = () => {
+    if (!S.boonPick || S.boonRerolls <= 0) return sfx.deny();
+    S.boonRerolls--; S.boonPick = rollBoons(S, S.boonPick.length, G.m.boonLuck); sfx.ui(); renderBoon();
+  };
+  let boonOpen = false;
+  function renderBoon() {
+    $('boonCards').innerHTML = S.boonPick.map((id, i) => {
+      const b = boonById(id), R = BOON_RARITY[b.rarity], have = S.boons[id] || 0;
+      return `<button class="bcard" data-i="${i}" style="border-color:${R.color}"><span class="k">${i + 1}</span><span class="r" style="color:${R.color}">${R.label}</span><b>${b.name}</b><span class="d">${b.desc(have + 1)}</span><span class="small">${have ? `stack ${have} → ${have + 1} of ${b.max}` : b.max > 1 ? `stacks up to ${b.max}` : 'unique'}</span></button>`;
+    }).join('');
+    $('bBoonRe').textContent = `Reroll [X] (${S.boonRerolls} left)`; $('bBoonRe').disabled = S.boonRerolls <= 0;
+  }
+  function openBoon() {
+    boonOpen = true; renderBoon(); $('boon').classList.add('on'); G.paused = true; I.fire = false;
+    try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
+  }
+  function closeBoon() { if (!boonOpen) return; boonOpen = false; $('boon').classList.remove('on'); G.paused = false; lock(); }
+  G.boonOpen = () => boonOpen;
+  $('boonCards').addEventListener('click', e => { const c = e.target.closest('.bcard'); if (c) G.pickBoon(+c.dataset.i); });
+  $('bBoonRe').addEventListener('click', () => G.rerollBoon());
   G.onUpgrade = () => G.refresh();
 
   // ---------------------------------------------------------------- runs & prestige
@@ -227,7 +260,7 @@ function start(hotData) {
     const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + gain]]);
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
-      shards: S.shards + gain, resets: S.resets + 1, perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
+      shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
       research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone,
     };
@@ -256,11 +289,11 @@ function start(hotData) {
   G.ascend = () => {
     const gain = essenceFor(S); if (gain <= 0) return sfx.deny();
     const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + gain]]);
-    const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up };
+    const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0 };
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, wardensEver: S.wardensEver,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
@@ -334,7 +367,7 @@ function start(hotData) {
     } catch (e) { G.dragLook = true; }
   }
   document.addEventListener('pointerlockchange', () => {
-    if (!document.pointerLockElement && G.started && !G.shopOpen && !G.dragLook && !$('report').classList.contains('on')) pause(true);
+    if (!document.pointerLockElement && G.started && !G.shopOpen && !G.dragLook && !$('report').classList.contains('on') && !boonOpen) pause(true);
   });
   document.addEventListener('pointerlockerror', () => { G.dragLook = true; });
   function pause(on) {
@@ -353,6 +386,7 @@ function start(hotData) {
     if (e.code === 'Tab') { e.preventDefault(); if (!G.started || G.paused) return; if (G.shopOpen) closeShop(); else openShop('workshop'); return; }
     if (e.code === 'KeyE' && G.shopOpen && G.ui.mode !== 'workshop') { closeShop(); return; }
     if (e.code === 'Escape' && G.shopOpen) { closeShop(); return; }
+    if (boonOpen) { const d = /^Digit([1-9])$/.exec(e.code); if (d) G.pickBoon(+d[1] - 1); else if (e.code === 'KeyX') G.rerollBoon(); return; }
     if (G.menuOpen) return;
     I.k[e.code] = true;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -380,6 +414,7 @@ function start(hotData) {
     const got = Math.floor(S.rate * Math.min(away, cap) * frac);
     if (away > 60 && got > 0) {
       S.credits += got; S.stats.earned += got;
+      if (newDay && S.daily.goal && S.daily.goal.v === 'earned') S.daily.base += got;  // the night shift doesn't count toward today's goal
       const p = document.createElement('p'); p.className = 'sub'; p.style.color = 'var(--acc)';
       p.textContent = `While you were away the night shift earned ${fmt(got)} credits.`;
       $('bPlay').parentElement.before(p);
@@ -471,12 +506,13 @@ function start(hotData) {
     if (opts.length && S.credits >= opts[0][0]) { S.credits -= opts[0][0]; S.up[opts[0][1].id]++; G.refresh(); }
   };
   G.api = { unload, ride, openShop, closeShop, resetWorld, newGame };
-  window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC; window.__boreTrials = TRIALS_MOD;
+  window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC; window.__boreTrials = TRIALS_MOD; window.__boreBoons = { BOONS, rollBoons };
 
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (G.manual) { if (!G.noRender) { pipeline.render(scene, camera); G.ui.update(); } return; }
+    if (G.started && !G.paused && !G.shopOpen && S.boonPick && !boonOpen && !$('report').classList.contains('on')) openBoon();
     if (G.started && !G.paused) G.tick(dt);
     else { G.player.update(0); G.fx.update(dt, camera, innerWidth, innerHeight); }
     G.world.updateLights(G.player.pos);

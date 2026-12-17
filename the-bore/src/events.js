@@ -15,7 +15,7 @@ const GREM_HITS = 8;
 
 export class Events {
   constructor(G) {
-    this.G = G; this.cur = null; this.t = 0; this.next = 75 + Math.random() * 45; this.targets = [];
+    this.G = G; this.cur = null; this.t = 0; this.next = (75 + Math.random() * 45) / (G.m?.eventRate || 1); this.targets = [];
     this.tmp = new THREE.Vector3(); this.tick = 0;
     // the gremlin: a squat gold-sack goblin built from boxes
     const g = this.grem = new THREE.Group();
@@ -122,5 +122,5 @@ export class Events {
     if (c.t <= 0) this.end(c.id === 'gremlin');
   }
 
-  reset() { if (this.cur) { this.grem.visible = false; this.targets.length = 0; this.cur = null; } this.next = 75 + Math.random() * 45; }
+  reset() { if (this.cur) { this.grem.visible = false; this.targets.length = 0; this.cur = null; } this.next = (75 + Math.random() * 45) / (this.G.m?.eventRate || 1); }
 }

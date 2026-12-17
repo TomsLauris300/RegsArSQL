@@ -137,7 +137,7 @@ export class World {
   }
   updateBeacon(pos, t) {
     if (!this.beacon) this.makeBeacon();
-    const B = this.beacon; B.g.visible = !!pos; if (!pos) return;
+    const B = this.beacon; B.g.visible = !!pos; this.beaconTarget = pos; if (!pos) return;
     B.g.position.set(pos.x, 0, pos.z); B.arrow.position.y = 3.6 + Math.sin(t * 3) * 0.3; B.arrow.rotation.y = t * 2;
   }
 

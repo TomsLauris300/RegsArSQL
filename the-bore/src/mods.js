@@ -8,6 +8,7 @@ import { TALENTS, RESEARCH, RELICS, ACHIEVEMENTS, relicLevel, setsOwned } from '
 import { ASC_UPS } from './ascend.js';
 import { dailyMod } from './daily.js';
 import { TRIALS, trialById } from './trials.js';
+import { BOONS } from './boons.js';
 
 export function achPoints(S) { let p = 0; for (const a of ACHIEVEMENTS) if (S.ach.includes(a.id)) p += a.pts; return p; }
 
@@ -19,7 +20,7 @@ export function computeMods(S) {
     refineMul: 1, yieldAdd: 0, droneSpeedMul: 1, droneCargoMul: 1, droneAdd: 0, droneMaxAdd: 0, turretRateMul: 1, turretDmgMul: 1, turretMaxAdd: 0,
     discount: 0, eventRate: 1, gremlinLuck: 1, comboTime: 1, comboMul: 1, collapseAt: TUN.collapseAt, fusionLvl: 3, labSpeed: 1, offlineMul: 1, shardMul: 1,
     companions: [], compSlots: 1, deadeye: false, motherlode: false, overseer: false, chute: false, autochute: false, foreman: false,
-    turretAI: false, talentBonus: false, relicDouble: false, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, abilityCd: 1, barrageAdd: 0, hpMul: 1, loneBall: false, noCrew: false, noRico: false, timeLimit: 0,
+    turretAI: false, talentBonus: false, relicDouble: false, boonChoices: 0, boonLuck: 1, boonRerolls: 1, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, abilityCd: 1, barrageAdd: 0, hpMul: 1, loneBall: false, noCrew: false, noRico: false, timeLimit: 0,
   };
   const P = S.perks, U = S.up;
   // prestige perks
@@ -39,6 +40,8 @@ export function computeMods(S) {
   // relics (permanent)
   for (const r of RELICS) { const l = relicLevel(S.relicN[r.id] || 0); if (l) r.eff(m, l); }
   for (const z of setsOwned(S)) z.eff(m);
+  // warden boons (per run; after research so additive boons stack on top)
+  for (const b of BOONS) { const s = (S.boons || {})[b.id] || 0; if (s) b.eff(m, s); }
   // achievements: +2% damage and value per point
   const ap = achPoints(S); m.dmgMul *= 1 + 0.02 * ap; m.valueMul *= 1 + 0.02 * ap;
   // companions that change stats
