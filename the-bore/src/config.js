@@ -84,13 +84,13 @@ export const STRATA = [
 ];
 // Each stratum's Warden fights differently. shell: block type it rebuilds at 66% and 33%.
 export const WARDENS = [
-  { name: 'Stone Warden',   shell: 'armor',  tip: 'Rebuilds an armored shell. Blast, Pierce and Acid hit its core in full' },
-  { name: 'Molten Warden',  shell: 'magma',  tip: 'Its shell regrows. It heals twice as fast when left alone: keep the pressure on', regen: 2 },
-  { name: 'Prism Warden',   shell: 'mirror', tip: 'Mirrors and wards guard it. Mirrors add ricochet: bank your shots', ward: true },
-  { name: 'Ancient Warden', shell: 'armor',  tip: 'Raises an immune shield every 9 s. Hold fire, then burst', shield: true },
-  { name: 'Glacier Warden', shell: 'bumper', tip: 'Blizzards slow every ball. Bumpers in its shell kick them back to speed', blizzard: true },
-  { name: 'Spore Mother',   shell: 'spore',  tip: 'Heals while spore pods touch it. Pop the pods: their acid eats the shell', spore: true },
-  { name: 'Void Warden',    shell: 'void',   tip: 'Void shards swallow balls. Pierce through with Railgun or Voidwalker', },
+  { name: 'Stone Warden',   shell: 'armor',  tip: 'Rebuilds an armored shell. Blast, Pierce and Acid hit its core in full' , accent: 0xff3a2a, base: 0x2a1a1a },
+  { name: 'Molten Warden',  shell: 'magma',  tip: 'Its shell regrows. It heals twice as fast when left alone: keep the pressure on', regen: 2 , accent: 0xffb020, base: 0x3a0e04 },
+  { name: 'Prism Warden',   shell: 'mirror', tip: 'Mirrors and wards guard it. Mirrors add ricochet: bank your shots', ward: true , accent: 0xbfe8ff, base: 0x1a2430 },
+  { name: 'Ancient Warden', shell: 'armor',  tip: 'Raises an immune shield every 9 s. Hold fire, then burst', shield: true , accent: 0xf0e0a0, base: 0x2a2418 },
+  { name: 'Glacier Warden', shell: 'bumper', tip: 'Blizzards slow every ball. Bumpers in its shell kick them back to speed', blizzard: true , accent: 0x8fe8ff, base: 0x0e2230 },
+  { name: 'Spore Mother',   shell: 'spore',  tip: 'Heals while spore pods touch it. Pop the pods: their acid eats the shell', spore: true , accent: 0xb8ff5a, base: 0x1a2a0e },
+  { name: 'Void Warden',    shell: 'void',   tip: 'Void shards swallow balls. Pierce through with Railgun or Voidwalker', accent: 0xc07aff, base: 0x140a22 },
 ];
 // Past the last stratum the Bore cycles: deeper cycles get a numeral, a redder cast, and Elder Wardens.
 const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];

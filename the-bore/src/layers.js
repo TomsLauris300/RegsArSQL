@@ -43,7 +43,7 @@ class Layer {
       w.armor = (w.armor || 0) * 2.5;
       const WV = wardenOf(n); if (WV.shell !== 'armor') w[WV.shell] = (w[WV.shell] || 0) + 22;
       const def = BLOCKS.warden;
-      const mesh = new THREE.Mesh(BOSS_GEO, lambert({ map: blockTex('warden', BASE.warden, ACCENT.warden), emissive: 0x000000 }));
+      const mesh = new THREE.Mesh(BOSS_GEO, lambert({ map: blockTex('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), emissive: 0x000000 }));
       const cx = -TUN.halfW + 4, cy = 2.5;
       mesh.position.set(cx, cy, this.z); G.scene.add(mesh);
       const hp = def.hp * hpScale(n) * G.m.hpMul;
