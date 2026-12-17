@@ -32,12 +32,20 @@ Collision is continuous (swept), not overlap-based (`src/balls.js`):
 |---|---|
 | Launcher | Damage (x2 every 10 levels), fire rate, muzzle velocity, accuracy, stabilizer, magazine, multishot, crit chance, crit damage |
 | Ballistics | Caliber, rubber core (bounces), momentum (speed per bounce), ricochet (damage per wall bounce, rewards bank shots), overpenetration, impact shock |
-| Ball Lab | 11 mods: Rubber, Chain, Blast, Pierce, Split, Drill, Frost, Acid, Seeker, Heavy, Midas. 14 fusions unlock when two matching mods reach Lv 3. A third slot can run three fusions at once |
-| Blocks | Stone, ore, geode, gold, armored, TNT, capsule, keystone, mirror, magma (regrows), ward stone (shields neighbours), fossil (relics). A Warden boss every 10 layers rebuilds its shell at 66% and 33% |
+| Ball Lab | 11 mods: Rubber, Chain, Blast, Pierce, Split, Drill, Frost, Acid, Seeker, Heavy, Midas. 19 fusions unlock when two matching mods reach Lv 3. A third slot can run three fusions at once |
+| Blocks | Stone, ore, geode, gold, armored, TNT, capsule, keystone, mirror, magma (regrows), ward stone (shields neighbours), fossil (relics), bumper (pinball kick), prism (splits balls), vault (gold strongbox), spore pod (acid burst) and void shard (swallows balls). There are seven strata, and a Warden every 10 layers |
 | Economy | Raw drops are refined into bars, lenses and ingots. Market prices drift, and dumping lowers them. Contracts pay extra. The broker auto-sells, and its later levels wait for good prices |
 | Automation | Collector drones, Bore turrets (fire your recipe), refinery coils and yield |
 | Containment field | An amber force field 1.6 m in front of the current wall. Balls rattle between the field and the bricks, but can't fly through holes to break deeper layers early |
 | Prestige | A Depth Reset from layer 15 gives Core shards: `((deepest-10)/2)^1.3 + 2 per Warden`. Ten perks include Core Might, Deep Greed, Thrift, Mod memory, Express shaft and Night shift (offline earnings) |
+| Foreman's Orders | A chain of 43 hand-written objectives that teaches every system in order, then endless generated orders. There is always one visible goal in the HUD. Rewards are credits (scaled to your income), lenses, shards and relics. An order can be skipped after 10 minutes |
+| Tunnel events | About every 1.5–2.5 minutes while you dig: Gold Rush, Vault Gremlin, Tremor, Power Surge or Crystal Rain. The Vault Gremlin is a moving target that balls collide with properly; hit it 8 times to catch it |
+| Wardens | Each stratum has its own boss: Stone (armor shell), Molten (fast regen, magma shell), Prism (mirrors and wards), Ancient (immune shield every 9 s), Glacier (blizzards slow balls), Spore Mother (heals from pods) and Void (shell swallows balls) |
+| Abilities | **F** Barrage (from level 5) fires a fan of 12+ balls. **R** Shockwave (from level 15) hits the whole wall. Research can shorten both cooldowns |
+| Ascension | The second prestige layer. Break layer 60 in one run to earn Void Essence, then spend it on an 11-node Reforge chart: x2 damage per level, x2 value per level, head starts, automation that survives resets, a higher mod cap, companion slots, and The Singular Bore capstone. Ascending wipes shards and perks |
+| Daily Dig | Each calendar day brings one world modifier (Golden Hour, Glass Cannon, Gremlin Season, …) and one daily goal. A streak of finished days pays lenses and shards, plus an epic relic every 7th day |
+| Run report | After every Depth Reset or Ascension, a summary card shows the run's numbers plus speed records to each 10th layer |
+| Damage meter | The Codex shows each damage source's share over roughly the last minute (direct, chain, blast, TNT, acid, turrets, companions and more) |
 
 
 ## Meta progression
@@ -67,11 +75,16 @@ What the bots found:
 - Runaway compounding ricochet.
 - Chain and blast dealing about 80% of all damage.
 
-Each finding led to the tuning in `config.js`: `hpScale = 1.24^n × 1.6^stratum`, additive ricochet, and a 2× combo cap. Current pacing:
-- First Warden at about 9–13 min.
-- Layer 20 at about 11–16 min.
-- First Depth Reset at about 21–25 min.
-- Each later run goes deeper than the last.
+Later runs also caught:
+- A crash in the new boss code.
+- A Shockwave crash when it cleared the whole wall.
+- A refinery queue that grew to tens of thousands of items, because refining didn't scale with depth.
+
+The tuning in `config.js` came out of these runs: `hpScale = 1.24^n × 1.9^stratum`, `valueScale = 1.09^n`, additive ricochet, and a 2× combo cap. Current bot pacing (humans will be slower):
+- First Warden at about 6–9 min.
+- Layer 20 at about 8–11 min.
+- First Depth Reset at about 20–28 min.
+- First Ascension at about 40–70 min.
 
 Design references:
 - Idle Breakout: ball archetypes, and skill points from first boss kills.

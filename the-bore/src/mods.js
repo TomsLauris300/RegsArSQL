@@ -18,7 +18,7 @@ export function computeMods(S) {
     refineMul: 1, yieldAdd: 0, droneSpeedMul: 1, droneCargoMul: 1, droneAdd: 0, droneMaxAdd: 0, turretRateMul: 1, turretDmgMul: 1, turretMaxAdd: 0,
     discount: 0, eventRate: 1, gremlinLuck: 1, comboTime: 1, comboMul: 1, collapseAt: TUN.collapseAt, fusionLvl: 3, labSpeed: 1, offlineMul: 1, shardMul: 1,
     companions: [], compSlots: 1, deadeye: false, motherlode: false, overseer: false, chute: false, autochute: false, foreman: false,
-    turretAI: false, talentBonus: false, relicDouble: false, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1,
+    turretAI: false, talentBonus: false, relicDouble: false, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, abilityCd: 1, barrageAdd: 0,
   };
   const P = S.perks, U = S.up;
   // prestige perks

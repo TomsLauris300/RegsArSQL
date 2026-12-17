@@ -52,6 +52,8 @@ function installBot(strategy) {
       B.aimT = 1.5;
     }
     const gr = G.events && G.events.is('gremlin') && G.events.gr;
+    if (S.level >= 5 && !(P.cdF > 0) && B.aim) P.barrage();
+    if (S.level >= 15 && !(P.cdR > 0)) P.shockwave();
     if (gr) { aimAt(new V(gr.x + gr.vx * 0.15, gr.y + 0.25, gr.z)); I.fire = true; }
     else if (B.aim) { aimAt(new V(B.aim.cx, B.aim.mesh.position.y, B.aim.layer.z)); I.fire = true; }
     // walk toward nearby drops, otherwise the standing spot
@@ -156,7 +158,7 @@ function installBot(strategy) {
 
 // ------------------------------------------------------------------ chaos bot: random inputs and UI clicks
 async function chaos(page, seconds) {
-  const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyE', 'Tab', 'KeyQ', 'KeyT', 'KeyM', 'Escape', 'ShiftLeft'];
+  const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyE', 'Tab', 'KeyQ', 'KeyT', 'KeyM', 'Escape', 'ShiftLeft', 'KeyF', 'KeyR'];
   const t0 = Date.now();
   await page.evaluate(() => { const G = window.__bore; G.S.credits = 1e9; G.S.ware.bar = 1e5; G.S.ware.lens = 1e5; G.S.ware.ingot = 1e5; G.S.shards = 500; G.S.level = 60; G.S.deepest = 30; G.S.maxLayer = 30; G.refresh(); });
   while (Date.now() - t0 < seconds * 1000) {

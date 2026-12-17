@@ -23,6 +23,7 @@ canvas{display:block;width:100vw;height:100vh}
 .tr{position:absolute;top:14px;right:14px;display:grid;gap:5px;justify-items:end}
 .row{display:flex;gap:10px;align-items:baseline;padding:3px 10px}
 .row b{font-weight:400;font-size:24px;color:var(--ink);min-width:70px;text-align:right}
+.abil{padding:4px 10px;font-size:16px;text-align:center;line-height:1.1;color:#8a7a60}.abil.ready{color:var(--acc);border-color:var(--acc);animation:qf 1.2s infinite}.abil b{font-weight:400;font-size:20px;display:block}
 .bl{position:absolute;left:14px;bottom:14px;display:flex;gap:8px;align-items:flex-end}
 .slot{width:86px;height:70px;padding:6px;display:grid;align-content:center;justify-items:center;text-align:center;font-size:17px}
 .slot.on{border-color:var(--acc)}
@@ -136,6 +137,8 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
     <div class="slot p" id="slotB">-</div>
     <div class="slot p" id="slotC" style="display:none">-</div>
     <div class="fus p" id="fusion">No fusion</div>
+    <div class="abil p" id="abF"></div>
+    <div class="abil p" id="abR"></div>
   </div>
   <div id="xp"><span id="xpT">LV 0</span><div class="bar"><i id="xpFill"></i></div></div>
   <div id="frenzy" style="display:none">FRENZY</div>
@@ -169,7 +172,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
   <p class="sub">Click resume to keep digging.</p>
   <button class="go" id="bResume">Resume</button>
   <div class="keys" style="text-align:left">
-    <span><b>E</b> use station</span><span><b>Tab</b> workshop</span><span><b>Q</b> cycle slot B</span><span><b>M</b> mute</span>
+    <span><b>E</b> use station</span><span><b>Tab</b> workshop</span><span><b>Q</b> cycle slot B</span><span><b>F</b> Barrage</span><span><b>R</b> Shockwave</span><span><b>M</b> mute</span>
   </div>
 </div></div>
 

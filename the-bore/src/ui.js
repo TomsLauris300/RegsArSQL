@@ -114,6 +114,13 @@ export class UI {
     this.set('qR', rewardText(oq.reward, G.questCredits(oq), fmt));
     this.set('qT', oq.need > 1 ? `${oq.text} <span class="small">${fmt(qp)}/${fmt(oq.need)}</span>` : oq.text, 'innerHTML');
     const qw = Math.floor(100 * qp / oq.need); if (this.cache.qW !== qw) { this.cache.qW = qw; $('qFill').style.width = qw + '%'; }
+    const P = G.player;
+    for (const [id, key, name, lvl, cd] of [['abF', 'F', 'BARRAGE', 5, P.cdF], ['abR', 'R', 'SHOCKWAVE', 15, P.cdR]]) {
+      const on = S.level >= lvl; this.show(id, on); if (!on) continue;
+      const ready = !(cd > 0);
+      this.set(id, `<b>[${key}]</b>${ready ? name : Math.ceil(cd) + 's'}`, 'innerHTML');
+      if (this.cache[id + 'r'] !== ready) { this.cache[id + 'r'] = ready; $(id).classList.toggle('ready', ready); }
+    }
     const D = S.daily;
     if (D.goal) {
       const dm = dailyMod(D.day);

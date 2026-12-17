@@ -73,6 +73,7 @@ export class Player {
     this.muzzleT -= dt; this.flashM.visible = this.muzzleT > 0; if (this.muzzleT > 0) this.flashM.rotation.z += 1.3;
     this.cool -= dt;
     if (I.fire && !G.menuOpen && this.cool <= 0) this.fire();
+    this.cdF = Math.max(0, (this.cdF || 0) - dt); this.cdR = Math.max(0, (this.cdR || 0) - dt);
     this.interact();
   }
 
@@ -144,6 +145,34 @@ export class Player {
     this.recoil = 1; this.muzzleT = 0.045; G.sfx.shoot();
     const c = G.balls.colorFor(G.balls.recipe().mods, G.balls.recipe().fus);
     this.orb.material.color.setHex(c); this.flashM.material.color.setHex(c);
+  }
+
+  // ---- active abilities: F Barrage (level 5), R Shockwave (level 15)
+  barrage() {
+    const G = this.G; if (G.S.level < 5) return G.ui.toast('Barrage unlocks at level 5');
+    if (this.cdF > 0) return G.sfx.deny();
+    this.cdF = 35 * G.m.abilityCd;
+    const cam = G.camera; cam.getWorldDirection(this.fwd);
+    this.mz.set(0, 0.04, -0.9); this.gun.localToWorld(this.mz);
+    G.balls.clampSegment(cam.position, this.mz, G.m.radius * 1.3, this.safe);
+    const n = 12 + G.m.barrageAdd;
+    for (let i = 0; i < n; i++) {
+      const dir = this.fwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (i - (n - 1) / 2) * 0.06);
+      dir.y += (Math.random() - 0.5) * 0.12; dir.normalize();
+      G.balls.spawn(this.safe, dir, { dmgMul: 1.5 });
+    }
+    this.recoil = 2; G.shake(0.4); G.sfx.power(); G.fx.screenFlash = 0.15; G.ui.toast('BARRAGE!');
+  }
+  shockwave() {
+    const G = this.G; if (G.S.level < 15) return G.ui.toast('Shockwave unlocks at level 15');
+    if (this.cdR > 0) return G.sfx.deny();
+    const F = G.layers.front(); if (!F || this.pos.z > F.z + 14) return G.ui.toast('Get closer to the wall');
+    this.cdR = 60 * G.m.abilityCd;
+    const dmg = G.m.dmg * 8 * G.m.critMul;
+    for (const b of F.blocks.slice()) if (!b.dead) G.layers.damage(b, dmg * (b.boss ? 2 : 1), { blast: true, show: false, src: 'Shockwave' });
+    G.drops.pullAll(2.5); G.shake(1); G.hitstop(0.1); G.sfx.collapse(); G.fx.screenFlash = 0.4;
+    G.fx.explosion(new THREE.Vector3(0, 2.5, F.z + 0.6), 4, 0xffe0a0);
+    G.ui.toast('SHOCKWAVE!');
   }
 
   interact() {

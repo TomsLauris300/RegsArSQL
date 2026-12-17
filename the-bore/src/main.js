@@ -346,6 +346,8 @@ function start(hotData) {
     if (e.code === 'KeyE' && G.player.target) G.player.target.use();
     if (e.code === 'KeyM') { S.muted = !S.muted; setMuted(S.muted); G.ui.toast(S.muted ? 'Sound off' : 'Sound on'); }
     if (e.code === 'KeyQ') cycleSlotB();
+    if (e.code === 'KeyF') G.player.barrage();
+    if (e.code === 'KeyR') G.player.shockwave();
     if (e.code === 'KeyT') { G.ui.tab = 'Talents'; openShop('workshop'); }
     if (e.code === 'KeyP' && G.dragLook) pause(true);
   });

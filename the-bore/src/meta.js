@@ -88,6 +88,8 @@ export const RESEARCH = [
   R('matrix', 'Talent Matrix', 2, 1, ['notes'], [1000, 30, 8, 0], 120, '+1 bonus talent point every 5 levels', m => { m.talentBonus = true; }),
   R('labspeed', 'Quantum Lab', 2, 2, ['matrix'], [6000, 80, 40, 4], 480, 'Research runs 2x faster', m => { m.labSpeed *= 2; }),
   R('overtime', 'Overtime', 6, 4, ['pack'], [40000, 200, 100, 30], 1500, 'Offline earnings x2', m => { m.offlineMul *= 2; }),
+  R('capbank', 'Capacitor Bank', 4, 1, ['notes'], [1500, 30, 10, 0], 180, 'Barrage and Shockwave recharge 30% faster', m => { m.abilityCd *= 0.7; }),
+  R('salvo', 'Salvo Rack', 4, 4, ['relicology'], [12000, 120, 60, 10], 900, 'Barrage fires 8 more balls', m => { m.barrageAdd += 8; }),
   R('resonance', 'Core Resonance', 3, 4, ['seismic'], [100000, 500, 200, 50], 2400, '+30% Core shards from Depth Resets', m => { m.shardMul *= 1.3; }),
 ];
 export function researchDone(S, id) { return S.research.done.includes(id); }
