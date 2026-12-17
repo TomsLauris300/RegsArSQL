@@ -3,18 +3,19 @@
 import * as THREE from 'three';
 import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer, wardenOf, AFFIXES, AFFIX_IDS, deepCycle } from './config.js';
 import { blockXp } from './meta.js';
-import { lambert, blockTex, addGlow, blockGlow, glowK } from './ps1.js';
+import { blockTex, blockGlow, glowK, blockMaterial } from './ps1.js';
 
-const GEO = new THREE.BoxGeometry(0.98, 0.98, 0.98);
-const BOSS_GEO = new THREE.BoxGeometry(1.98, 1.98, 1.98);
-const ACCENT = { stone: 0x9a8e80, ore: 0xff9a2e, crystal: 0x6fe3ff, armor: 0xc9d0d6, tnt: 0xf2e0c0, capsule: 0xfff2a0, keystone: 0xc8a0ff,
+// cubes a little under the 1 m cell: a dark seam between neighbours makes each block read on its own
+const GEO = new THREE.BoxGeometry(0.93, 0.93, 0.93);
+const BOSS_GEO = new THREE.BoxGeometry(1.93, 1.93, 1.93);
+const ACCENT = { stone: 0x9a8e80, ore: 0xff9a2e, crystal: 0x6fe3ff, armor: 0xc9d0d6, tnt: 0xf2e0c0, capsule: 0xfff2a0, lucky: 0x7cff6a, keystone: 0xc8a0ff,
   gold: 0xffd700, mirror: 0xe8f6ff, magma: 0xffb020, ward: 0x9fe8c0, relic: 0xf0e0c0, warden: 0xff3a2a,
   bumper: 0xffe0f0, prism: 0xffffff, vault: 0xffd700, spore: 0xb8ff6a, void: 0xc8a0ff, well: 0x9a7aff };
-const BASE = { ore: 0x6e6155, crystal: 0x3e6b7a, armor: 0x55606a, tnt: 0x8a2a1a, capsule: 0xb08a20, keystone: 0x4a3e66,
+const BASE = { ore: 0x6e6155, crystal: 0x3e6b7a, armor: 0x55606a, tnt: 0x8a2a1a, capsule: 0xb08a20, lucky: 0x1e3a22, keystone: 0x4a3e66,
   gold: 0x7a6230, mirror: 0x8aa0b4, magma: 0x5a1a0a, ward: 0x2f5a48, relic: 0x6a5a48, warden: 0x2a1a1a,
   bumper: 0xd02a78, prism: 0x7aa8c8, vault: 0x4a4038, spore: 0x4a6a2a, void: 0x120a1e, well: 0x1a1230 };
 export const DROP_COLOR = { scrap: 0xb0a490, ore: 0xff9a2e, crystal: 0x6fe3ff, gold: 0xffd700, relic: 0xff6af0 };
-const RARE = ['gold', 'relic', 'capsule', 'crystal', 'keystone'];
+const RARE = ['gold', 'relic', 'lucky', 'capsule', 'crystal', 'keystone'];
 
 function pick(w, r) { let t = 0; for (const k in w) t += w[k]; let x = r * t; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return 'stone'; }
 
@@ -30,6 +31,7 @@ class Layer {
     const M = G.m;
     for (const k of RARE) if (w[k]) w[k] *= M.rareMul;
     if (w.capsule) w.capsule *= M.capsuleMul;
+    if (w.lucky) w.lucky *= M.capsuleMul;
     if (w.relic) w.relic *= M.fossilMul;
     let seed = (n * 7919 + 13 + S.resets * 104729) % 2147483647; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     this.rng = r;
@@ -44,7 +46,7 @@ class Layer {
       w.armor = (w.armor || 0) * 2.5;
       const WV = wardenOf(n); if (WV.shell !== 'armor') w[WV.shell] = (w[WV.shell] || 0) + 22;
       const def = BLOCKS.warden;
-      const mesh = new THREE.Mesh(BOSS_GEO, addGlow(lambert({ map: blockTex('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), emissive: 0x000000 }), blockGlow('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), 0.9));
+      const mesh = new THREE.Mesh(BOSS_GEO, blockMaterial(blockTex('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), blockGlow('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), 0.9));
       const cx = -TUN.halfW + 4, cy = 2.5;
       mesh.position.set(cx, cy, this.z); G.scene.add(mesh);
       const hp = def.hp * hpScale(n) * G.m.hpMul * (WV.hpMul || 1);
@@ -67,14 +69,17 @@ class Layer {
     const st = stratumOf(this.n);
     const base = type === 'stone' ? st.stone : BASE[type];
     const vr = (row * 7 + c * 3 + this.n) & 7;   // rock pattern variant so a wall never visibly repeats
-    const mat = addGlow(lambert({ map: blockTex(type, base, ACCENT[type], vr), emissive: 0x000000 }), glowK(type) ? blockGlow(type, base, ACCENT[type], vr) : null, glowK(type));
+    const mat = blockMaterial(blockTex(type, base, ACCENT[type], vr), glowK(type) ? blockGlow(type, base, ACCENT[type], vr) : null, glowK(type));
     if (type === 'mirror') { mat.emissive.setHex(0x101820); }
     if (type === 'bumper') mat.emissive.setHex(0x30081a);
     if (type === 'well') mat.emissive.setHex(0x1a0a3a);
     if (type === 'void') mat.emissive.setHex(0x14082a);
     if (type === 'prism') mat.emissive.setHex(0x102028);
     if (this.ax && mat.emissive.getHex() === 0) mat.emissive.setHex(this.ax.color).multiplyScalar(0.13);
+    // plain stone is the filler: a step darker than every special block so those pop
+    mat.userData.base = type === 'stone' ? 0.84 : 1; if (type === 'stone') mat.color.setScalar(0.84);
     const mesh = new THREE.Mesh(GEO, mat);
+    if (this.vis === false) mesh.visible = false;
     const x = -TUN.halfW + 0.5 + c, y = 0.5 + row;
     mesh.position.set(x, fallFrom != null ? fallFrom : y, this.z);
     this.G.scene.add(mesh);
@@ -110,6 +115,9 @@ class Layer {
   }
   update(dt, t) {
     if (this.dirty) this.settle();
+    // walls more than one layer behind the front are hidden behind a full wall and deep in fog: skip their draw calls
+    const vis = this.n <= this.G.S.layer + 1;
+    if (this.vis !== vis) { this.vis = vis; for (const b of this.blocks) b.mesh.visible = vis; }
     for (let i = this.blocks.length - 1; i >= 0; i--) {
       const b = this.blocks[i]; if (!b) continue;
       const m = b.mesh;
@@ -145,7 +153,8 @@ class Layer {
       if (b.ec !== e) { b.ec = e; m.material.emissive.setHex(e); }
     }
   }
-  tint(b) { const c = Math.max(0.35, b.hp / b.max); b.mesh.material.color.setRGB(c, c, c); }
+  // damage: the face cracks in three stages and dims a little (no longer a muddy fade to black)
+  tint(b) { const f = Math.max(0, Math.min(1, b.hp / b.max)); const c = (0.72 + 0.28 * f) * (b.mesh.material.userData.base || 1); b.mesh.material.color.setRGB(c, c, c); b.mesh.material.userData.dmg.value = 1 - f; }
   dispose() { for (const b of this.blocks) { this.G.scene.remove(b.mesh); b.mesh.material.dispose(); } this.blocks.length = 0; }
 }
 
@@ -276,8 +285,10 @@ export class Layers {
       const val = valueScale(L.n) * (o.valueMul || 1) * (G.power.gold > 0 ? 3 : 1);
       G.drops.spawn(res, count, res === 'relic' ? 1 : val, p);
     }
+    G.loot?.onBreak(b, L, p, o);   // gear, collection finds (items.js)
     if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8 * G.m.tntRad, 40 * hpScale(L.n) * G.m.tntMul, { tnt: true }) });
     if (def.capsule) G.powerup(p);
+    if (def.lucky) G.lucky?.(p, valueScale(L.n) * (o.valueMul || 1));
     if (def.vault) { S.ware.lens += 3; G.fx.sparks(p, 0xffd700, 20, 7); G.sfx.cash(); }
     if (def.spore) for (const nb of this.blocksInRadius(p, 1.6)) if (!nb.acid && !nb.boss) this.corrode(nb, nb.max * 0.6, 1, false);
     if (b.acid && b.acid.spread) {

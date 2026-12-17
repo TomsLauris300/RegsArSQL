@@ -34,6 +34,7 @@ export const BLOCKS = {
   armor:    { name: 'Armored',   hp: 26, drop: ['scrap', 3, 5], armor: true },
   tnt:      { name: 'TNT',       hp: 3,  drop: ['scrap', 1, 1], explode: true },
   capsule:  { name: 'Capsule',   hp: 5,  drop: null, capsule: true },
+  lucky:    { name: 'Lucky stone', hp: 12, drop: ['gold', 1, 2], lucky: true },
   keystone: { name: 'Keystone',  hp: 22, drop: ['ore', 4, 6], keystone: true },
   mirror:   { name: 'Mirror',    hp: 14, drop: ['crystal', 1, 1], mirror: true },
   magma:    { name: 'Magma',     hp: 18, drop: ['ore', 1, 3], regrow: true },
@@ -60,6 +61,7 @@ export const BLOCK_INFO = {
   keystone: 'Breaking it caves in the whole column',
   tnt: 'Explodes and chains',
   capsule: 'Drops a power-up',
+  lucky: 'Jackpot! Gold fountain, triple power-up, a cache, a boost or an XP surge',
   bumper: 'Pinball bumper: kicks the ball faster, +35% ricochet, keeps the bounce',
   prism: 'Splits every full-size ball that hits it into two more',
   vault: 'Armored strongbox full of gold. Pays 3 lenses',
@@ -72,19 +74,19 @@ export const BLOCK_INFO = {
 // Every 10 layers a new stratum. Weights pick block types.
 export const STRATA = [
   { name: 'The Quarry', rock: 0x5a4c3e, rock2: 0x4b4036, rib: 0x5a3a22, lamp: 0xffb347, fog: 0x15110d,
-    stone: 0x7a6e62, w: { stone: 58, ore: 18, armor: 8, crystal: 4, tnt: 5, capsule: 3, gold: 1, relic: 0.4 } },
+    stone: 0x7a6e62, w: { stone: 58, ore: 18, armor: 8, crystal: 4, tnt: 5, capsule: 3, lucky: 0.5, gold: 1, relic: 0.4 } },
   { name: 'Magma Veins', rock: 0x3a2620, rock2: 0x2a1d1a, rib: 0x26262a, lamp: 0xff6a2a, fog: 0x2a0b04,
-    stone: 0x5e463c, w: { stone: 44, ore: 20, armor: 10, crystal: 4, tnt: 8, capsule: 3, magma: 9, gold: 2, relic: 0.6 } },
+    stone: 0x5e463c, w: { stone: 44, ore: 20, armor: 10, crystal: 4, tnt: 8, capsule: 3, lucky: 0.5, magma: 9, gold: 2, relic: 0.6 } },
   { name: 'Crystal Caves', rock: 0x2e2860, rock2: 0x241f50, rib: 0x6a66a8, lamp: 0x9ff4ff, fog: 0x0e0b26,
-    stone: 0x5a5490, w: { stone: 40, ore: 12, armor: 10, crystal: 16, tnt: 5, capsule: 4, mirror: 8, ward: 3, bumper: 3, gold: 2, relic: 0.8 } },
+    stone: 0x5a5490, w: { stone: 40, ore: 12, armor: 10, crystal: 16, tnt: 5, capsule: 4, lucky: 0.5, mirror: 8, ward: 3, bumper: 3, gold: 2, relic: 0.8 } },
   { name: 'Sunken Ruins', rock: 0x3c4436, rock2: 0x2c3428, rib: 0x7a6a4a, lamp: 0xc8ff8a, fog: 0x0b120a,
-    stone: 0x6a7262, w: { well: 3,  stone: 36, ore: 16, armor: 16, crystal: 8, tnt: 5, capsule: 4, mirror: 4, ward: 6, magma: 3, gold: 4, relic: 1.5, prism: 3, vault: 1 } },
+    stone: 0x6a7262, w: { well: 3,  stone: 36, ore: 16, armor: 16, crystal: 8, tnt: 5, capsule: 4, lucky: 0.5, mirror: 4, ward: 6, magma: 3, gold: 4, relic: 1.5, prism: 3, vault: 1 } },
   { name: 'Frozen Abyss', rock: 0x2a3a48, rock2: 0x1e2c38, rib: 0x8ab0c8, lamp: 0xbfe8ff, fog: 0x0a1420,
-    stone: 0x7a96aa, w: { stone: 34, ore: 12, armor: 12, crystal: 12, tnt: 4, capsule: 4, mirror: 6, bumper: 8, prism: 5, gold: 3, relic: 1.5 } },
+    stone: 0x7a96aa, w: { stone: 34, ore: 12, armor: 12, crystal: 12, tnt: 4, capsule: 4, lucky: 0.5, mirror: 6, bumper: 8, prism: 5, gold: 3, relic: 1.5 } },
   { name: 'Fungal Hollows', rock: 0x30283a, rock2: 0x241e2c, rib: 0x6a4a7a, lamp: 0xd08aff, fog: 0x120a18,
-    stone: 0x5e5068, w: { stone: 32, ore: 14, armor: 12, crystal: 8, tnt: 5, capsule: 4, spore: 10, magma: 4, bumper: 4, vault: 2, gold: 4, relic: 1.8 } },
+    stone: 0x5e5068, w: { stone: 32, ore: 14, armor: 12, crystal: 8, tnt: 5, capsule: 4, lucky: 0.5, spore: 10, magma: 4, bumper: 4, vault: 2, gold: 4, relic: 1.8 } },
   { name: 'The Void Seam', rock: 0x16121e, rock2: 0x0e0b14, rib: 0x4a3a6a, lamp: 0x9a7aff, fog: 0x06040a,
-    stone: 0x3a344a, w: { well: 5, stone: 28, ore: 12, armor: 16, crystal: 10, tnt: 5, capsule: 4, void: 6, prism: 5, ward: 6, bumper: 4, vault: 3, gold: 5, relic: 2 } },
+    stone: 0x3a344a, w: { well: 5, stone: 28, ore: 12, armor: 16, crystal: 10, tnt: 5, capsule: 4, lucky: 0.5, void: 6, prism: 5, ward: 6, bumper: 4, vault: 3, gold: 5, relic: 2 } },
 ];
 // Each stratum's Warden fights differently. shell: block type it rebuilds at 66% and 33%.
 export const WARDENS = [

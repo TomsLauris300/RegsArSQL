@@ -285,6 +285,23 @@ const FACES = {
     p.blit(SPARK, { c: [255, 170, 40], d: [255, 90, 20], w: [255, 250, 210] }, 21, 0, 'cdw');
   },
 
+  lucky(p, R, A) {
+    // dark rock with a gilded frame and a glowing four-leaf clover rune, sparkles at the corners
+    rock(p, R, SEEDS.smooth, { seed: 77, grit: 0.05, crack: 0.8 });
+    const gold = [[90, 52, 8], [170, 110, 20], [235, 175, 40], [255, 222, 110], [255, 250, 210]];
+    for (let i = 2; i < 30; i++) { p.set(i, 2, gold[3], 1); p.set(i, 29, gold[1], 1); p.set(2, i, gold[2], 1); p.set(29, i, gold[1], 1); }
+    for (let i = 3; i < 29; i++) { p.set(i, 3, gold[0]); p.set(3, i, gold[0]); }
+    // four heart-shaped leaves: two lobes each, pointing at the middle, split by dark seams
+    const lobe = (cx, cy) => (x, y) => { const dx = x + 0.5 - cx, dy = y + 0.5 - cy; return dx * dx + dy * dy <= 7.3; };
+    const L = [];
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) L.push(lobe(16 + sx * 3, 16 + sy * 7.5), lobe(16 + sx * 7.5, 16 + sy * 3), lobe(16 + sx * 5, 16 + sy * 5));
+    const inC = (x, y) => { const dx = Math.abs(x + 0.5 - 16), dy = Math.abs(y + 0.5 - 16); if (dx < 1 && dy < 1) return true; if (dx < 0.9 || dy < 0.9) return false; return L.some(f => f(x, y)); };
+    for (let y = 6; y < 27; y++) for (let x = 6; x < 27; x++) if (inC(x, y)) p.set(x, y, (x + y) < 30 ? A.w : (x + y) < 34 ? A.d : A.c, 1);
+    p.glow(A.c, 0.7, 2, inC); p.outline(inC, mul(A.a, 0.5));
+    for (let y = 17; y < 28; y++) p.set(17 + Math.floor((y - 17) / 3), y, A.b, 1);   // stem
+    for (const [x, y] of [[5, 5], [26, 5], [5, 26], [26, 26]]) p.blit(STAR, { w: gold[4], d: gold[3] }, x - 2, y - 2, 'wd');
+  },
+
   capsule(p, R, A) {
     // brass housing with a recessed socket holding a glowing power-up pill stamped with a bolt
     rock(p, R, SEEDS.smooth, { seed: 51, grit: 0.03, crack: 0.7 });

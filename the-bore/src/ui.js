@@ -23,6 +23,7 @@ import { boonById, BOONS, BOON_RARITY } from './boons.js';
 import { PRESSURES, PRESSURE_UNLOCK, pressureBonus } from './pressure.js';
 import { JOURNAL } from './journal.js';
 import { isUnlocked, isNew, seen, upgradeOpen } from './unlocks.js';
+import { lootTabs, lootTab, lootAct, lootWallet } from './items.js';
 import { chipsHtml, chipsAct } from './autopilot.js';
 
 const $ = id => document.getElementById(id);
@@ -83,8 +84,9 @@ export class UI {
   revealNext() {
     const u = this.rq && this.rq[0]; if (!u) return;
     const el = $('reveal'); el.querySelector('img').src = iconURL(u.icon) || ''; el.querySelector('b').textContent = u.name;
-    const where = u.kind === 'station' ? 'New station in camp' : `Workshop > ${u.name}`;
-    el.querySelector('p').textContent = `${u.desc} (${where})`;
+    const where = u.kind === 'station' ? 'New station in camp' : u.kind === 'tab' ? `Workshop > ${u.name}` : '';
+    el.querySelector('p').textContent = where ? `${u.desc} (${where})` : u.desc;
+    el.querySelector('.rk').textContent = u.label || 'UNLOCKED';
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); this.G.sfx.levelup?.();
     setTimeout(() => { this.rq.shift(); el.classList.remove('on'); this.revealNext(); }, 4300);
   }
@@ -143,7 +145,7 @@ export class UI {
     if (this.cache.boss !== !!boss) { this.cache.boss = !!boss; $('integ').classList.toggle('boss', !!boss); }
     countTo($('cr'), S.credits, fmt);   // counts up/down and pulses (anim.js)
     const full = S.carryN >= G.m.carry;
-    countTo($('sack'), S.carryN, full ? n => `FULL ${n}/${G.m.carry}` : n => `${n}/${G.m.carry}`);
+    countTo($('sack'), S.carryN, n => n >= G.m.carry ? `FULL ${n}/${G.m.carry}` : `${n}/${G.m.carry}`);
     if (this.cache.full !== full) { this.cache.full = full; $('sack').parentElement.classList.toggle('full', full); }
     // carried goods: one compact row of icons, only the kinds you actually carry
     const C = S.carryC; this.show('carryRow', S.carryN > 0);
@@ -211,7 +213,8 @@ export class UI {
     const need = xpNeed(S.level), pct = Math.min(100, Math.floor(S.xp / need * 100));
     if (this.cache.xpW !== pct) { this.cache.xpW = pct; $('xpFill').style.width = pct + '%'; }
     const tp = G.talentPoints();
-    this.set('xpT', `LV ${S.level}${tp > 0 ? `  ·  ${tp} talent point${tp > 1 ? 's' : ''} ${G.touch ? '(tap)' : '[T]'}` : ''}`);
+    const nm = (Math.floor(S.level / 5) + 1) * 5, nmT = nm % 20 === 0 ? 'core' : nm % 10 === 0 ? 'silver' : 'iron';
+    this.set('xpT', `LV ${S.level}${tp > 0 ? `  ·  ${tp} talent point${tp > 1 ? 's' : ''} ${G.touch ? '(tap)' : '[T]'}` : `  ·  ${nmT} cache at ${nm}`}`);
     $('xpT').classList.toggle('hot', tp > 0);
     const R = S.research; let rs = '';
     if (R.cur) { const n = RESEARCH.find(r => r.id === R.cur); rs = `Researching ${n.name}: ${Math.floor(100 * R.prog / n.time)}% (${fmtTime((n.time - R.prog) / G.m.labSpeed)})`; }
@@ -312,6 +315,7 @@ export class UI {
     // new players see a short tab row; the rest open as the Foreman's orders introduce them (unlocks.js)
     const vet = S.resets > 0 || S.asc.n > 0;
     const t = ['Launcher', ...['Ballistics', 'Ball Lab', 'Suit', 'Automation', 'Talents'].filter(x => isUnlocked(S, x))];
+    t.push(...lootTabs(S));   // Gear, Collection, Boosts open as each is first met (items.js)
     if (S.relics > 0) t.push('Relics');
     if (vet || S.ach.length > 0) t.push('Milestones');
     if (S.deepest >= PRESTIGE_MIN_LAYER || S.resets > 0) t.push('Deep Core');
@@ -334,11 +338,11 @@ export class UI {
     $('wallet').innerHTML = `<span title="Credits">${ico('cr', 16)}<b>${fmt(S.credits)}</b></span><span title="Iron bars">${ico('bar', 16)}<b>${fmt(S.ware.bar)}</b></span><span title="Lenses">${ico('lens', 16)}<b>${fmt(S.ware.lens)}</b></span><span title="Gold ingots">${ico('ingot', 16)}<b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span title="Core shards">${ico('shards', 16)}<b>${S.shards}</b></span>` : ''}`;
     seen(S, this.tab);
     $('tabs').innerHTML = this.tabs().map(t => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${t}${isNew(S, t) ? '<em class="new">NEW</em>' : ''}</button>`).join('');
-    const fn = { 'Ball Lab': this.lab, 'Deep Core': this.core, Codex: this.codex, Market: this.market, Contracts: this.contracts, Talents: this.talents, Relics: this.relics, Milestones: this.milestones, Research: this.research, Companions: this.companions, Ascension: this.ascension, 'Dig Pass': this.passTab }[this.tab] || this.upgrades;
+    const fn = { 'Ball Lab': this.lab, 'Deep Core': this.core, Codex: this.codex, Market: this.market, Contracts: this.contracts, Talents: this.talents, Relics: this.relics, Milestones: this.milestones, Research: this.research, Companions: this.companions, Ascension: this.ascension, 'Dig Pass': this.passTab, Gear: () => lootTab(this.G, 'Gear'), Collection: () => lootTab(this.G, 'Collection'), Boosts: () => lootTab(this.G, 'Boosts') }[this.tab] || this.upgrades;
     const body = $('shopBody'), sc = body.scrollTop; body.innerHTML = fn.call(this); body.scrollTop = sc;
     this.dirty = false; this.walletSig = this.wallet(); this.lastRender = performance.now();
   }
-  wallet() { const S = this.G.S; return [Math.floor(S.credits), Math.floor(S.ware.bar), Math.floor(S.ware.lens), Math.floor(S.ware.ingot), S.shards, S.research.cur, Math.floor(S.research.prog)].join('|'); }
+  wallet() { const S = this.G.S; return [Math.floor(S.credits), Math.floor(S.ware.bar), Math.floor(S.ware.lens), Math.floor(S.ware.ingot), S.shards, S.research.cur, Math.floor(S.research.prog), lootWallet(S)].join('|'); }
 
   upgrades() {
     const S = this.G.S; const disc = this.G.m.discount;
@@ -354,7 +358,7 @@ export class UI {
       const can = !max && this.canPay(c), mx = this.maxFor(u), pct = Math.round(100 * l / mx);
       const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button class="buy" data-act="up" data-id="${u.id}" ${can ? '' : 'disabled'}>${this.costHtml(c)}</button><button class="mx" data-act="upmax" data-id="${u.id}" ${can ? '' : 'disabled'} title="Buy as many levels as you can afford">MAX</button>`;
       const now = this.tt(u.desc(l)), nxt = max ? '' : this.tt(u.desc(l + 1));
-      return `<div class="up uc ${can ? 'can' : ''} ${max ? 'maxd' : ''}"><div class="t"><span>${u.name}</span><span class="lv">${l}/${mx}</span></div><div class="pip"><i style="width:${pct}%"></i></div><div class="d">${now}${nxt ? `<span class="nx">next: ${nxt}</span>` : ''}${u.id === 'dmg' ? `<span class="nx">real hit with every bonus: <b>${fmt(this.G.m.dmg)}</b></span>` : ''}</div><div class="c">${btn}</div></div>`;
+      return `<div class="up uc ${can ? 'can' : ''} ${max ? 'maxd' : ''}"><div class="t"><span>${u.name}</span><span class="lv">${l}/${mx}</span></div><div class="pip"><i style="width:${pct}%"></i></div><div class="d">${now}${nxt ? `<span class="nx">next: ${nxt}</span>` : ''}${u.id === 'dmg' && S.deepest >= 5 ? `<span class="nx">real hit with every bonus: <b>${fmt(this.G.m.dmg)}</b></span>` : ''}</div><div class="c">${btn}</div></div>`;
     }).join('') + (hidden ? `<div class="up uc lockd"><div class="t"><span>${hidden} more</span><span class="lv">locked</span></div><div class="d">New upgrades arrive as you dig deeper.</div></div>` : '') + '</div>';
   }
 
@@ -605,6 +609,7 @@ export class UI {
   act(a, id) {
     if ((a === 'chipB' || a === 'chipT') && chipsAct(this.G, this, a, id)) { this.dirty = true; this.renderShop(); return; }
     const G = this.G, S = G.S;
+    if (lootAct(G, a, id)) { this.renderShop(); G.save(); return; }
     if (a === 'psave') { S.presets[+id] = S.recipe.slice(); G.sfx.buy(); this.toast(`Loadout ${+id + 1} saved`); this.renderShop(); return; }
     if (a === 'pload') { const p = S.presets[+id]; if (!p) return; for (let i = 0; i < 3; i++) S.recipe[i] = p[i] && S.mods[p[i]] > 0 && (i < 2 || S.slotC) ? p[i] : null; G.sfx.ui(); G.refresh(); this.renderShop(); return; }
     if (a === 'trail') { if (trailsOwned(S).includes(id)) { S.trail = id; G.sfx.buy(); G.save(); this.renderShop(); } return; }

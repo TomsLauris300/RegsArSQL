@@ -18,6 +18,7 @@ import { FX } from './fx.js';
 import { Balls } from './balls.js';
 import { Drops } from './drops.js';
 import { Juice } from './juice.js';
+import { flyIcon, popText, bump } from './anim.js';
 import { UI, fmt, fmtTime } from './ui.js';
 import { Player } from './player.js';
 import { Automation } from './automation.js';
@@ -40,6 +41,7 @@ import * as AUTO from './automation.js';
 import * as ASC from './ascend.js';
 import * as TRIALS_MOD from './trials.js';
 import { checkUnlocks, isUnlocked } from './unlocks.js';
+import { Loot, lootDebug } from './items.js';
 import { tickChips } from './autopilot.js';
 import { Supply } from './supply.js';
 
@@ -55,11 +57,16 @@ function start(hotData) {
   renderer.setPixelRatio(1);
   document.body.prepend(renderer.domElement);
   const pipeline = new PS1Pipeline(renderer);
+  // crisper default: 360 render lines on desktop, 300 on phones (once; the slider and the phone
+  // auto-downscale still work from there)
+  if (!S.settings.crisp) { S.settings.crisp = 1; if (S.settings.res <= 240) S.settings.res = isTouch() ? 300 : 360; }
   const scene = new THREE.Scene();
-  const camp = new THREE.Color(0x261d15);
+  const camp = new THREE.Color(0x221a14);
   scene.background = camp.clone();
-  scene.fog = new THREE.Fog(camp.clone(), 10, 48);
-  const hemi = new THREE.HemisphereLight(0xffe0c0, 0x201810, 1.1); scene.add(hemi);
+  scene.fog = new THREE.Fog(camp.clone(), 12, 52);
+  // cool blue-violet fill against warm lamps: shadows read as shadows, lit things as lit
+  const hemi = new THREE.HemisphereLight(0xffe4c8, 0x2a2238, 1.1); scene.add(hemi);
+  const HEMI = { campSky: new THREE.Color(0xffe0c4), campGnd: new THREE.Color(0x2a2238), tunSky: new THREE.Color(0x8890c0), tunGnd: new THREE.Color(0x181428) };
   const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 140);
   scene.add(camera);
   function resize() { renderer.setSize(innerWidth, innerHeight); pipeline.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -83,6 +90,7 @@ function start(hotData) {
   G.auto = new Automation(G);
   G.comps = new Companions(G);
   G.events = new Events(G);
+  G.loot = new Loot(G); G.lootDebug = lootDebug(G);   // gear, collection finds, boosts (items.js)
   G.refresh = () => { if (G.shopOpen) G.ui.dirty = true; G.m = computeMods(S); if (S.comp.active.length > G.m.compSlots) { S.comp.active = S.comp.active.slice(-G.m.compSlots); G.m = computeMods(S); } G.auto.sync(); G.comps.sync(); };
 
   // ---------------------------------------------------------------- XP, talents, relics, achievements
@@ -93,6 +101,12 @@ function start(hotData) {
     while (S.xp >= xpNeed(S.level)) { S.xp -= xpNeed(S.level); S.level++; up++; }
     if (up) {
       if (S.level > (S.stats.bestLevel || 0)) S.stats.bestLevel = S.level;
+      // milestone levels pay out a cache (once per level per prestige; each run climbs again)
+      for (let L = S.level - up + 1; L <= S.level; L++) if (L % 5 === 0 && !G.manual) {
+        const tier = L % 20 === 0 ? 'core' : L % 10 === 0 ? 'silver' : 'iron';
+        S.caches[tier] = (S.caches[tier] || 0) + 1;
+        if (G.started) G.ui.reveal({ label: 'LEVEL ' + L, icon: 'xp', name: CACHE_TIERS[tier].name, desc: `Milestone reward. Open it with C or at the camp chest. Next at level ${L + 5}.` });
+      }
       if (S.level === 1 && !S.stats.talentTaught) { S.stats.talentTaught = true; G.ui.banner?.('LEVEL UP', 'Press T to spend your talent point'); }
       else if (S.level <= 3 || S.level % 5 === 0 || G.talentPoints() <= 1) G.ui.toast(`LEVEL ${S.level}! Talent point ready [T]`);
       sfx.levelup(); G.buzz([15, 40, 15]); G.fx.screenFlash = 0.3;
@@ -135,7 +149,7 @@ function start(hotData) {
       S.ware.lens += r.lens || 0; S.ware.bar += r.bar || 0; S.shards += r.shards || 0;
       done.push(`${q.text}. ${rewardText(r, cr, fmt)}`);
       if (r.relic) G.findRelic(r.relic);
-      G.passXp('order');
+      G.passXp('order'); G.loot.onQuest();
       G.nextQuest();
     }
     if (!done.length) return;
@@ -161,7 +175,7 @@ function start(hotData) {
       S.ware.lens += r.lens; S.shards += r.shards;
       G.ui.toast(`DAILY DONE · ${D.streak} day streak: +${r.lens} lenses${r.shards ? ` +${r.shards} shards` : ''}`); sfx.levelup(); G.fx.screenFlash = 0.3;
       if (r.relic) G.findRelic(r.relic);
-      G.grantCache(D.streak % 7 === 0 ? 'core' : 'silver'); G.passXp('daily');
+      G.grantCache(D.streak % 7 === 0 ? 'core' : 'silver'); G.passXp('daily'); G.loot.onDaily(D.streak);
     }
   };
   rollPass(S);
@@ -183,6 +197,12 @@ function start(hotData) {
     if (G.comboN > (S.stats.bestComboToday || 0)) S.stats.bestComboToday = G.comboN;
     if (G.comboN > (S.stats.bestComboQ || 0)) S.stats.bestComboQ = G.comboN;
     if (G.comboN % 5 === 0) G.contractEvent('combo', G.comboN);
+    // milestone pops: the combo counter punches and a callout rises from the crosshair
+    if (!G.manual && (G.comboN === 10 || G.comboN === 25 || G.comboN % 50 === 0)) {
+      const word = G.comboN >= 200 ? 'UNSTOPPABLE' : G.comboN >= 100 ? 'RAMPAGE' : G.comboN >= 50 ? 'ON FIRE' : G.comboN >= 25 ? 'GREAT' : 'NICE';
+      popText(`x${G.comboN} ${word}!`, { x: innerWidth / 2, y: innerHeight * 0.36 }, 'gold', 1100); bump($('combo'), 1.5, 260);
+      sfx.tick?.(Math.min(24, G.comboN / 5)); G.buzz(12);
+    }
   };
   G.contractEvent = (kind, val) => {
     const c = contractEvent(S, kind, val);
@@ -198,6 +218,19 @@ function start(hotData) {
   let earnAcc = 0, allAcc = 0, earnT = 0;
   G.earned = (n, auto) => { allAcc += n; if (auto) earnAcc += n; };
 
+  // Lucky stone: a rare block that pays out one of several jackpots
+  G.lucky = (p, val) => {
+    if (G.manual) { S.credits += Math.round(val * 20); return; }
+    const r = Math.random(); let name;
+    if (r < 0.34) { name = 'GOLD FOUNTAIN'; G.drops.spawn('gold', 14 + Math.floor(Math.random() * 10), val, p); }
+    else if (r < 0.56) { name = 'TRIPLE POWER'; for (let i = 0; i < 3; i++) setTimeout(() => G.powerup(p), i * 260); }
+    else if (r < 0.74) { const t = Math.random() < 0.25 ? 'core' : 'silver'; name = CACHE_TIERS[t].name.toUpperCase(); G.grantCache(t); }
+    else if (r < 0.88 && G.grantBoost) { name = 'BOOST'; G.grantBoost(null, 'lucky'); }
+    else { name = 'XP SURGE'; G.gainXp(xpNeed(S.level) * 0.5 / (G.m.xpMul || 1)); }
+    S.stats.lucky = (S.stats.lucky || 0) + 1;
+    G.ui.banner?.('LUCKY!', name); sfx.levelup(); G.buzz([20, 30, 20, 30, 40]);
+    G.fx.sparks(p, 0xffd84a, 40, 10); G.fx.screenFlash = 0.35;
+  };
   G.powerup = p => {
     const pu = POWERUPS[Math.floor(Math.random() * POWERUPS.length)];
     const t = pu.time * G.m.powerTime;
@@ -252,7 +285,7 @@ function start(hotData) {
   };
   G.showReport = rep => {
     if (G.manual) return;
-    $('repTitle').textContent = rep.title; $('repBody').innerHTML = rep.html; $('report').classList.add('on'); G.lastShare = rep.share; $('bShare').textContent = 'Share run';
+    $('repTitle').textContent = rep.title; $('repBody').innerHTML = rep.html; $('report').classList.add('on'); G.lastShare = rep.share; $('bShare').textContent = 'Share run'; $('bShare').style.display = ''; $('bReport').textContent = 'Dig again'; G.wbPending = null;
     G.paused = true; try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
   };
   $('bShare').addEventListener('click', async () => {
@@ -261,7 +294,34 @@ function start(hotData) {
     if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* no clipboard */ }
     $('bShare').textContent = ok ? 'Copied!' : 'Could not copy'; sfx.ui();
   });
-  $('bReport').addEventListener('click', () => { $('report').classList.remove('on'); G.paused = false; lock(); });
+  $('bReport').addEventListener('click', () => {
+    const wb = G.wbPending; G.wbPending = null;
+    $('report').classList.remove('on'); G.paused = false; lock();
+    if (wb) {   // collect the night shift's haul: coins arc into the counter
+      if (wb.got > 0) { S.credits += wb.got; S.stats.earned += wb.got; if (wb.daily && S.daily.goal && S.daily.goal.v === 'earned') S.daily.base += wb.got; }
+      sfx.cash();
+      const from = $('bReport'), to = $('cr');
+      for (let i = 0; i < Math.min(14, 4 + Math.floor(Math.log10(wb.got + 1) * 2)); i++) flyIcon('cr', from, to, { delay: i * 0.05, burst: true, size: 26, pop: 1.8, onLand: () => sfx.coin?.(i) });
+      G.save();
+    }
+  });
+  // Welcome-back card: what the camp did while you were gone. Credits land when you tap Collect.
+  G.welcome = (away, got, opts = {}) => {
+    if (G.manual) return;
+    const h = away / 3600, dur = h >= 1 ? `${Math.floor(h)}h ${Math.floor((away % 3600) / 60)}m` : `${Math.max(1, Math.floor(away / 60))}m`;
+    const rows = [['Away', dur]];
+    if (got > 0) rows.push(['Night shift earned', `<b class="rec">+${fmt(got)} cr</b>`]);
+    if (opts.research) rows.push(['Research', opts.research]);
+    if (S.supply && S.supply.ready) rows.push(['Supply drop', 'waiting in camp']);
+    const cachesN = Object.values(S.caches || {}).reduce((a, b) => a + (+b || 0), 0);
+    if (cachesN > 0) rows.push(['Caches to open', cachesN]);
+    if (S.boosts && Object.keys(S.boosts).length) rows.push(['Boosts', 'still ticking']);
+    $('repTitle').textContent = 'WELCOME BACK';
+    $('repBody').innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('') + (got > 0 ? '' : `<span class="hd">Buy a drone or turret and the camp earns while you're away.</span>`);
+    $('bReport').textContent = got > 0 ? `Collect ${fmt(got)}` : 'Back to the dig'; $('bShare').style.display = 'none';
+    G.wbPending = { got, daily: !!opts.daily };
+    $('report').classList.add('on'); G.paused = true; try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
+  };
   const markRun = () => { const st = S.stats; S.runStart = { time: st.time, blocks: st.blocks, earned: st.earned, events: st.events || 0, gremlins: st.gremlins || 0, shots: st.shots }; };
   G.onWardenKilled = (n, p) => {
     const firstKill = !S.wardensEver.includes(n);
@@ -271,6 +331,7 @@ function start(hotData) {
     else G.ui.toast('WARDEN DESTROYED');
     G.drops.spawn('relic', 1, 2, p);
     G.grantCache(firstKill || Math.random() < 0.2 ? 'core' : 'silver');
+    G.loot.onWarden(n, p);
     // Warden Boon draft: pick one of three run-only boons
     const pick = rollBoons(S, 3 + G.m.boonChoices, G.m.boonLuck);
     if (pick.length) { S.boonPick = pick; S.boonRerolls = G.m.boonRerolls; S.boonFrom = `${CFG.wardenOf(n).name.toUpperCase()} DESTROYED`; }
@@ -350,6 +411,7 @@ function start(hotData) {
     else if (rw.k === 'shards') S.shards += rw.v;
     else if (rw.k === 'xp') G.gainXp(rw.v * xpNeed(S.level) / G.m.xpMul);
     else if (rw.k === 'relic') G.findRelic(rw.v);
+    else G.loot.cacheReward(rw);
   };
   const cacheIncome = () => Math.max(S.rate || 0, S.rateAll || 0);
   G.openCacheInstant = () => {   // bots: open without the reel animation
@@ -399,7 +461,7 @@ function start(hotData) {
     if (cacheSpin) return;
     const sum = {}; let relics = 0, n = 0;
     while (nextCache(S)) { const t = nextCache(S); for (const rw of G.openCacheInstant()) { if (rw.k === 'relic') relics++; else { const k = rw.k === 'jackpot' ? 'cr' : rw.k; sum[k] = (sum[k] || 0) + rw.v; } } n++; }
-    const parts = Object.entries(sum).map(([k, v]) => k === 'xp' ? `${v.toFixed(1)} levels of XP` : k === 'cr' ? `${fmt(v)} cr` : `${fmt(v)} ${k === 'bar' ? 'bars' : k === 'lens' ? 'lenses' : k === 'ingot' ? 'ingots' : 'shards'}`);
+    const parts = Object.entries(sum).map(([k, v]) => k === 'xp' ? `${v.toFixed(1)} levels of XP` : k === 'cr' ? `${fmt(v)} cr` : k === 'item' || k === 'boost' || k === 'find' ? `${v} ${k === 'item' ? 'gear' : k}${v > 1 ? 's' : ''}` : `${fmt(v)} ${k === 'bar' ? 'bars' : k === 'lens' ? 'lenses' : k === 'ingot' ? 'ingots' : 'shards'}`);
     if (relics) parts.push(`${relics} relic${relics > 1 ? 's' : ''}`);
     G.ui.toast(`OPENED ${n} CACHES: ${parts.join(', ')}`); sfx.levelup(); G.save(); closeCache();
   }
@@ -421,6 +483,7 @@ function start(hotData) {
     if (ax.relicRoll && Math.random() < ax.relicRoll) G.drops.spawn('relic', 1, 1, p);
     G.fx.sparks(p, ax.color, 30, 8);
     G.grantCache(Math.random() < 0.15 ? 'silver' : 'iron');
+    G.loot.onElite(L, p);
   };
   G.onUpgrade = () => G.refresh();
 
@@ -428,7 +491,7 @@ function start(hotData) {
   function resetWorld() {
     for (const b of G.balls.pool) if (b.alive) G.balls.kill(b);
     for (const d of G.drops.list.slice()) G.drops.remove(d);
-    G.layers.reset(); G.auto.reset(); G.comps.reset(); G.events.reset();
+    G.layers.reset(); G.auto.reset(); G.comps.reset(); G.events.reset(); G.loot.clearWorld();
     G.m = computeMods(S);
     G.layers.ensure(); G.auto.sync(); G.comps.sync();
     G.player.pos.set(0, 0, 9); G.player.yaw = 0; G.player.pitch = 0;
@@ -442,7 +505,7 @@ function start(hotData) {
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext,
+      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
@@ -475,7 +538,7 @@ function start(hotData) {
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, unl: S.unl, unlNew: S.unlNew,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
@@ -524,6 +587,7 @@ function start(hotData) {
     setTimeout(() => { mid(); setTimeout(() => { f.style.opacity = '0'; }, 120); }, 360);
   }
   function ride(toFront) {
+    if (G.juice.riding) return;   // already rolling
     sfx.cart(); G.juice.depart(toFront);
     fade(() => {
       if (toFront) { G.player.pos.set(1.6, 0, G.frontCart.position.z - 1.4); G.player.yaw = 0; }
@@ -685,8 +749,7 @@ function start(hotData) {
     const cap = (2 + 2 * S.perks.offline) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
     const got = Math.floor(S.rate * Math.min(away, cap) * frac);
     if (away > 60 && got > 0) {
-      S.credits += got; S.stats.earned += got;
-      if (newDay && S.daily.goal && S.daily.goal.v === 'earned') S.daily.base += got;  // the night shift doesn't count toward today's goal
+      G.bootAway = { away, got };   // shown as the welcome-back card once you start
       const p = document.createElement('p'); p.className = 'sub'; p.style.color = 'var(--acc)';
       p.textContent = `While you were away the night shift earned ${fmt(got)} credits.`;
       $('bPlay').parentElement.before(p);
@@ -696,6 +759,7 @@ function start(hotData) {
   if (!fromHot && S.savedAt > 0 && S.research.cur) {
     const away = Math.max(0, (Date.now() - S.savedAt) / 1000);
     S.research.prog += away * G.m.labSpeed;
+    if (away > 60) G.bootAway = Object.assign(G.bootAway || { away, got: 0 }, { research: 'kept running in the lab' });
   }
   let confirmNew = false;
   $('bNew').addEventListener('click', () => {
@@ -705,6 +769,8 @@ function start(hotData) {
   $('bPlay').addEventListener('click', () => {
     if (G.touch) goFullscreen();
     initAudio(); music.on = !S.musicOff; music.start(); setTimeout(() => G.journal('stratum', 1), 25000); G.player.yaw = attractYaw; G.player.pitch = 0; G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
+    if (G.bootAway && G.bootAway.away > 120) { const b = G.bootAway; G.bootAway = null; setTimeout(() => G.welcome(b.away, b.got, { research: b.research, daily: newDay }), 700); }
+    else if (G.bootAway && G.bootAway.got > 0) { S.credits += G.bootAway.got; S.stats.earned += G.bootAway.got; G.bootAway = null; }
   });
 
   // ---------------------------------------------------------------- boot world
@@ -727,8 +793,8 @@ function start(hotData) {
         if (S.rate > 0 && (S.up.drone > 0 || S.up.turret > 0 || S.up.autosell > 0)) {
           const cap = (2 + 2 * S.perks.offline) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
           const got = Math.floor(S.rate * Math.min(away, cap) * frac);
-          if (got > 0) { S.credits += got; S.stats.earned += got; if (S.daily.goal && S.daily.goal.v === 'earned') S.daily.base += got; G.ui.toast(`Welcome back. The night shift earned ${fmt(got)} credits`); sfx.cash(); }
-        }
+          if (got > 0 || away > 1800) G.welcome(away, got, { daily: true, research: S.research.cur ? 'kept running in the lab' : '' });
+        } else if (away > 1800) G.welcome(away, 0, { research: S.research.cur ? 'kept running in the lab' : '' });
       }
     }
   });
@@ -745,7 +811,7 @@ function start(hotData) {
     if (G.fk > 0.01 || G.fkOn) { G.fk = (G.fk || 0) * Math.exp(-dt * 5); G.fkOn = G.fk > 0.01; camera.fov = S.settings.fov + G.fk; camera.updateProjectionMatrix(); }
     S.stats.time += dt;
     G.player.update(dt);
-    G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt); G.events.update(gdt);
+    G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt); G.events.update(gdt); G.loot.update(dt);
     for (const k in G.power) if (G.power[k] > 0) G.power[k] = Math.max(0, G.power[k] - gdt);
     G.comboT -= gdt; if (G.comboT <= 0) G.comboN = Math.min(G.comboN, G.m.comboFloor);
     G.frenzy = Math.max(0, G.frenzy - gdt); G.frenzyCd -= gdt;
@@ -832,7 +898,8 @@ function start(hotData) {
       if (!G.started) { G.player.yaw = attractYaw + Math.sin(now / 5200) * 0.45; G.player.pitch = 0.06 + Math.sin(now / 3700) * 0.05; }
       G.player.update(0); G.fx.update(dt, camera, innerWidth, innerHeight);
     }
-    G.world.updateLights(G.player.pos); hemi.intensity = 1.1 * (G.player.pos.z < 0 ? Math.max(0.1, G.world.dim ?? 1) : 1);
+    G.world.updateLights(G.player.pos);
+    { const inT = G.player.pos.z < 0; hemi.intensity = inT ? 0.9 * Math.max(0.1, G.world.dim ?? 1) : 1.1; hemi.color.copy(inT ? HEMI.tunSky : HEMI.campSky); hemi.groundColor.copy(inT ? HEMI.tunGnd : HEMI.campGnd); }
     // fog colour follows the stratum you stand in
     const pz = G.player.pos.z;
     if (pz < 0) { const n = Math.max(1, Math.floor((TUN.firstZ - pz) / TUN.gap) + 2); fogTarget.setHex(stratumOf(n).fog); } else fogTarget.copy(camp);

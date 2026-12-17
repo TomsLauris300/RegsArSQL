@@ -64,6 +64,10 @@ export function freshState() {
     keepReserve: true,
     carryC: { scrap: 0, ore: 0, crystal: 0, gold: 0 },   // items in the sack, by kind (carry holds their value)
     tutorial: 0,
+    // permanent: gear, dust, the collection and boosts (items.js, collect.js, boosts.js)
+    loot: { items: [], eq: { helm: null, gloves: null, rig: null, boots: null, charm: null, core: null }, dust: 0, cap: 30, capN: 0, nid: 1, auto: -1, since: 0, fsince: 0,
+      col: {}, boosts: {}, act: {}, actMax: {}, bseen: [], login: { day: '', streak: 0 }, wardenSeen: [] },
+    flags: { gear: false, collect: false, boosts: false },   // permanent: which loot systems have been met
   };
 }
 

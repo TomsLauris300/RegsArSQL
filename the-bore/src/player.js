@@ -17,10 +17,10 @@ export class Player {
     const cam = G.camera;
     // launcher viewmodel
     const gun = this.gun = new THREE.Group(); cam.add(gun);
-    gun.position.set(0.34, -0.3, -0.62); gun.scale.setScalar(0.45);
+    gun.position.set(0.32, -0.28, -0.62); gun.scale.setScalar(0.37);   // compact viewmodel: the wall is the subject
     // riveted gunmetal, a worn wooden grip and brass fittings, all pixel-art textured
     const tx = c => { const t = canvasTex(c, false); return t; };
-    const dark = lambert({ map: tx(metalTile(0x4a4a46)) }), wood = lambert({ map: tx(plankTile(0x5a3a22)) }), brass = lambert({ map: tx(metalTile(0x9a7a36)) });
+    const dark = lambert({ map: tx(metalTile(0x4a4a46)) }), wood = lambert({ map: tx(plankTile(0x5a3a22)), color: 0xb8b0b0 }), brass = lambert({ map: tx(metalTile(0x9a7a36)), color: 0xa09a98 });   // muted: the wall, not the gun, is the subject
     const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; gun.add(o); return o; };
     add(new THREE.BoxGeometry(0.22, 0.2, 0.7), dark, 0, 0, 0);
     add(new THREE.BoxGeometry(0.13, 0.13, 0.55), brass, 0, 0.04, -0.55);
@@ -73,7 +73,7 @@ export class Player {
     cam.rotation.set(0, 0, 0, 'YXZ'); cam.rotation.order = 'YXZ'; cam.rotation.y = this.yaw; cam.rotation.x = this.pitch;
     if (G.shakeAmt > 0) { cam.position.x += (Math.random() - 0.5) * G.shakeAmt * 0.3; cam.position.y += (Math.random() - 0.5) * G.shakeAmt * 0.3; }
     this.recoil = Math.max(0, this.recoil - dt * 6);
-    this.gun.position.set(0.3 + Math.sin(this.bob) * 0.012, -0.27 + Math.abs(Math.cos(this.bob)) * 0.01, -0.62 + this.recoil * 0.1);
+    this.gun.position.set(0.32 + Math.sin(this.bob) * 0.012, -0.28 + Math.abs(Math.cos(this.bob)) * 0.01, -0.62 + this.recoil * 0.1);
     this.flash.intensity = this.pos.z < 0 ? 26 : 8;
     // firing: spread blooms while the trigger is held, then settles
     this.bloom = Math.max(0, this.bloom - dt * 5);

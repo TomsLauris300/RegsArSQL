@@ -57,7 +57,17 @@ export const sfx = {
   brk() { noise(0.22, 0.22, 900, 1, 'lowpass', 120); tone('square', 140, 50, 0.18, 0.08); },
   boom() { noise(0.6, 0.45, 1500, 0.7, 'lowpass', 60); tone('sawtooth', 90, 30, 0.5, 0.15); },
   zap() { tone('sawtooth', 1200, 300, 0.12, 0.05); noise(0.08, 0.06, 4000, 3, 'bandpass'); },
-  pick() { tone('sine', 700 + Math.random() * 300, 1400, 0.06, 0.05); },
+  // pickups climb a pentatonic ladder while a streak lasts, so vacuuming a pile plays a little run
+  pick(streak = 0) { const P = [0, 2, 4, 7, 9], n = Math.min(streak, 19), f = 620 * Math.pow(2, (P[n % 5] + 12 * Math.floor(n / 5)) / 12); tone('square', f, f * 1.5, 0.05, 0.035); tone('sine', f * 2, f * 2.2, 0.07, 0.03, 0.02); },
+  full() { tone('square', 150, 110, 0.09, 0.06); noise(0.06, 0.05, 700, 2, 'bandpass'); },
+  // unloading: one tick per item into the hopper, rising; then the furnace roars and hisses
+  tick(i = 0) { const f = 900 * Math.pow(1.045, Math.min(i, 24)); tone('triangle', f, f * 0.8, 0.04, 0.05); },
+  furnace() { noise(0.9, 0.3, 300, 0.8, 'lowpass', 1800); tone('sawtooth', 70, 110, 0.5, 0.08); noise(0.7, 0.09, 6000, 1, 'highpass'); },
+  coin(i = 0) { const f = 1320 * Math.pow(1.06, Math.min(i, 12)); tone('square', f, f, 0.04, 0.035); tone('square', f * 1.5, f * 1.5, 0.06, 0.03, 0.04); },
+  whoosh(d = 0.6) { noise(d, 0.12, 400, 0.9, 'bandpass', 2400); },
+  pneu() { noise(0.35, 0.14, 2500, 1.5, 'bandpass', 500); tone('sine', 300, 900, 0.2, 0.04); },
+  rail(heavy) { tone('square', heavy ? 95 : 120, 60, 0.05, heavy ? 0.07 : 0.045); noise(0.03, heavy ? 0.09 : 0.06, 3200, 3, 'bandpass'); },
+  brake() { noise(0.45, 0.08, 4200, 6, 'bandpass', 2600); tone('square', 110, 55, 0.12, 0.08, 0.3); },
   cash() { tone('square', 660, 660, 0.07, 0.07); tone('square', 990, 990, 0.12, 0.07, 0.07); },
   buy() { tone('square', 440, 880, 0.12, 0.08); tone('square', 880, 1320, 0.12, 0.06, 0.1); },
   deny() { tone('square', 200, 120, 0.15, 0.08); },
@@ -124,3 +134,13 @@ function schedule() {
     mus.next += sixteenth; mus.step++;
   }
 }
+
+// ---------------------------------------------------------------- loot sounds (items.js)
+// gear landing: a chime that climbs with rarity; Epic and better add a shimmer
+sfx.lootDrop = (r = 2) => { [0, 0.06, 0.12].forEach((d, i) => tone('triangle', 660 * Math.pow(1.26, i + r * 0.5), 700 * Math.pow(1.26, i + r * 0.5), 0.12, 0.05, d)); if (r >= 3) noise(0.4, 0.04, 6000, 2, 'highpass'); };
+sfx.lootPick = () => { tone('sine', 900, 1800, 0.08, 0.06); tone('sine', 1350, 2400, 0.1, 0.04, 0.05); };
+sfx.lootGet = (r = 0) => { const n = 2 + Math.min(4, r); for (let i = 0; i < n; i++) tone('square', 523 * Math.pow(1.19, i + r), 523 * Math.pow(1.19, i + r), 0.07, 0.05, i * 0.055); };
+sfx.findGet = () => { [0, 4, 7, 12, 16].forEach((s, i) => tone('triangle', 523 * Math.pow(2, s / 12), 523 * Math.pow(2, s / 12), i === 4 ? 0.5 : 0.1, 0.08, i * 0.08)); noise(0.6, 0.05, 7000, 2, 'highpass'); };
+sfx.boostGet = () => { tone('sine', 400, 900, 0.12, 0.06); tone('sine', 600, 1300, 0.12, 0.05, 0.08); };
+sfx.boostUse = () => { noise(0.35, 0.12, 800, 2, 'bandpass', 3000); tone('sawtooth', 220, 880, 0.35, 0.07); tone('square', 880, 880, 0.15, 0.05, 0.3); };
+sfx.salvage = () => { noise(0.25, 0.14, 2500, 3, 'bandpass', 600); tone('square', 300, 150, 0.15, 0.05); };
