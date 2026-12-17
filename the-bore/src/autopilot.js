@@ -21,15 +21,18 @@ export const hasChip = (S, id) => !!(S.chips && S.chips[id]) && !(S.chipOff && S
 // Called from the main loop with game time; only acts while the run is live (no menus, not paused).
 export function tickChips(G, dt) {
   const S = G.S; if (!S.chips || G.paused || G.menuOpen || G.shopOpen || !G.started) return;
-  const A = G.auto || (G.auto = { t: 0, busy: 0 });
-  A.t += dt; if (A.busy > 0) { A.busy -= dt; return; }
-  const inTunnel = G.player.pos.z < -0.5;
-  // cart run: ride back, unload, ride back out (spaced so the fades play)
-  if (hasChip(S, 'cart') && inTunnel && S.carryN >= G.m.carry) {
-    A.busy = 2.4; G.ui.toast('Cart Autopilot: hauling the sack to camp');
-    G.api.ride(false);
-    setTimeout(() => { if (S.carryN > 0) G.api.unload(); }, 900);
-    setTimeout(() => { if (G.player.pos.z > 0.5) G.api.ride(true); }, 1700);
+  const A = G.chipT || (G.chipT = { t: 0, phase: 0, wait: 0 });
+  A.t += dt;
+  const inTunnel = G.player.pos.z < -0.5, riding = !!(G.juice && G.juice.riding);
+  // cart run on game time: ride back -> (ride ends) unload -> short beat -> ride back out
+  if (A.phase) {
+    A.wait -= dt; if (A.wait > 0 || riding) return;
+    if (A.phase === 1) { if (G.player.pos.z > 0.5) { if (S.carryN > 0) G.api.unload(); A.phase = 2; A.wait = 1.2; } else if (A.wait < -6) A.phase = 0; return; }
+    if (A.phase === 2) { if (G.player.pos.z > 0.5) G.api.ride(true); A.phase = 0; A.wait = 0; return; }
+  }
+  if (hasChip(S, 'cart') && inTunnel && !riding && S.carryN >= G.m.carry) {
+    G.ui.toast('Cart Autopilot: hauling the sack to camp');
+    G.api.ride(false); A.phase = 1; A.wait = 0.5;
     return;
   }
   if (A.t < 0.5) return; A.t = 0;

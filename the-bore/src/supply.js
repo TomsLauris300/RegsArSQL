@@ -1,3 +1,4 @@
+import { BOOST_BY_ID } from './boosts.js';
 // Supply drops: every few minutes of digging, a crate parachutes into the camp pit with a random
 // prize. It waits until you walk over and open it, so a trip back to camp always has a small treat.
 import * as THREE from 'three';
@@ -44,7 +45,7 @@ export class Supply {
       if (U.next <= 0) { U.ready = true; U.spot = (U.spot + 1 + Math.floor(Math.random() * 3)) % SPOTS.length; this.place(false); G.ui.toast('SUPPLY DROP incoming: it lands in camp'); G.sfx.power?.(); }
       return;
     }
-    if (G.noRender) return;
+    if (G.noRender) { this.fall = 0; return; }
     const g = this.g, t = performance.now() / 1000;
     if (this.fall > 0) {
       g.position.y = Math.max(0, g.position.y - dt * 3.2); g.rotation.y += dt * 0.6; g.position.x = this.pos.x + Math.sin(t * 1.7) * 0.25 * (g.position.y / 14);
@@ -60,7 +61,7 @@ export class Supply {
     const inc = Math.max(S.rate || 0, S.rateAll || 0, 2 + S.deepest * 1.5), r = Math.random();
     let txt;
     // boosts come from the item system when it is present
-    if (r < 0.3 && G.grantBoost) { txt = G.grantBoost(null, 'supply'); }
+    if (r < 0.3 && G.grantBoost) { const id = G.grantBoost(null, 'supply'); if (id) txt = `a ${BOOST_BY_ID[id]?.name || 'boost'} boost`; }
     if (!txt && r < 0.5) { const tier = Math.random() < 0.2 ? 'silver' : 'iron'; G.grantCache(tier); txt = `a ${tier === 'silver' ? 'Silver' : 'Iron'} Cache`; }
     if (!txt && r < 0.65) { const lv = 0.5 + Math.random() * 0.5; G.gainXp(lv * xpNeed(S.level) / (G.m.xpMul || 1)); txt = 'an XP surge'; }
     if (!txt && r < 0.8) { const n = Math.ceil((2 + S.deepest * 0.4) * (1 + Math.random())); S.ware.bar += n; S.ware.lens += Math.ceil(n / 2); txt = `${n} bars and ${Math.ceil(n / 2)} lenses`; }

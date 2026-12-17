@@ -123,8 +123,8 @@ function loop(now) {
     e.d.style.opacity = t > 0.7 ? ((1 - t) / 0.3).toFixed(2) : '1';
   }
   for (const [el, s] of tweens) {
-    if (!s.active) continue; busy = true;
     if (!el.isConnected) { tweens.delete(el); continue; }
+    if (!s.active) continue; busy = true;
     if (now < s.t0) continue;
     const t = Math.min(1, (now - s.t0) / s.dur), k = easeOut(t);
     let v = s.from + (s.target - s.from) * k;

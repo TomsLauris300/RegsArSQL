@@ -33,7 +33,7 @@ export class Drops {
     for (let i = 0; i < count; i++) {
       if (this.list.length >= MAX) {
         const same = this.list.find(d => d.res === res && !d.claimed && !d.magnet) || this.list.find(d => d.res === res && !d.claimed);
-        if (same) { same.amt += amt; same.pop = Math.min(same.pop, 0.55); continue; }
+        if (same) { same.amt += amt; same.n = (same.n || 1) + 1; same.pop = Math.min(same.pop, 0.55); continue; }
       }
       const mat = this.mats[res], m = mat.isSpriteMaterial ? new THREE.Sprite(mat) : new THREE.Mesh(GEO, mat);
       const s0 = res === 'relic' ? 0.42 : 0.3; if (m.isSprite) m.scale.setScalar(0.01);

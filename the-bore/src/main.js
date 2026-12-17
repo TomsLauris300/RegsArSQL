@@ -296,7 +296,9 @@ function start(hotData) {
   });
   $('bReport').addEventListener('click', () => {
     const wb = G.wbPending; G.wbPending = null;
-    $('report').classList.remove('on'); G.paused = false; lock();
+    $('report').classList.remove('on');
+    // only resume play if nothing else (pause menu, boon draft, cache) was waiting underneath
+    if (!wb || !($('pause').classList.contains('on') || boonOpen || cacheOpen)) { G.paused = false; lock(); }
     if (wb) {   // collect the night shift's haul: coins arc into the counter
       if (wb.got > 0) { S.credits += wb.got; S.stats.earned += wb.got; if (wb.daily && S.daily.goal && S.daily.goal.v === 'earned') S.daily.base += wb.got; }
       sfx.cash();
@@ -308,6 +310,8 @@ function start(hotData) {
   // Welcome-back card: what the camp did while you were gone. Credits land when you tap Collect.
   G.welcome = (away, got, opts = {}) => {
     if (G.manual) return;
+    if (G.wbPending) { got += G.wbPending.got; away = Math.max(away, G.wbPending.away || 0); }   // an uncollected card folds into the new one
+    else if ($('report').classList.contains('on')) { if (got > 0) { S.credits += got; S.stats.earned += got; G.ui.toast(`Night shift: +${fmt(got)} credits`); } return; }
     const h = away / 3600, dur = h >= 1 ? `${Math.floor(h)}h ${Math.floor((away % 3600) / 60)}m` : `${Math.max(1, Math.floor(away / 60))}m`;
     const rows = [['Away', dur]];
     if (got > 0) rows.push(['Night shift earned', `<b class="rec">+${fmt(got)} cr</b>`]);
@@ -315,11 +319,11 @@ function start(hotData) {
     if (S.supply && S.supply.ready) rows.push(['Supply drop', 'waiting in camp']);
     const cachesN = Object.values(S.caches || {}).reduce((a, b) => a + (+b || 0), 0);
     if (cachesN > 0) rows.push(['Caches to open', cachesN]);
-    if (S.boosts && Object.keys(S.boosts).length) rows.push(['Boosts', 'still ticking']);
+    if (Object.values(S.loot?.act || {}).some(t => t > 0)) rows.push(['Boosts', 'still ticking']);
     $('repTitle').textContent = 'WELCOME BACK';
     $('repBody').innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('') + (got > 0 ? '' : `<span class="hd">Buy a drone or turret and the camp earns while you're away.</span>`);
     $('bReport').textContent = got > 0 ? `Collect ${fmt(got)}` : 'Back to the dig'; $('bShare').style.display = 'none';
-    G.wbPending = { got, daily: !!opts.daily };
+    G.wbPending = { got, away, daily: !!opts.daily };
     $('report').classList.add('on'); G.paused = true; try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
   };
   const markRun = () => { const st = S.stats; S.runStart = { time: st.time, blocks: st.blocks, earned: st.earned, events: st.events || 0, gremlins: st.gremlins || 0, shots: st.shots }; };
@@ -505,7 +509,7 @@ function start(hotData) {
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
+      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
@@ -537,7 +541,7 @@ function start(hotData) {
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
-      tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, unl: S.unl, unlNew: S.unlNew,
+      tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew,
       ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
     };
     Object.assign(S, freshState(), keep);

@@ -441,7 +441,7 @@ export class Loot {
       if (lg.day !== k) {
         const y = new Date(); y.setDate(y.getDate() - 1);
         lg.streak = lg.day === dayKey(y) ? lg.streak + 1 : 1; lg.day = k;
-        if (S.stats.blocks > 0) setTimeout(() => { const n = lg.streak % 7 === 0 ? 3 : 1; for (let i = 0; i < n; i++) this.grantBoost(null, `login day ${lg.streak}`); }, 2500);
+        if (S.stats.blocks > 0) { const n = lg.streak % 7 === 0 ? 3 : 1; for (let i = 0; i < n; i++) this.grantBoost(null, `login day ${lg.streak}`); }
       }
     }
     // boost timers (game time)
