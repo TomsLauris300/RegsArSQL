@@ -1,0 +1,209 @@
+// All tunable game data lives here. Numbers follow idle-game conventions:
+// exponential costs (base * growth^level), mostly linear stats with x2 milestones,
+// and a sqrt-style prestige currency so resets stay worth it.
+
+export const TUN = {
+  halfW: 4,        // tunnel interior half width (m)
+  h: 6,            // tunnel interior height
+  cols: 8,
+  rows: 6,
+  gap: 9,          // distance between block layers
+  firstZ: -8,      // z of layer 1
+  ahead: 4,        // layers generated beyond the front one
+  collapseAt: 0.2, // layer collapses when this share of blocks is left
+};
+
+export const ARENA = { minX: -14, maxX: 14, minZ: 0, maxZ: 20, h: 12 };
+export const BLOCK_HALF = 0.49;
+
+export function layerZ(n) { return TUN.firstZ - (n - 1) * TUN.gap; }
+export function hpScale(n) { return Math.pow(1.15, n - 1); }
+export function valueScale(n) { return Math.pow(1.11, n - 1); }
+export function isBossLayer(n) { return n % 10 === 0; }
+
+// ---------------------------------------------------------------- blocks
+// hp is multiplied by hpScale(layer). drop: [resource, min, max]
+export const BLOCKS = {
+  stone:    { name: 'Stone',     hp: 6,  drop: ['scrap', 1, 2] },
+  ore:      { name: 'Ore vein',  hp: 10, drop: ['ore', 2, 3] },
+  crystal:  { name: 'Geode',     hp: 16, drop: ['crystal', 1, 2] },
+  gold:     { name: 'Gold seam', hp: 24, drop: ['gold', 1, 2] },
+  armor:    { name: 'Armored',   hp: 26, drop: ['scrap', 3, 5], armor: true },
+  tnt:      { name: 'TNT',       hp: 3,  drop: ['scrap', 1, 1], explode: true },
+  capsule:  { name: 'Capsule',   hp: 5,  drop: null, capsule: true },
+  keystone: { name: 'Keystone',  hp: 22, drop: ['ore', 4, 6], keystone: true },
+  mirror:   { name: 'Mirror',    hp: 14, drop: ['crystal', 1, 1], mirror: true },
+  magma:    { name: 'Magma',     hp: 18, drop: ['ore', 1, 3], regrow: true },
+  ward:     { name: 'Ward stone',hp: 20, drop: ['crystal', 2, 3], ward: true },
+  relic:    { name: 'Fossil',    hp: 30, drop: ['relic', 1, 1] },
+  warden:   { name: 'WARDEN',    hp: 900, drop: ['gold', 10, 14], boss: true, armor: true },
+};
+export const BLOCK_INFO = {
+  armor: 'Takes 25% damage unless pierced or blasted',
+  mirror: 'Ball keeps its bounce and gains +25% damage',
+  magma: 'Regrows health when left alone',
+  ward: 'Shields its neighbours: they take half damage',
+  relic: 'Drops a relic: +3% value forever',
+  gold: 'Gold ore refines into ingots',
+  keystone: 'Breaking it caves in the whole column',
+  tnt: 'Explodes and chains',
+  capsule: 'Drops a power-up',
+  warden: 'Boss every 10 layers. Armored core, rebuilds its shell at 66% and 33%. First kill gives a Core shard',
+};
+
+// Every 10 layers a new stratum. Weights pick block types.
+export const STRATA = [
+  { name: 'The Quarry', rock: 0x5a4c3e, rock2: 0x4b4036, rib: 0x5a3a22, lamp: 0xffb347, fog: 0x15110d,
+    stone: 0x7a6e62, w: { stone: 58, ore: 18, armor: 8, crystal: 4, tnt: 5, capsule: 3, gold: 1, relic: 0.4 } },
+  { name: 'Magma Veins', rock: 0x3a2620, rock2: 0x2a1d1a, rib: 0x26262a, lamp: 0xff6a2a, fog: 0x2a0b04,
+    stone: 0x5e463c, w: { stone: 44, ore: 20, armor: 10, crystal: 4, tnt: 8, capsule: 3, magma: 9, gold: 2, relic: 0.6 } },
+  { name: 'Crystal Caves', rock: 0x2e2860, rock2: 0x241f50, rib: 0x6a66a8, lamp: 0x9ff4ff, fog: 0x0e0b26,
+    stone: 0x5a5490, w: { stone: 40, ore: 12, armor: 10, crystal: 16, tnt: 5, capsule: 4, mirror: 8, ward: 3, gold: 2, relic: 0.8 } },
+  { name: 'Sunken Ruins', rock: 0x3c4436, rock2: 0x2c3428, rib: 0x7a6a4a, lamp: 0xc8ff8a, fog: 0x0b120a,
+    stone: 0x6a7262, w: { stone: 36, ore: 16, armor: 16, crystal: 8, tnt: 5, capsule: 4, mirror: 4, ward: 6, magma: 3, gold: 4, relic: 1.5 } },
+];
+export function stratumOf(n) { return STRATA[Math.floor((n - 1) / 10) % STRATA.length]; }
+
+// ---------------------------------------------------------------- economy
+export const RAW = ['scrap', 'ore', 'crystal', 'gold'];
+export const GOODS = ['scrap', 'bar', 'lens', 'ingot'];
+export const PRICES = { scrap: 1, bar: 6, lens: 22, ingot: 60 };
+export const REFINE = { ore: 'bar', crystal: 'lens', gold: 'ingot' };
+export const GOOD_NAME = { scrap: 'Scrap', bar: 'Iron bars', lens: 'Lenses', ingot: 'Gold ingots' };
+
+// ---------------------------------------------------------------- ball mods
+// Level 0 = locked. unlock: [credits, bars, lenses]
+export const MODS = {
+  bounce: { name: 'Rubber',  color: 0xffe08a, desc: l => `+${2 * l} bounces, +${5 * l}% speed per wall bounce`, unlock: [0, 0, 0] },
+  chain:  { name: 'Chain',   color: 0xbfefff, desc: l => `Lightning jumps to ${Math.min(1 + l, 6)} blocks for ${50 + 10 * l}% damage`, unlock: [120, 8, 0] },
+  blast:  { name: 'Blast',   color: 0xff7a1a, desc: l => `Explodes on hit: ${(0.9 + 0.25 * l).toFixed(2)} m, ${60 + 15 * l}% damage`, unlock: [260, 14, 0] },
+  pierce: { name: 'Pierce',  color: 0xe8e8ff, desc: l => `Passes through ${l} block${l > 1 ? 's' : ''}, ignores armor`, unlock: [420, 10, 4] },
+  split:  { name: 'Split',   color: 0x9aff9a, desc: l => `First hit splits into ${Math.min(l + 1, 5)} mini balls`, unlock: [650, 20, 6] },
+  drill:  { name: 'Drill',   color: 0xffb347, desc: l => `+${25 * l}% resources, +${20 * l}% damage vs ore and gold`, unlock: [900, 25, 10] },
+  frost:  { name: 'Frost',   color: 0x8fd8ff, desc: l => `Freezes blocks ${(2 + 0.5 * l).toFixed(1)} s: frozen take +${20 + 10 * l}% damage`, unlock: [1300, 30, 12] },
+  acid:   { name: 'Acid',    color: 0x9cff3a, desc: l => `Corrodes ${(1.5 + 0.5 * l).toFixed(1)}x damage over 3 s, spreads on kill`, unlock: [1800, 40, 16] },
+  seeker: { name: 'Seeker',  color: 0xff6ad5, desc: l => `After a wall bounce, re-aims at a block ${Math.min(30 + 14 * l, 100)}% of the time`, unlock: [2600, 50, 20] },
+  heavy:  { name: 'Heavy',   color: 0xb0b0b0, desc: l => `+${20 * l}% size, +${30 * l}% damage, -${8 * l}% speed`, unlock: [3500, 60, 26] },
+  midas:  { name: 'Midas',   color: 0xffd700, desc: l => `${4 * l}% chance a broken block turns to gold, +${10 * l}% value`, unlock: [5000, 80, 34] },
+};
+export const MOD_MAX = 5;
+const MOD_BASE = { bounce: 40, chain: 90, blast: 140, pierce: 200, split: 260, drill: 320, frost: 420, acid: 520, seeker: 650, heavy: 800, midas: 1000 };
+export function modCost(id, lvl) { // cost to go from lvl to lvl+1 (lvl >= 1)
+  return [Math.round(MOD_BASE[id] * Math.pow(2.1, lvl - 1)), Math.round(3 * lvl * lvl), lvl >= 3 ? lvl * 2 : 0];
+}
+export const SLOT_C_COST = [6000, 60, 30];
+
+// Named fusions: two specific mods in the recipe, both at level 3+. A three-slot recipe can run up to three.
+export const FUSION_LVL = 3;
+export const FUSIONS = [
+  { id: 'storm',      name: 'Storm Mine',     a: 'chain',  b: 'blast',  color: 0x9fd8ff, desc: 'Every blast arcs lightning to 3 blocks' },
+  { id: 'lance',      name: 'Ricochet Lance', a: 'bounce', b: 'pierce', color: 0xfff4c0, desc: 'Each wall bounce adds +1 pierce' },
+  { id: 'prospector', name: 'Prospector',     a: 'split',  b: 'drill',  color: 0xffd060, desc: 'Mini balls double drops' },
+  { id: 'cluster',    name: 'Cluster Bomb',   a: 'split',  b: 'blast',  color: 0xff9a5a, desc: 'Mini balls explode too' },
+  { id: 'tesla',      name: 'Tesla Coil',     a: 'bounce', b: 'chain',  color: 0xd0f4ff, desc: 'Every wall bounce zaps the nearest block' },
+  { id: 'permafrost', name: 'Permafrost',     a: 'frost',  b: 'blast',  color: 0xc8f0ff, desc: 'Blasts freeze everything they touch' },
+  { id: 'shatter',    name: 'Shatter',        a: 'frost',  b: 'chain',  color: 0xaee8ff, desc: 'Lightning deals triple damage to frozen blocks' },
+  { id: 'plague',     name: 'Plague',         a: 'acid',   b: 'split',  color: 0xb8ff6a, desc: 'Mini balls carry acid and spread it twice as far' },
+  { id: 'corrosion',  name: 'Corrosion',      a: 'acid',   b: 'drill',  color: 0xd4ff5a, desc: 'Acid kills drop double resources' },
+  { id: 'swarm',      name: 'Hornet Swarm',   a: 'seeker', b: 'split',  color: 0xff9ae6, desc: 'Mini balls always seek' },
+  { id: 'railgun',    name: 'Railgun',        a: 'heavy',  b: 'pierce', color: 0xffffff, desc: 'Pierces every block in a straight line until a wall' },
+  { id: 'singularity',name: 'Singularity',    a: 'heavy',  b: 'blast',  color: 0x6a4aff, desc: 'Blasts double in radius and pull drops to you' },
+  { id: 'goldrush',   name: 'Gold Rush',      a: 'midas',  b: 'drill',  color: 0xffe066, desc: 'Midas triggers 3x as often' },
+  { id: 'meteor',     name: 'Meteor',         a: 'heavy',  b: 'seeker', color: 0xff8a4a, desc: 'Seeks after every bounce and grows heavier each hit' },
+];
+export function fusionsOf(recipe, mods) {
+  const ids = recipe.filter(id => id && mods[id] >= FUSION_LVL);
+  const out = [];
+  for (const f of FUSIONS) if (ids.includes(f.a) && ids.includes(f.b)) out.push(f);
+  return out;
+}
+
+// ---------------------------------------------------------------- workshop upgrades
+// cost = base * growth^level (credits). x2 milestones every 10 levels on damage.
+export const UPGRADES = [
+  { id: 'dmg',    cat: 'Launcher', name: 'Ball damage',     base: 20,  growth: 1.42, max: 60, desc: l => `${fmtN(baseDmg(l))} per hit${l >= 10 ? ` (x${Math.pow(2, Math.floor(l / 10))} milestone)` : ''}` },
+  { id: 'rate',   cat: 'Launcher', name: 'Fire rate',       base: 30,  growth: 1.55, max: 25, desc: l => `${(1 / fireInterval(l)).toFixed(1)} shots per second` },
+  { id: 'speed',  cat: 'Launcher', name: 'Muzzle velocity', base: 35,  growth: 1.5,  max: 20, desc: l => `${ballSpeed(l).toFixed(0)} m/s` },
+  { id: 'acc',    cat: 'Launcher', name: 'Accuracy',        base: 25,  growth: 1.5,  max: 20, desc: l => `${spreadDeg(l).toFixed(2)} deg spread cone` },
+  { id: 'stab',   cat: 'Launcher', name: 'Stabilizer',      base: 45,  growth: 1.55, max: 15, desc: l => `Spread bloom ${bloomDeg(l).toFixed(2)} deg per shot` },
+  { id: 'balls',  cat: 'Launcher', name: 'Ball magazine',   base: 60,  growth: 1.7,  max: 25, desc: l => `${5 + l} balls in flight` },
+  { id: 'multi',  cat: 'Launcher', name: 'Multishot',       base: 150, growth: 1.75, max: 20, desc: l => `${multiChance(l)}% chance to fire an extra ball` },
+  { id: 'crit',   cat: 'Launcher', name: 'Crit chance',     base: 80,  growth: 1.6,  max: 20, desc: l => `${critChance(l)}% chance to crit` },
+  { id: 'critd',  cat: 'Launcher', name: 'Crit damage',     base: 120, growth: 1.65, max: 20, desc: l => `Crits deal x${critMul(l).toFixed(1)}` },
+  { id: 'size',   cat: 'Ballistics', name: 'Ball caliber',  base: 90,  growth: 1.8,  max: 10, desc: l => `${(ballRadius(l) * 200).toFixed(0)} cm balls` },
+  { id: 'rubber', cat: 'Ballistics', name: 'Rubber core',   base: 40,  growth: 1.55, max: 20, desc: l => `${6 + l} base bounces before a ball fizzles` },
+  { id: 'mom',    cat: 'Ballistics', name: 'Momentum',      base: 100, growth: 1.7,  max: 15, desc: l => `+${(3 * l)}% speed per bounce (max x2.5)` },
+  { id: 'rico',   cat: 'Ballistics', name: 'Ricochet',      base: 70,  growth: 1.6,  max: 20, desc: l => `+${10 * l}% damage per wall bounce` },
+  { id: 'overpen',cat: 'Ballistics', name: 'Overpenetration', base: 200, growth: 1.75, max: 15, desc: l => `${4 * l}% chance to keep flying after a kill` },
+  { id: 'impact', cat: 'Ballistics', name: 'Impact shock',  base: 160, growth: 1.7,  max: 15, desc: l => `${12 * l}% of damage splashes to touching blocks` },
+  { id: 'move',   cat: 'Suit',     name: 'Boots',           base: 40,  growth: 1.8,  max: 10, desc: l => `${(5.5 * (1 + 0.1 * l)).toFixed(1)} m/s walk` },
+  { id: 'magnet', cat: 'Suit',     name: 'Magnet',          base: 30,  growth: 1.6,  max: 15, desc: l => `${(1.8 + 0.6 * l).toFixed(1)} m pickup radius` },
+  { id: 'carry',  cat: 'Suit',     name: 'Ore sack',        base: 35,  growth: 1.55, max: 25, desc: l => `Carry ${carryCap(l)} items` },
+  { id: 'luck',   cat: 'Suit',     name: 'Lucky charm',     base: 120, growth: 1.8,  max: 15, desc: l => `+${10 * l}% capsules, +${5 * l}% double drops` },
+  { id: 'power',  cat: 'Suit',     name: 'Power cell',      base: 150, growth: 1.7,  max: 10, desc: l => `Power-ups last ${(10 * (1 + 0.15 * l)).toFixed(1)} s` },
+  { id: 'drone',  cat: 'Automation', name: 'Collector drone', base: 400, growth: 2.4, max: 8,  desc: l => `${l} drone${l === 1 ? '' : 's'} haul drops to the refinery` },
+  { id: 'dspeed', cat: 'Automation', name: 'Drone thrusters', base: 250, growth: 1.8, max: 15, desc: l => `${(7 * (1 + 0.15 * l)).toFixed(1)} m/s, carry ${10 + 4 * l}` },
+  { id: 'turret', cat: 'Automation', name: 'Bore turret',     base: 900, growth: 2.6, max: 6,  desc: l => `${l} turret${l === 1 ? '' : 's'} fire your recipe at the front` },
+  { id: 'trate',  cat: 'Automation', name: 'Turret feeders',  base: 500, growth: 1.8, max: 20, desc: l => `Turret fires every ${turretInterval(l).toFixed(2)} s` },
+  { id: 'tdmg',   cat: 'Automation', name: 'Turret barrels',  base: 600, growth: 1.75, max: 20, desc: l => `Turret balls deal ${Math.round(turretDmg(l) * 100)}% of yours` },
+  { id: 'refine', cat: 'Automation', name: 'Refinery coils',  base: 60,  growth: 1.6, max: 30, desc: l => `${refineRate(l).toFixed(1)} items refined per second` },
+  { id: 'yield',  cat: 'Automation', name: 'Smelter yield',   base: 300, growth: 1.9, max: 10, desc: l => `${Math.round(100 + 8 * l)}% refined output` },
+  { id: 'autosell', cat: 'Automation', name: 'Broker contract', base: 1500, growth: 4, max: 3, desc: l => ['Hire a broker to sell automatically', 'Broker sells everything every 4 s', 'Broker waits for prices at 1.0x or better', 'Broker waits for 1.2x or better'][l] },
+];
+export const UPGRADE_TABS = ['Launcher', 'Ballistics', 'Suit', 'Automation'];
+
+function fmtN(n) { return n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : n.toFixed(1); }
+export function baseDmg(l) { return 4 * (1 + 0.35 * l) * Math.pow(2, Math.floor(l / 10)); }
+export function fireInterval(l) { return 0.34 * Math.pow(0.91, l); }
+export function ballSpeed(l) { return 24 * (1 + 0.07 * l); }
+export function spreadDeg(l) { return 4.5 * Math.pow(0.82, l); }
+export function bloomDeg(l) { return 0.9 * Math.pow(0.84, l); }
+export function multiChance(l) { return 5 * l; }
+export function critChance(l) { return 5 + 3 * l; }
+export function critMul(l) { return 2.5 + 0.25 * l; }
+export function ballRadius(l) { return 0.15 * (1 + 0.08 * l); }
+export function carryCap(l) { return 30 + 15 * l; }
+export function refineRate(l) { return 1 + 0.6 * l; }
+export function turretInterval(l) { return 1.4 * Math.pow(0.88, l); }
+export function turretDmg(l) { return 0.5 + 0.1 * l; }
+export function upgradeCost(u, lvl, disc = 0) { return Math.round(u.base * Math.pow(u.growth, lvl) * (1 - disc)); }
+
+// ---------------------------------------------------------------- prestige: Depth Reset -> Core shards
+export const PRESTIGE_MIN_LAYER = 15;
+export function shardsFor(maxLayer, wardens) {
+  if (maxLayer < PRESTIGE_MIN_LAYER) return 0;
+  return Math.floor(Math.pow((maxLayer - 10) / 2, 1.3)) + wardens * 2;
+}
+export const PERKS = [
+  { id: 'might',   name: 'Core Might',     base: 1, growth: 1.5, max: 50, desc: l => `x${(1 + 0.25 * l).toFixed(2)} all damage` },
+  { id: 'greed',   name: 'Deep Greed',     base: 1, growth: 1.5, max: 50, desc: l => `x${(1 + 0.2 * l).toFixed(2)} all sale value` },
+  { id: 'haste',   name: 'Overclock',      base: 2, growth: 1.6, max: 20, desc: l => `x${(1 + 0.08 * l).toFixed(2)} fire rate` },
+  { id: 'thrift',  name: 'Thrift',         base: 3, growth: 1.8, max: 10, desc: l => `Workshop upgrades ${4 * l}% cheaper` },
+  { id: 'seed',    name: 'Seed money',     base: 1, growth: 1.7, max: 15, desc: l => `Start runs with ${fmtN(seedMoney(l))} credits` },
+  { id: 'memory',  name: 'Mod memory',     base: 5, growth: 2.2, max: 4,  desc: l => l ? `Keep ${['', 'unlocked mods', 'mods up to Lv 2', 'mods up to Lv 3', 'all mod levels'][l]} on reset` : 'Mods reset with the run' },
+  { id: 'express', name: 'Express shaft',  base: 4, growth: 2.0, max: 8,  desc: l => `Start runs at layer ${1 + 3 * l}` },
+  { id: 'offline', name: 'Night shift',    base: 2, growth: 1.8, max: 10, desc: l => `Earn ${10 + 8 * l}% of your rate while away, up to ${2 + 2 * l} h` },
+  { id: 'luck',    name: 'Lucky strata',   base: 2, growth: 1.7, max: 15, desc: l => `+${6 * l}% rare block chance` },
+  { id: 'crew',    name: 'Veteran crew',   base: 6, growth: 2.5, max: 3,  desc: l => `Start runs with ${l} drone${l === 1 ? '' : 's'}` },
+];
+export function seedMoney(l) { return l ? 100 * Math.pow(2.2, l) : 0; }
+export function perkCost(p, l) { return Math.round(p.base * Math.pow(p.growth, l)); }
+
+// ---------------------------------------------------------------- power-ups
+export const POWERUPS = [
+  { id: 'multi', name: 'Multiball x3', time: 10 },
+  { id: 'over', name: 'Overcharge x2 dmg', time: 10 },
+  { id: 'vacuum', name: 'Vacuum: all drops pulled', time: 0 },
+  { id: 'rapid', name: 'Rapid fire', time: 10 },
+  { id: 'laser', name: 'Laser sight: zero spread', time: 12 },
+  { id: 'gold', name: 'Gold fever: x3 value', time: 10 },
+];
+
+// ---------------------------------------------------------------- contracts
+export const CONTRACT_KINDS = [
+  { k: 'break', make: (n, r) => { const t = ['ore', 'crystal', 'armor', 'tnt', 'stone'][Math.floor(r() * 5)]; return { t, need: Math.round((t === 'stone' ? 60 : t === 'ore' ? 30 : 10) * (1 + n / 10)), text: `Break ${'{need}'} ${BLOCKS[t].name.toLowerCase()} blocks` }; } },
+  { k: 'deliver', make: (n, r) => { const t = ['bar', 'lens', 'bar'][Math.floor(r() * 3)]; return { t, need: Math.round((t === 'bar' ? 25 : 8) * (1 + n / 8)), text: `Deliver ${'{need}'} ${GOOD_NAME[t].toLowerCase()}` }; } },
+  { k: 'combo', make: (n) => ({ need: 20 + 5 * Math.floor(n / 3), text: `Reach a x${'{need}'} combo` }) },
+  { k: 'depth', make: (n) => ({ need: n + 3, text: `Break through layer ${'{need}'}` }) },
+  { k: 'bank', make: (n) => ({ need: 3 + Math.floor(n / 6), text: `Kill ${'{need}'} blocks with one ball after a wall bounce` }) },
+];

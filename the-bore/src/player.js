@@ -1,0 +1,154 @@
+// First-person controller, launcher viewmodel, firing and station interaction.
+import * as THREE from 'three';
+import { TUN, ARENA, fireInterval, spreadDeg, bloomDeg, multiChance, ballRadius } from './config.js';
+import { lambert, basic } from './ps1.js';
+
+const R = 0.35, EYE = 1.6;
+
+export class Player {
+  constructor(G) {
+    this.G = G;
+    this.pos = new THREE.Vector3(0, 0, 9); this.vy = 0; this.onGround = true;
+    this.yaw = 0; this.pitch = 0; this.bob = 0; this.recoil = 0; this.cool = 0;
+    this.prompt = ''; this.target = null; this.stepT = 0; this.bloom = 0; this.muzzleT = 0;
+    const cam = G.camera;
+    // launcher viewmodel
+    const gun = this.gun = new THREE.Group(); cam.add(gun);
+    gun.position.set(0.34, -0.3, -0.62); gun.scale.setScalar(0.45);
+    const dark = lambert({ color: 0x4a4a46 }), wood = lambert({ color: 0x5a3a22 }), brass = lambert({ color: 0x8a6a30 });
+    const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; gun.add(o); return o; };
+    add(new THREE.BoxGeometry(0.22, 0.2, 0.7), dark, 0, 0, 0);
+    add(new THREE.BoxGeometry(0.13, 0.13, 0.55), brass, 0, 0.04, -0.55);
+    add(new THREE.BoxGeometry(0.17, 0.17, 0.06), dark, 0, 0.04, -0.82);
+    add(new THREE.BoxGeometry(0.14, 0.28, 0.16), wood, 0, -0.2, 0.18, 0.35);
+    add(new THREE.BoxGeometry(0.26, 0.05, 0.3), brass, 0, 0.11, -0.05);
+    this.orb = add(new THREE.BoxGeometry(0.17, 0.17, 0.17), basic({ color: 0xffe08a }), 0, 0.2, -0.05);
+    this.lamp = add(new THREE.BoxGeometry(0.05, 0.1, 0.4), basic({ color: 0xffb347 }), 0.12, 0, -0.1);
+    // helmet flashlight
+    this.flash = new THREE.SpotLight(0xffe0b0, 22, 26, 0.5, 0.55, 1.3);
+    this.flash.position.set(0.1, 0.1, 0); cam.add(this.flash); cam.add(this.flash.target); this.flash.target.position.set(0, 0, -6);
+    this.fwd = new THREE.Vector3(); this.tmp = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.mz = new THREE.Vector3(); this.safe = new THREE.Vector3();
+    this.flashM = add(new THREE.BoxGeometry(0.3, 0.3, 0.05), basic({ color: 0xfff0c0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.04, -0.92); this.flashM.visible = false;
+  }
+
+  chest() { return this.tmp.set(this.pos.x, this.pos.y + 1.0, this.pos.z); }
+  restore(p) { if (p) { this.pos.set(p.x, p.y || 0, p.z); this.yaw = p.yaw || 0; } }
+
+  update(dt) {
+    const G = this.G, I = G.input, S = G.S;
+    if (!G.menuOpen) {
+      this.yaw -= I.dx * 0.0022; this.pitch -= I.dy * 0.0022;
+      const kl = (I.k.ArrowLeft ? 1 : 0) - (I.k.ArrowRight ? 1 : 0), ku = (I.k.ArrowUp ? 1 : 0) - (I.k.ArrowDown ? 1 : 0);
+      this.yaw += kl * dt * 2.2; this.pitch += ku * dt * 1.6;
+      this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch));
+    }
+    I.dx = I.dy = 0;
+    // movement
+    let mx = 0, mz = 0;
+    if (!G.menuOpen) { if (I.k.KeyW) mz -= 1; if (I.k.KeyS) mz += 1; if (I.k.KeyA) mx -= 1; if (I.k.KeyD) mx += 1; }
+    const len = Math.hypot(mx, mz);
+    const speed = 5.5 * (1 + 0.1 * S.up.move) * (I.k.ShiftLeft || I.k.ShiftRight ? 1.5 : 1);
+    if (len) {
+      mx /= len; mz /= len;
+      const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+      const vx = (mx * c + mz * s) * speed, vz = (-mx * s + mz * c) * speed;
+      this.pos.x += vx * dt; this.collide();
+      this.pos.z += vz * dt; this.collide();
+      this.bob += dt * speed * 1.6;
+      this.stepT -= dt * speed; if (this.stepT <= 0 && this.onGround) { G.sfx.step(); this.stepT = 2.2; }
+    }
+    if (I.k.Space && this.onGround && !G.menuOpen) { this.vy = 6.2; this.onGround = false; }
+    this.vy -= 20 * dt; this.pos.y += this.vy * dt;
+    if (this.pos.y <= 0) { this.pos.y = 0; this.vy = 0; this.onGround = true; }
+    // camera
+    const cam = G.camera;
+    cam.position.set(this.pos.x, this.pos.y + EYE + Math.sin(this.bob) * 0.04 * (len ? 1 : 0), this.pos.z);
+    cam.rotation.set(0, 0, 0, 'YXZ'); cam.rotation.order = 'YXZ'; cam.rotation.y = this.yaw; cam.rotation.x = this.pitch;
+    if (G.shakeAmt > 0) { cam.position.x += (Math.random() - 0.5) * G.shakeAmt * 0.3; cam.position.y += (Math.random() - 0.5) * G.shakeAmt * 0.3; }
+    this.recoil = Math.max(0, this.recoil - dt * 6);
+    this.gun.position.set(0.3 + Math.sin(this.bob) * 0.012, -0.27 + Math.abs(Math.cos(this.bob)) * 0.01, -0.62 + this.recoil * 0.1);
+    this.flash.intensity = this.pos.z < 0 ? 26 : 8;
+    // firing: spread blooms while the trigger is held, then settles
+    this.bloom = Math.max(0, this.bloom - dt * 5);
+    this.muzzleT -= dt; this.flashM.visible = this.muzzleT > 0; if (this.muzzleT > 0) this.flashM.rotation.z += 1.3;
+    this.cool -= dt;
+    if (I.fire && !G.menuOpen && this.cool <= 0) this.fire();
+    this.interact();
+  }
+
+  collide() {
+    const G = this.G, p = this.pos;
+    if (p.z > 0.4) {
+      p.x = Math.max(ARENA.minX + 0.5, Math.min(ARENA.maxX - 0.5, p.x));
+      p.z = Math.min(ARENA.maxZ - 0.5, p.z);
+    } else {
+      if (Math.abs(p.x) > TUN.halfW - R) { if (p.z > -0.2 && p.z <= 0.4) p.z = 0.4 + 0.001; else p.x = Math.sign(p.x) * (TUN.halfW - R); }
+      const end = (G.world.endZ ?? -1000) + 0.5; if (p.z < end) p.z = end;
+    }
+    for (const [x0, x1, z0, z1] of G.world.colliders) this.pushBox(x0, x1, z0, z1);
+    for (const L of G.layers.near(p.z, R + 0.1)) {
+      for (const b of L.blocks) {
+        const by = b.mesh.position.y, h = b.half + 0.01; if (by - h > p.y + 1.75 || by + h < p.y + 0.05) continue;
+        this.pushBox(b.cx - h, b.cx + h, L.z - h, L.z + h);
+      }
+    }
+  }
+  pushBox(x0, x1, z0, z1) {
+    const p = this.pos;
+    const cx = Math.max(x0, Math.min(p.x, x1)), cz = Math.max(z0, Math.min(p.z, z1));
+    let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
+    if (d2 >= R * R) return;
+    if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * R; p.z = cz + dz / d * R; return; }
+    // centre inside box: push out the shortest way
+    const opts = [[p.x - x0 + R, -1, 0], [x1 - p.x + R, 1, 0], [p.z - z0 + R, 0, -1], [z1 - p.z + R, 0, 1]].sort((a, b) => a[0] - b[0]);
+    p.x += opts[0][1] * opts[0][0]; p.z += opts[0][2] * opts[0][0];
+  }
+
+  spreadNow() { const G = this.G; return G.power.laser > 0 ? 0 : spreadDeg(G.S.up.acc) + this.bloom; }
+
+  // Random direction inside a cone of half-angle ang (radians) around dir, uniform over the cap.
+  cone(dir, ang) {
+    if (ang <= 0) return dir;
+    const u = Math.abs(dir.y) < 0.99 ? new THREE.Vector3(0, 1, 0).cross(dir).normalize() : new THREE.Vector3(1, 0, 0).cross(dir).normalize();
+    const w = dir.clone().cross(u);
+    const a = ang * Math.sqrt(Math.random()), ph = Math.random() * Math.PI * 2;
+    return dir.multiplyScalar(Math.cos(a)).addScaledVector(u, Math.sin(a) * Math.cos(ph)).addScaledVector(w, Math.sin(a) * Math.sin(ph)).normalize();
+  }
+
+  fire() {
+    const G = this.G, S = G.S;
+    const max = 5 + S.up.balls;
+    if (G.balls.playerCount() >= max) return;
+    this.cool = fireInterval(S.up.rate) / (1 + 0.08 * S.perks.haste) * (G.power.rapid > 0 ? 0.45 : 1);
+    const cam = G.camera;
+    cam.getWorldDirection(this.fwd);
+    const eye = cam.position;
+    // aim where the crosshair actually lands, then fire from the muzzle at that point
+    G.balls.aimPoint(eye, this.fwd, this.aim);
+    this.mz.set(0, 0.04, -0.9); this.gun.localToWorld(this.mz);
+    G.balls.clampSegment(eye, this.mz, ballRadius(S.up.size) * 1.3, this.safe);
+    const spread = this.spreadNow() * Math.PI / 180;
+    if (G.power.laser <= 0) this.bloom = Math.min(bloomDeg(S.up.stab) * 6, this.bloom + bloomDeg(S.up.stab));
+    let shots = G.power.multi > 0 ? 3 : 1;
+    if (Math.random() * 100 < multiChance(S.up.multi)) shots++;
+    const base = this.aim.clone().sub(this.safe);
+    if (base.lengthSq() < 1e-4) base.copy(this.fwd);
+    base.normalize();
+    for (let i = 0; i < shots; i++) {
+      if (G.balls.playerCount() >= max + (shots > 1 ? 2 : 0)) break;
+      const dir = this.cone(base.clone(), spread);
+      if (shots > 1) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), (i - (shots - 1) / 2) * 0.07);
+      G.balls.spawn(this.safe, dir, {});
+    }
+    S.stats.shots++;
+    this.recoil = 1; this.muzzleT = 0.045; G.sfx.shoot();
+    const c = G.balls.colorFor(G.balls.recipe().mods, G.balls.recipe().fus);
+    this.orb.material.color.setHex(c); this.flashM.material.color.setHex(c);
+  }
+
+  interact() {
+    const G = this.G; let best = null, bd = 2.6;
+    for (const s of G.stations()) { const d = Math.hypot(s.pos.x - this.pos.x, s.pos.z - this.pos.z); if (d < bd) { bd = d; best = s; } }
+    this.target = best; this.prompt = best ? `<b>[E]</b> ${best.label()}` : '';
+  }
+}

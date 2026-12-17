@@ -1,0 +1,67 @@
+// Persistent game state: plain JSON, saved to localStorage and the artifact hot-reload snapshot.
+import { UPGRADES, MODS, PERKS } from './config.js';
+
+const KEY = 'the-bore-save-v2';
+
+export function freshState() {
+  const up = {}; for (const u of UPGRADES) up[u.id] = 0;
+  const mods = {}; for (const id in MODS) mods[id] = 0;
+  mods.bounce = 1;
+  const perks = {}; for (const p of PERKS) perks[p.id] = 0;
+  return {
+    v: 2,
+    credits: 0,
+    carry: { scrap: 0, ore: 0, crystal: 0, gold: 0 },
+    carryN: 0,                                      // items carried (capacity counts items)
+    queue: { ore: 0, crystal: 0, gold: 0 },         // waiting in the refinery
+    ware: { scrap: 0, bar: 0, lens: 0, ingot: 0 },  // warehouse, ready to sell
+    market: { scrap: 1, bar: 1, lens: 1, ingot: 1 },// price multipliers
+    trend: { scrap: 0, bar: 0, lens: 0, ingot: 0 },
+    up, mods, perks,
+    recipe: ['bounce', null, null],
+    slotC: false,
+    layer: 1,          // current front layer
+    maxLayer: 1,       // deepest this run
+    deepest: 1,        // deepest ever
+    wardens: 0,        // wardens killed this run
+    wardensEver: [],   // boss layers ever cleared (first-kill bonus)
+    shards: 0,         // unspent core shards
+    resets: 0,
+    relics: 0,
+    fusionsSeen: [],
+    contracts: [],
+    contractSeed: 1,
+    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {} },
+    rate: 0,           // smoothed credits per second, for offline earnings
+    savedAt: 0,
+    pos: null,         // last player position {x,y,z,yaw}
+    muted: false,
+    tutorial: 0,
+  };
+}
+
+function merge(base, saved) {
+  for (const k in saved) {
+    if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) && saved[k] && typeof saved[k] === 'object') merge(base[k], saved[k]);
+    else if (k in base) base[k] = saved[k];
+  }
+  return base;
+}
+
+export function loadState(hotData) {
+  let saved = null;
+  if (hotData && hotData.v === 2) saved = hotData;
+  if (!saved) { try { const raw = localStorage.getItem(KEY); if (raw) saved = JSON.parse(raw); } catch (e) { /* storage blocked */ } }
+  const S = saved ? merge(freshState(), saved) : freshState();
+  while (S.recipe.length < 3) S.recipe.push(null);
+  return S;
+}
+
+export function saveState(S) {
+  S.savedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+}
+
+export function wipeSave() {
+  try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+}

@@ -1,0 +1,269 @@
+// Block layers inside the Bore: generation, damage and status effects, gravity, chain reactions,
+// Warden boss layers and collapse.
+import * as THREE from 'three';
+import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer } from './config.js';
+import { lambert, blockTex } from './ps1.js';
+
+const GEO = new THREE.BoxGeometry(0.98, 0.98, 0.98);
+const BOSS_GEO = new THREE.BoxGeometry(1.98, 1.98, 1.98);
+const ACCENT = { stone: 0x9a8e80, ore: 0xff9a2e, crystal: 0x6fe3ff, armor: 0xc9d0d6, tnt: 0xf2e0c0, capsule: 0xfff2a0, keystone: 0xc8a0ff,
+  gold: 0xffd700, mirror: 0xe8f6ff, magma: 0xffb020, ward: 0x9fe8c0, relic: 0xf0e0c0, warden: 0xff3a2a };
+const BASE = { ore: 0x6e6155, crystal: 0x3e6b7a, armor: 0x55606a, tnt: 0x8a2a1a, capsule: 0xb08a20, keystone: 0x4a3e66,
+  gold: 0x7a6230, mirror: 0x8aa0b4, magma: 0x5a1a0a, ward: 0x2f5a48, relic: 0x6a5a48, warden: 0x2a1a1a };
+export const DROP_COLOR = { scrap: 0xb0a490, ore: 0xff9a2e, crystal: 0x6fe3ff, gold: 0xffd700, relic: 0xff6af0 };
+const RARE = ['gold', 'relic', 'capsule', 'crystal', 'keystone'];
+
+function pick(w, r) { let t = 0; for (const k in w) t += w[k]; let x = r * t; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return 'stone'; }
+
+class Layer {
+  constructor(G, n) {
+    this.G = G; this.n = n; this.z = layerZ(n);
+    this.cells = new Array(TUN.rows * TUN.cols).fill(null);
+    this.blocks = [];
+    this.collapsed = false; this.dirty = false; this.boss = null;
+    const st = stratumOf(n), S = G.S;
+    const w = { ...st.w };
+    const luck = 1 + 0.06 * S.perks.luck;
+    for (const k of RARE) if (w[k]) w[k] *= luck;
+    if (w.capsule) w.capsule *= 1 + 0.1 * S.up.luck;
+    let seed = n * 7919 + 13; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    this.rng = r;
+    if (isBossLayer(n)) {
+      w.armor = (w.armor || 0) * 2.5;
+      const def = BLOCKS.warden;
+      const mesh = new THREE.Mesh(BOSS_GEO, lambert({ map: blockTex('warden', BASE.warden, ACCENT.warden), emissive: 0x000000 }));
+      const cx = -TUN.halfW + 4, cy = 2.5;
+      mesh.position.set(cx, cy, this.z); G.scene.add(mesh);
+      const hp = def.hp * hpScale(n);
+      const b = this.boss = { type: 'warden', hp, max: hp, r: 2, c: 3, cx, half: 0.99, mesh, layer: this, flash: 0, dead: false, anchored: true, boss: true, phase: 0, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(), base: new THREE.Vector3(cx, cy, this.z), frozen: 0, frostMul: 1, acid: null };
+      mesh.userData.block = b;
+      for (const [rr, cc] of [[2, 3], [2, 4], [3, 3], [3, 4]]) this.cells[rr * TUN.cols + cc] = b;
+      this.blocks.push(b);
+    }
+    const keyAt = n >= 3 && !this.boss ? [1 + Math.floor(r() * 4), Math.floor(r() * TUN.cols)] : null;
+    for (let row = 0; row < TUN.rows; row++) for (let c = 0; c < TUN.cols; c++) {
+      if (this.cells[row * TUN.cols + c]) continue;
+      let type = pick(w, r());
+      if (keyAt && keyAt[0] === row && keyAt[1] === c) type = 'keystone';
+      if (n <= 2 && (type === 'armor' || type === 'relic')) type = 'stone';
+      this.add(type, row, c);
+    }
+    this.total = this.blocks.length; this.alive = this.total;
+  }
+  add(type, row, c, fallFrom) {
+    const st = stratumOf(this.n);
+    const base = type === 'stone' ? st.stone : BASE[type];
+    const mat = lambert({ map: blockTex(type, base, ACCENT[type]), emissive: 0x000000 });
+    if (type === 'mirror') { mat.emissive.setHex(0x101820); }
+    const mesh = new THREE.Mesh(GEO, mat);
+    const x = -TUN.halfW + 0.5 + c, y = 0.5 + row;
+    mesh.position.set(x, fallFrom != null ? fallFrom : y, this.z);
+    this.G.scene.add(mesh);
+    const def = BLOCKS[type];
+    const hp = def.hp * hpScale(this.n);
+    const b = { type, hp, max: hp, r: row, c, cx: x, half: BLOCK_HALF, mesh, layer: this, flash: 0, dead: false,
+      mirror: !!def.mirror, ward: !!def.ward, regrow: !!def.regrow, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(),
+      frozen: 0, frostMul: 1, acid: null };
+    mesh.userData.block = b;
+    this.cells[row * TUN.cols + c] = b;
+    this.blocks.push(b);
+    return b;
+  }
+  at(row, c) { if (row < 0 || row >= TUN.rows || c < 0 || c >= TUN.cols) return null; return this.cells[row * TUN.cols + c]; }
+  remove(b) {
+    for (let i = 0; i < this.cells.length; i++) if (this.cells[i] === b) this.cells[i] = null;
+    const i = this.blocks.indexOf(b); if (i >= 0) this.blocks.splice(i, 1);
+    this.alive--; this.dirty = true;
+  }
+  // Gravity: blocks fall to fill holes beneath them. The Warden is anchored and acts as a floor.
+  settle() {
+    for (let c = 0; c < TUN.cols; c++) {
+      let w = 0;
+      for (let row = 0; row < TUN.rows; row++) {
+        const b = this.cells[row * TUN.cols + c];
+        if (!b) continue;
+        if (b.anchored) { w = row + 1; continue; }
+        if (row !== w) { this.cells[w * TUN.cols + c] = b; this.cells[row * TUN.cols + c] = null; b.r = w; }
+        w++;
+      }
+    }
+    this.dirty = false;
+  }
+  update(dt, t) {
+    if (this.dirty) this.settle();
+    for (let i = this.blocks.length - 1; i >= 0; i--) {
+      const b = this.blocks[i]; if (!b) continue;
+      const m = b.mesh;
+      if (!b.anchored) {
+        const ty = 0.5 + b.r;
+        if (m.position.y > ty) { b.vy = (b.vy || 0) + 30 * dt; m.position.y = Math.max(ty, m.position.y - b.vy * dt); if (m.position.y === ty) { b.vy = 0; b.wob = Math.max(b.wob, 0.5); b.wobDir.set(0, -1, 0); } }
+      }
+      // wobble: knocked along the ball's direction, springs back with a scale punch
+      if (b.wob > 0) {
+        b.wob = Math.max(0, b.wob - dt * 7);
+        const k = b.wob * b.wob;
+        m.position.x = b.cx + b.wobDir.x * 0.1 * k; m.position.z = this.z + b.wobDir.z * 0.1 * k;
+        m.scale.setScalar(1 + 0.12 * k);
+      } else if (m.scale.x !== 1) { m.scale.setScalar(1); m.position.x = b.cx; m.position.z = this.z; }
+      // status effects
+      if (b.frozen > 0) b.frozen -= dt;
+      if (b.acid) {
+        b.acid.t -= dt;
+        this.G.layers.damage(b, b.acid.dps * dt, { show: false, acid: true, drillBonus: b.acid.corr ? 1 : 0 });
+        if (b.dead) continue;
+        if (b.acid.t <= 0) b.acid = null;
+      }
+      if (b.regrow && b.hp < b.max && t - b.lastHit > 2.5) { b.hp = Math.min(b.max, b.hp + b.max * 0.1 * dt); this.tint(b); }
+      if (b.boss && b.hp < b.max && t - b.lastHit > 3) { b.hp = Math.min(b.max, b.hp + b.max * 0.02 * dt); }
+      let e = 0x000000;
+      if (b.flash > 0) { b.flash -= dt; e = 0x7a6040; }
+      else if (b.frozen > 0) e = 0x103a5a;
+      else if (b.acid) e = (t * 8 | 0) % 2 ? 0x1a4a08 : 0x0a2a04;
+      else if (b.mirror) e = 0x101820;
+      else if (b.boss) e = (Math.sin(t * 4) > 0.6) ? 0x3a0804 : 0x000000;
+      else if (b.regrow) e = 0x2a0800 + ((Math.sin(t * 3 + b.c) * 0.5 + 0.5) * 24 | 0) * 0x10000;
+      if (b.ec !== e) { b.ec = e; m.material.emissive.setHex(e); }
+    }
+  }
+  tint(b) { const c = Math.max(0.35, b.hp / b.max); b.mesh.material.color.setRGB(c, c, c); }
+  dispose() { for (const b of this.blocks) { this.G.scene.remove(b.mesh); b.mesh.material.dispose(); } this.blocks.length = 0; }
+}
+
+export class Layers {
+  constructor(G) {
+    this.G = G; this.map = new Map(); this.pending = []; this.tmp = new THREE.Vector3(); this.t = 0;
+  }
+  ensure() {
+    const S = this.G.S;
+    for (let n = S.layer; n <= S.layer + TUN.ahead; n++) if (!this.map.has(n)) this.map.set(n, new Layer(this.G, n));
+    for (const [n, L] of this.map) if (n < S.layer - 1 || (L.collapsed && L.alive === 0)) { L.dispose(); this.map.delete(n); }
+    this.G.world.ensureSegments(S.layer + TUN.ahead);
+  }
+  reset() { for (const L of this.map.values()) L.dispose(); this.map.clear(); this.pending.length = 0; }
+  front() { return this.map.get(this.G.S.layer); }
+  boss() { const F = this.front(); return F && F.boss && !F.boss.dead ? F.boss : null; }
+  near(z, pad) { const out = []; for (const L of this.map.values()) if (Math.abs(L.z - z) < 1 + pad) out.push(L); return out; }
+
+  blockPos(b, v = this.tmp) { return v.set(b.cx, b.mesh.position.y, b.layer.z); }
+
+  blocksInRadius(p, rad) {
+    const out = [];
+    for (const L of this.near(p.z, rad)) for (const b of L.blocks) {
+      if (b.dead) continue;
+      const dx = b.cx - p.x, dy = b.mesh.position.y - p.y, dz = L.z - p.z;
+      const d2 = dx * dx + dy * dy + dz * dz; if (d2 < (rad + b.half - 0.5) ** 2) out.push([d2, b]);
+    }
+    out.sort((a, b) => a[0] - b[0]);
+    return out.map(e => e[1]);
+  }
+
+  neighbours(b) {
+    const L = b.layer, out = [];
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = L.at(b.r + dr, b.c + dc); if (n && n !== b && !n.dead && !out.includes(n)) out.push(n); }
+    return out;
+  }
+  warded(b) { for (const n of this.neighbours(b)) if (n.ward) return true; return false; }
+
+  freeze(b, time, mul) { if (b.dead) return; b.frozen = Math.max(b.frozen, time); b.frostMul = mul; }
+  corrode(b, total, spread, corr) { if (b.dead) return; b.acid = { dps: total / 3, t: 3, spread, corr }; }
+
+  // Apply damage. Returns true if destroyed.
+  damage(b, amount, o = {}) {
+    if (!b || b.dead) return false;
+    const G = this.G; const def = BLOCKS[b.type];
+    if (def.armor && !o.pierce && !o.blast && !o.acid) amount *= b.boss ? 0.5 : 0.25;
+    if (!b.ward && this.warded(b)) amount *= 0.5;
+    if (b.frozen > 0) amount *= b.frostMul;
+    b.hp -= amount; b.lastHit = this.t;
+    if (!o.acid) {
+      b.flash = 0.06; b.wob = Math.min(1, b.wob + (b.boss ? 0.25 : 0.8));
+      if (o.dir) b.wobDir.copy(o.dir).normalize(); else b.wobDir.set(0, 0, -1);
+    }
+    b.layer.tint(b);
+    if (o.show !== false) G.fx.number(this.blockPos(b, new THREE.Vector3()), amount, o.crit, o.bank, b);
+    if (b.boss) this.bossPhase(b);
+    if (b.hp <= 0) { this.destroy(b, o); return true; }
+    return false;
+  }
+
+  // At 66% and 33% the Warden rebuilds an armor shell in empty cells.
+  bossPhase(b) {
+    const ph = b.hp < b.max * 0.33 ? 2 : b.hp < b.max * 0.66 ? 1 : 0;
+    if (ph <= b.phase || b.hp <= 0) return;
+    b.phase = ph;
+    const G = this.G, L = b.layer;
+    G.fx.toast(`THE WARDEN REBUILDS ITS SHELL`); G.sfx.collapse(); G.shake(0.5);
+    let made = 0;
+    for (let row = 0; row < TUN.rows && made < 8; row++) for (let c = 2; c <= 5 && made < 8; c++) {
+      if (L.at(row, c)) continue;
+      L.add('armor', row, c, TUN.h + 1 + Math.random() * 2); L.alive++; L.total++; made++;
+    }
+    L.dirty = true;
+  }
+
+  destroy(b, o = {}) {
+    if (b.dead) return; b.dead = true;
+    const G = this.G, S = G.S; const L = b.layer; const p = this.blockPos(b, new THREE.Vector3());
+    L.remove(b); G.scene.remove(b.mesh); b.mesh.material.dispose();
+    const def = BLOCKS[b.type];
+    S.stats.blocks++; S.stats.kinds[b.type] = (S.stats.kinds[b.type] || 0) + 1;
+    G.contractEvent('break', b.type);
+    G.fx.debris(p, b.type === 'stone' ? stratumOf(L.n).stone : BASE[b.type], o.quiet ? 4 : b.boss ? 40 : 9, b.boss ? 2 : 1);
+    if (!o.quiet) G.sfx.brk();
+    let drop = def.drop;
+    if (drop && o.midas && Math.random() < o.midas) { drop = ['gold', 1, 2]; G.fx.sparks(p, 0xffd700, 10, 5); }
+    if (drop) {
+      const [res, a, z] = drop; let count = a + Math.floor(Math.random() * (z - a + 1));
+      let mul = 1 + (o.drillBonus || 0);
+      if (Math.random() < 0.05 * S.up.luck) mul *= 2;
+      if (res !== 'relic') count = Math.max(1, Math.round(count * mul));
+      const val = valueScale(L.n) * (1 + 0.03 * S.relics) * (o.valueMul || 1) * (G.power.gold > 0 ? 3 : 1);
+      G.drops.spawn(res, count, res === 'relic' ? 1 : val, p);
+    }
+    if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8, 40 * hpScale(L.n), { tnt: true }) });
+    if (def.capsule) G.powerup(p);
+    if (b.acid && b.acid.spread) {
+      // acid spreads to neighbours when its host dies
+      for (const nb of this.blocksInRadius(p, 1.1 * b.acid.spread)) if (!nb.acid) this.corrode(nb, b.acid.dps * 3 * 0.6, b.acid.spread, b.acid.corr);
+    }
+    if (def.keystone) {
+      G.fx.toast('KEYSTONE! The column caves in');
+      for (let row = 0; row < TUN.rows; row++) { const nb = L.at(row, b.c); if (nb && !nb.boss) { const k = nb; this.pending.push({ t: 0.05 + row * 0.07, fn: () => this.destroy(k, { quiet: true }) }); } }
+      G.hitstop(0.06); G.shake(0.35);
+    }
+    if (b.boss) { G.onWardenKilled(L.n, p); this.collapse(L); return; }
+    this.checkCollapse(L);
+  }
+
+  explode(p, rad, dmg, o = {}) {
+    const G = this.G;
+    G.fx.explosion(p, rad, o.freeze ? 0x9fe8ff : o.pull ? 0x8a6aff : 0xff9a2e);
+    G.sfx.boom(); G.shake(o.tnt ? 0.5 : 0.22);
+    if (o.tnt) G.hitstop(0.05);
+    if (o.pull) G.drops.pullAll(1.5);
+    for (const b of this.blocksInRadius(p, rad)) {
+      if (o.freeze) this.freeze(b, 3, 1.5);
+      this.damage(b, dmg, { blast: true, crit: false, show: !o.tnt, drillBonus: o.drillBonus, dir: this.tmp.copy(this.blockPos(b, new THREE.Vector3())).sub(p) });
+    }
+  }
+
+  checkCollapse(L) {
+    if (L.collapsed || L.boss || L.alive > L.total * TUN.collapseAt) return;
+    this.collapse(L);
+  }
+  collapse(L) {
+    if (L.collapsed) return;
+    L.collapsed = true;
+    const G = this.G;
+    G.sfx.collapse(); G.shake(0.8); G.hitstop(0.08);
+    let i = 0;
+    for (const b of L.blocks.slice()) { const k = b; this.pending.push({ t: 0.25 + (i++) * 0.05, fn: () => this.destroy(k, { quiet: true }) }); }
+    G.onLayerCollapsed(L.n);
+  }
+
+  update(dt) {
+    this.t += dt;
+    for (let i = this.pending.length - 1; i >= 0; i--) { const e = this.pending[i]; e.t -= dt; if (e.t <= 0) { this.pending.splice(i, 1); e.fn(); } }
+    for (const L of this.map.values()) L.update(dt, this.t);
+  }
+}

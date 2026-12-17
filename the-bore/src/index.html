@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Bore</title>
+<meta name="claude:search" content="The Bore is a first-person retro block breaker and mining game with a PS1-style pixelated look. You fire upgradeable bouncing balls down an endless mine tunnel of block walls, walk deeper as layers collapse, collect ore and crystal, refine and sell them at camp, and buy upgrades and automation like drones and turrets. Similar to Breakout crossed with an idle mining tycoon.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+<style>
+:root{color-scheme:dark;--bg:rgba(12,10,8,.86);--line:#8a6a3a;--ink:#ffd9a0;--mute:#d4b17c;--acc:#ffb347;--hot:#ff7a1a;--ice:#8fd8ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0a0908;color:var(--ink);font:20px/1.2 VT323,ui-monospace,monospace;overflow:hidden;user-select:none}
+canvas{display:block;width:100vw;height:100vh}
+.p{background:var(--bg);border:2px solid var(--line)}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud.off{display:none}
+.lc{position:absolute;top:14px;left:14px;display:grid;gap:8px;width:290px;justify-items:start}
+.tl{padding:8px 12px;display:grid;gap:2px;width:100%}
+.k{font-size:16px;letter-spacing:1px;color:var(--mute)}
+.big{font-size:34px;line-height:1;color:var(--ink)}
+.bar{height:8px;background:#2b2620;margin-top:4px}.bar i{display:block;height:8px;background:var(--acc);width:0}
+.tr{position:absolute;top:14px;right:14px;display:grid;gap:5px;justify-items:end}
+.row{display:flex;gap:10px;align-items:baseline;padding:3px 10px}
+.row b{font-weight:400;font-size:24px;color:var(--ink);min-width:70px;text-align:right}
+.bl{position:absolute;left:14px;bottom:14px;display:flex;gap:8px;align-items:flex-end}
+.slot{width:86px;height:70px;padding:6px;display:grid;align-content:center;justify-items:center;text-align:center;font-size:17px}
+.slot.on{border-color:var(--acc)}
+.fus{padding:6px 10px;font-size:18px;color:var(--acc);max-width:230px}
+.bc{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:4px 14px;text-align:center}
+.bc b{font-weight:400;font-size:32px;color:var(--acc)}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:2px solid rgba(255,217,160,.5);border-radius:50%;transition:width .06s,height .06s}
+#cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:var(--ink)}
+#prompt{position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:3px 12px;white-space:nowrap}
+#prompt b{color:var(--acc);font-weight:400}
+#toasts{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;width:min(560px,60vw)}
+.toast{padding:4px 14px;color:var(--acc);font-size:22px;text-align:center;animation:tin .25s}
+@keyframes tin{from{transform:translateY(-8px);opacity:0}}
+#goal{padding:6px 12px;font-size:18px;width:100%}
+#goal span{color:var(--acc)}
+#power{padding:2px 10px;color:var(--acc)}
+#nums{position:absolute;inset:0;overflow:hidden}
+.num{position:absolute;left:0;top:0;font-size:22px;color:#fff;text-shadow:2px 2px 0 #000;opacity:0;will-change:transform}
+.num.crit{color:var(--acc);font-size:28px}
+.num.bank{color:var(--ice)}
+.bar i.boss{background:#ff3a2a}
+.up.act{border-color:var(--acc)}
+.sw{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:middle;border:1px solid #000}
+.up1{color:#9cff7a}.dn1{color:#ff8a6a}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s}
+.ov{position:fixed;inset:0;display:none;place-items:center;background:rgba(5,4,3,.72);padding:16px}
+.ov.on{display:grid}
+.card{width:min(880px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px 26px}
+h1{font-size:96px;line-height:.9;margin:0;color:var(--acc);font-weight:400;letter-spacing:4px}
+h2{font-size:34px;margin:0;font-weight:400;color:var(--acc)}
+.sub{color:var(--mute);font-size:22px;margin:6px 0 18px}
+button{font:inherit;color:var(--ink);background:#1a1612;border:2px solid var(--line);padding:8px 16px;cursor:pointer;min-height:44px}
+button:hover:not(:disabled),button:focus-visible{border-color:var(--acc);color:#fff;outline:none}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:26px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 18px;margin:18px 0;color:var(--mute)}
+.keys b{color:var(--ink);font-weight:400}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.tabs button.on{border-color:var(--acc);color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.up{padding:10px 12px;display:grid;gap:4px;border:2px solid #3a2f22;background:#14110d}
+.up .t{display:flex;justify-content:space-between;color:var(--ink);font-size:22px}
+.up .d{color:var(--mute);font-size:18px;min-height:40px}
+.up .c{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cost{color:var(--acc)}.cost.no{color:#a0583a}
+.wallet{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute)}
+.wallet b{color:var(--ink);font-weight:400}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.small{font-size:17px;color:var(--mute)}
+#start .card{text-align:center}
+@media(max-width:700px){h1{font-size:64px}.lc{width:200px}.slot{width:64px;font-size:14px}.fus{display:none}}
+</style>
+</head>
+<body>
+<div id="hud" class="off">
+  <div class="lc">
+  <div class="tl p">
+    <span class="k" id="stratum">THE QUARRY</span>
+    <span class="big" id="layer">LAYER 1</span>
+    <span class="k" id="depth">-8 m</span>
+    <div class="bar"><i id="integ"></i></div>
+    <span class="k" id="integT">Wall integrity 100%</span>
+  </div>
+  <div id="power" class="p"></div>
+  <div id="goal" class="p"></div>
+  </div>
+  <div class="tr">
+    <div class="row p"><span class="k">CREDITS</span><b id="cr">0</b></div>
+    <div class="row p"><span class="k">SACK</span><b id="sack">0/30</b></div>
+    <div class="row p"><span class="k" style="color:#c9b8a0">SCRAP</span><b id="cScrap">0</b><span class="k" style="color:#ff9a2e">ORE</span><b id="cOre">0</b><span class="k" style="color:#6fe3ff">CRYS</span><b id="cCrys">0</b><span class="k" style="color:#ffd700">GOLD</span><b id="cGold">0</b></div>
+    <div class="row p" id="relicRow" style="display:none"><span class="k" id="relics" style="color:#ff6af0"></span></div>
+    <div class="row p"><span class="k">WAREHOUSE</span><b id="ware" style="min-width:0">-</b></div>
+  </div>
+  <div id="cross"></div>
+  <div id="prompt" class="p"></div>
+  <div id="toasts"></div>
+  <div id="nums"></div>
+  <div class="bl">
+    <div class="slot p on" id="slotA">-</div>
+    <div class="slot p" id="slotB">-</div>
+    <div class="slot p" id="slotC" style="display:none">-</div>
+    <div class="fus p" id="fusion">No fusion</div>
+  </div>
+  <div class="bc p" id="combo"><span class="k">COMBO</span> <b id="comboN">x0</b></div>
+</div>
+<div id="fade"></div>
+
+<div class="ov on" id="start"><div class="card p">
+  <h1>THE BORE</h1>
+  <p class="sub">Break the wall. Go deeper. Get rich.</p>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+    <button class="go" id="bPlay">Start digging</button>
+    <button id="bNew" style="display:none">New game</button>
+  </div>
+  <div class="keys">
+    <span><b>Mouse</b> look</span><span><b>Hold left click</b> fire balls</span>
+    <span><b>WASD</b> move, <b>Shift</b> run</span><span><b>Space</b> jump</span>
+    <span><b>E</b> use cart, refinery, exchange</span><span><b>Tab</b> workshop</span>
+    <span><b>Q</b> cycle slot B mod</span><span><b>M</b> mute, <b>Esc</b> pause</span>
+  </div>
+  <p class="small">Balls fly dead straight and bounce at the exact mirror angle. Bank shots off walls hit harder.<br>Keyboard and mouse. Your progress saves in this browser.</p>
+</div></div>
+
+<div class="ov" id="pause"><div class="card p" style="text-align:center;width:min(520px,100%)">
+  <h2>PAUSED</h2>
+  <p class="sub">Click resume to keep digging.</p>
+  <button class="go" id="bResume">Resume</button>
+  <div class="keys" style="text-align:left">
+    <span><b>E</b> use station</span><span><b>Tab</b> workshop</span><span><b>Q</b> cycle slot B</span><span><b>M</b> mute</span>
+  </div>
+</div></div>
+
+<div class="ov" id="shop"><div class="card p">
+  <div class="top"><h2 id="shopTitle">WORKSHOP</h2><button id="bClose">Close (Tab)</button></div>
+  <div class="wallet" id="wallet"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="shopBody"></div>
+</div></div>
+
+<script>/*__GAME__*/</script>
+</body>
+</html>

@@ -1,0 +1,374 @@
+// Ball physics: continuous (swept) collision with exact mirror reflection.
+//
+// Every frame each ball travels along a straight line. We find the earliest time of impact
+// against every surface it could touch (world planes, solid boxes, blocks expanded by the ball
+// radius), move it exactly to that contact, reflect the velocity about the surface normal
+// (v' = v - 2(v.n)n, so the angle out equals the angle in), and keep going with the time left.
+// A ball can bounce many times in one frame and can never tunnel through a block, however fast.
+import * as THREE from 'three';
+import {
+  TUN, ARENA, BLOCK_HALF, MODS, fusionsOf, baseDmg, ballSpeed, ballRadius, critChance, critMul, turretDmg,
+} from './config.js';
+import { basic } from './ps1.js';
+
+const GEO = new THREE.IcosahedronGeometry(1, 1);
+const RING = new THREE.RingGeometry(0.55, 1, 12);
+const TRAIL_N = 14;
+const MAX_ITER = 12;
+const BIG = 1e4;
+const AX = ['x', 'y', 'z'];
+
+// Solid boxes that never move: the pit wall around the mouth doubles as the tunnel walls and roof.
+const STATIC = [
+  { min: [ARENA.minX - 2, -2, -BIG], max: [-TUN.halfW, BIG, 0] },
+  { min: [TUN.halfW, -2, -BIG], max: [ARENA.maxX + 2, BIG, 0] },
+  { min: [-TUN.halfW, TUN.h, -BIG], max: [TUN.halfW, BIG, 0] },
+];
+
+export class Balls {
+  constructor(G) {
+    this.G = G; this.pool = [];
+    this.hit0 = { t: 0, axis: 0, sign: 0, blk: null, kind: '' };
+    this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3();
+    for (let i = 0; i < 110; i++) {
+      const m = new THREE.Mesh(GEO, basic({ color: 0xffffff })); m.visible = false; G.scene.add(m);
+      const halo = new THREE.Mesh(GEO, basic({ color: 0xffffff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.add(halo); halo.scale.setScalar(1.7);
+      const tg = new THREE.BufferGeometry();
+      tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
+      tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
+      const trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      trail.frustumCulled = false; trail.visible = false; G.scene.add(trail);
+      const hist = []; for (let k = 0; k < TRAIL_N; k++) hist.push(new THREE.Vector3());
+      this.pool.push({ m, halo, trail, hist, hn: 0, alive: false, pos: m.position, vel: new THREE.Vector3(), col: new THREE.Color(), ignore: new Set() });
+    }
+    this.rings = [];
+    for (let i = 0; i < 40; i++) {
+      const m = new THREE.Mesh(RING, basic({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      m.visible = false; G.scene.add(m); this.rings.push({ m, life: 0, size: 1 });
+    }
+    this.ri = 0;
+  }
+
+  // ------------------------------------------------------------ recipe & stats
+  recipe() {
+    const S = this.G.S;
+    const mods = {};
+    for (let i = 0; i < 3; i++) { const id = S.recipe[i]; if (id && S.mods[id] > 0 && (i < 2 || S.slotC)) mods[id] = S.mods[id]; }
+    const rec = S.slotC ? S.recipe : [S.recipe[0], S.recipe[1]];
+    const fus = {}; for (const f of fusionsOf(rec, S.mods)) fus[f.id] = f;
+    return { mods, fus };
+  }
+  playerCount() { let c = 0; for (const b of this.pool) if (b.alive && b.owner === 'player' && !b.mini) c++; return c; }
+  ownerCount(o) { let c = 0; for (const b of this.pool) if (b.alive && b.owner === o) c++; return c; }
+
+  colorFor(mods, fus) {
+    const f = Object.values(fus)[0]; if (f) return f.color;
+    const id = Object.keys(mods).find(k => k !== 'bounce') || 'bounce';
+    return MODS[id].color;
+  }
+
+  spawn(origin, dir, o = {}) {
+    const G = this.G, S = G.S, up = S.up;
+    const b = this.pool.find(x => !x.alive); if (!b) return null;
+    const { mods, fus } = o.recipe || this.recipe();
+    const heavy = mods.heavy || 0;
+    b.alive = true; b.owner = o.owner || 'player'; b.mini = !!o.mini;
+    b.mods = mods; b.fus = fus;
+    b.r = ballRadius(up.size) * (1 + 0.2 * heavy) * (o.mini ? 0.6 : 1);
+    b.baseSpeed = ballSpeed(up.speed) * (1 - 0.08 * heavy) * (o.speedMul || 1);
+    b.dmg = o.dmgAbs != null ? o.dmgAbs : baseDmg(up.dmg) * (1 + 0.25 * S.perks.might) * (1 + 0.3 * heavy) * (o.dmgMul || 1) * (b.owner === 'turret' ? turretDmg(up.tdmg) : 1);
+    b.bounces = 6 + up.rubber + 2 * (mods.bounce || 0);
+    b.pierce = (mods.pierce || 0) + (o.pierce || 0);
+    b.rail = !!fus.railgun;
+    b.split = !o.mini && !!mods.split;
+    b.seek = !!o.seek || (o.mini && !!fus.swarm);
+    b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1;
+    b.age = 0; b.sq = 0; b.sqAxis = 0; b.ignore.clear();
+    b.pos.copy(origin); b.vel.copy(dir).normalize().multiplyScalar(b.baseSpeed);
+    b.col.setHex(o.color || this.colorFor(mods, fus));
+    b.m.material.color.copy(b.col); b.halo.material.color.copy(b.col);
+    b.m.scale.setScalar(b.r); b.m.visible = true;
+    for (const h of b.hist) h.copy(origin); b.hn = 0;
+    b.trail.visible = true;
+    return b;
+  }
+
+  kill(b, fizzle) {
+    if (fizzle) { this.G.fx.sparks(b.pos, b.col.getHex(), 5, 2.5); this.ring(b.pos, 1, 0.25, b.col.getHex()); }
+    b.alive = false; b.m.visible = false; b.trail.visible = false;
+  }
+
+  // ------------------------------------------------------------ swept collision
+  // Ray p + v*s, s in [0, T], against the box [min - r, max + r]. Writes into out, returns true on hit.
+  rayBox(p, v, T, r, minx, miny, minz, maxx, maxy, maxz, out) {
+    let tmin = -Infinity, tmax = Infinity, axis = -1, sign = 0;
+    const P = [p.x, p.y, p.z], V = [v.x, v.y, v.z], MN = [minx - r, miny - r, minz - r], MX = [maxx + r, maxy + r, maxz + r];
+    for (let a = 0; a < 3; a++) {
+      if (Math.abs(V[a]) < 1e-12) { if (P[a] < MN[a] || P[a] > MX[a]) return false; continue; }
+      let t1 = (MN[a] - P[a]) / V[a], t2 = (MX[a] - P[a]) / V[a];
+      let s = -1; if (t1 > t2) { const k = t1; t1 = t2; t2 = k; s = 1; }
+      if (t1 > tmin) { tmin = t1; axis = a; sign = s; }
+      if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return false;
+    }
+    if (tmax <= 1e-7 || tmin > T) return false;
+    if (tmin < -1e-3) {
+      // Starting inside (a block fell or grew onto the ball): leave through the nearest face.
+      let best = Infinity;
+      for (let a = 0; a < 3; a++) {
+        const dLo = P[a] - MN[a], dHi = MX[a] - P[a];
+        if (dLo < best) { best = dLo; axis = a; sign = -1; }
+        if (dHi < best) { best = dHi; axis = a; sign = 1; }
+      }
+      out.t = 0; out.axis = axis; out.sign = sign; out.inside = true; out.face = sign < 0 ? MN[axis] : MX[axis];
+      return true;
+    }
+    if (axis < 0) return false;
+    out.t = Math.max(0, tmin); out.axis = axis; out.sign = sign; out.inside = false;
+    return true;
+  }
+
+  // Earliest contact along p + v*s for s in [0, T]. ball may be null (aim ray).
+  sweep(p, v, T, r, ball) {
+    const G = this.G; const best = this.hit0; best.t = Infinity; best.blk = null; best.kind = ''; best.inside = false;
+    const tmp = this.tmpHit || (this.tmpHit = {});
+    // world planes: [axis, limit, sign] - the ball must stay on the side the normal points to
+    const planes = this.planes || (this.planes = [[1, 0, 1], [1, ARENA.h, -1], [0, ARENA.minX, 1], [0, ARENA.maxX, -1], [2, ARENA.maxZ, -1], [2, -BIG, 1]]);
+    planes[5][1] = G.world.endZ ?? -BIG;
+    const P = [p.x, p.y, p.z], V = [v.x, v.y, v.z];
+    for (const [a, lim, s] of planes) {
+      const edge = lim + s * r;
+      if (V[a] * s >= 0) continue;                 // moving away from this plane
+      let t = (edge - P[a]) / V[a];
+      if ((P[a] - edge) * s < 0) t = 0;            // already past it
+      if (t >= 0 && t < best.t && t <= T) { best.t = t; best.axis = a; best.sign = s; best.kind = 'wall'; best.inside = false; }
+    }
+    for (const B of STATIC) {
+      if (this.rayBox(p, v, T, r, B.min[0], B.min[1], B.min[2], B.max[0], B.max[1], B.max[2], tmp) && tmp.t < best.t) {
+        best.t = tmp.t; best.axis = tmp.axis; best.sign = tmp.sign; best.kind = 'wall'; best.inside = tmp.inside; best.face = tmp.face;
+      }
+    }
+    if (p.z > -1 || p.z + v.z * T > -1) {
+      for (const [x0, x1, z0, z1] of G.world.colliders) {
+        if (this.rayBox(p, v, T, r, x0, 0, z0, x1, 3.4, z1, tmp) && tmp.t < best.t) {
+          best.t = tmp.t; best.axis = tmp.axis; best.sign = tmp.sign; best.kind = 'wall'; best.inside = tmp.inside; best.face = tmp.face;
+        }
+      }
+    }
+    // blocks
+    const z0 = Math.min(p.z, p.z + v.z * T), z1 = Math.max(p.z, p.z + v.z * T);
+    for (const L of G.layers.map.values()) {
+      if (L.z + 1.1 + r < z0 || L.z - 1.1 - r > z1) continue;
+      for (const blk of L.blocks) {
+        if (blk.dead || (ball && ball.ignore.has(blk))) continue;
+        const h = blk.half, cx = blk.cx, cy = blk.mesh.position.y, cz = L.z;
+        if (this.rayBox(p, v, T, r, cx - h, cy - h, cz - h, cx + h, cy + h, cz + h, tmp) && tmp.t < best.t) {
+          best.t = tmp.t; best.axis = tmp.axis; best.sign = tmp.sign; best.kind = 'block'; best.blk = blk; best.inside = tmp.inside; best.face = tmp.face;
+        }
+      }
+    }
+    return best.t <= T ? best : null;
+  }
+
+  // Where does the crosshair ray land? Used to aim balls from the muzzle at exactly that point.
+  aimPoint(eye, dir, out) {
+    const v = this.v3.copy(dir);
+    const h = this.sweep(eye, v, 80, 0, null);
+    return out.copy(eye).addScaledVector(dir, h ? Math.max(0.5, h.t) : 80);
+  }
+
+  // Move from a to b with radius r, stopping at the first contact. Used for safe muzzle placement.
+  clampSegment(a, b, r, out) {
+    const v = this.v3.copy(b).sub(a);
+    const h = this.sweep(a, v, 1, r, null);
+    return out.copy(a).addScaledVector(v, h ? Math.max(0, h.t - 0.02) : 1);
+  }
+
+  // ------------------------------------------------------------ simulation
+  update(dt) {
+    for (const b of this.pool) {
+      if (!b.alive) continue;
+      b.age += dt;
+      if (b.age > 14) { this.kill(b, true); continue; }
+      let t = dt, iter = 0;
+      while (t > 1e-7 && b.alive && iter++ < MAX_ITER) {
+        const h = this.sweep(b.pos, b.vel, t, b.r, b);
+        if (!h) { b.pos.addScaledVector(b.vel, t); break; }
+        if (h.inside) {
+          // snap out through the nearest face
+          b.pos[AX[h.axis]] = h.face + h.sign * 1e-3;
+        } else {
+          b.pos.addScaledVector(b.vel, h.t);
+          t -= h.t;
+        }
+        this.pushHist(b);
+        this.resolve(b, h);
+      }
+      if (!b.alive) continue;
+      this.pushHist(b, true);
+      // squash on impact: flatten along the contact normal, bulge sideways
+      b.sq = Math.max(0, b.sq - dt * 10);
+      const k = b.sq, r = b.r;
+      b.m.scale.set(r, r, r);
+      if (k > 0) { b.m.scale.multiplyScalar(1 + 0.25 * k); b.m.scale[AX[b.sqAxis]] = r * (1 - 0.5 * k); }
+      b.halo.material.opacity = 0.2 + 0.25 * k;
+      this.drawTrail(b);
+    }
+    for (const e of this.rings) {
+      if (e.life <= 0) continue;
+      e.life -= dt; const k = 1 - e.life / e.max;
+      e.m.scale.setScalar(e.size * (0.2 + 0.8 * Math.sqrt(k)));
+      e.m.material.opacity = 1 - k;
+      if (e.life <= 0) e.m.visible = false;
+    }
+  }
+
+  pushHist(b, frame) {
+    // history holds the frame positions plus every bounce point, so the trail bends exactly at contacts
+    const H = b.hist; const last = H[(b.hn + TRAIL_N - 1) % TRAIL_N];
+    if (!frame && last.distanceToSquared(b.pos) < 1e-6) return;
+    H[b.hn % TRAIL_N].copy(b.pos); b.hn++;
+  }
+  drawTrail(b) {
+    const pos = b.trail.geometry.attributes.position.array, col = b.trail.geometry.attributes.color.array;
+    const n = Math.min(b.hn, TRAIL_N);
+    for (let i = 0; i < TRAIL_N; i++) {
+      const src = b.hist[(b.hn - 1 - Math.min(i, n - 1) + TRAIL_N * 4) % TRAIL_N];
+      pos[i * 3] = src.x; pos[i * 3 + 1] = src.y; pos[i * 3 + 2] = src.z;
+      const f = Math.max(0, 1 - i / Math.min(n, 10)) * 0.9;
+      col[i * 3] = b.col.r * f; col[i * 3 + 1] = b.col.g * f; col[i * 3 + 2] = b.col.b * f;
+    }
+    b.trail.geometry.attributes.position.needsUpdate = true; b.trail.geometry.attributes.color.needsUpdate = true;
+  }
+
+  reflect(b, axis, sign) {
+    const k = AX[axis];
+    b.vel[k] = Math.abs(b.vel[k]) * sign;          // mirror: only the normal component flips
+    b.pos[k] += sign * 1e-4;
+    b.sq = 1; b.sqAxis = axis;
+  }
+
+  ring(p, axis, size, color) {
+    const e = this.rings[this.ri++ % this.rings.length];
+    e.m.position.copy(p); e.m.rotation.set(axis === 1 ? Math.PI / 2 : 0, axis === 0 ? Math.PI / 2 : 0, 0);
+    e.m.material.color.setHex(color); e.size = size; e.max = e.life = 0.2; e.m.visible = true; e.m.scale.setScalar(0.01);
+  }
+
+  contactPoint(b, axis, sign, out) { out.copy(b.pos); out[AX[axis]] -= sign * b.r; return out; }
+
+  resolve(b, h) {
+    const G = this.G;
+    if (h.kind === 'wall') { this.reflect(b, h.axis, h.sign); this.onWall(b, h); return; }
+    const blk = h.blk;
+    const killed = this.hit(b, blk, h);
+    if (!b.alive) return;
+    if (blk.mirror && !blk.dead) {
+      this.reflect(b, h.axis, h.sign);
+      b.ricoMul *= 1.25; G.sfx.mirror();
+      return;                                    // mirrors refund the bounce
+    }
+    let pass = false;
+    if (b.rail) pass = true;
+    else if (b.pierce > 0) { b.pierce--; pass = true; }
+    else if (killed && Math.random() < 0.04 * G.S.up.overpen) { pass = true; G.fx.sparks(b.pos, 0xffffff, 4, 6); }
+    if (pass) { b.ignore.add(blk); return; }
+    this.reflect(b, h.axis, h.sign);
+    this.spend(b);
+  }
+
+  spend(b) { b.bounces--; if (b.bounces < 0) this.kill(b, true); }
+
+  onWall(b, h) {
+    const G = this.G, S = G.S;
+    b.wallHits++;
+    b.ignore.clear();
+    const cp = this.contactPoint(b, h.axis, h.sign, this.v1);
+    this.ring(cp, h.axis, 0.35 + b.r, b.col.getHex());
+    G.fx.sparks(cp, b.col.getHex(), 3, 3);
+    G.sfx.bounce(b.wallHits, b.owner !== 'player');
+    // Ricochet: bank shots hit harder. Momentum: every bounce is faster.
+    b.ricoMul *= 1 + 0.1 * S.up.rico;
+    const mom = 0.03 * S.up.mom + 0.05 * (b.mods.bounce || 0);
+    if (mom > 0) { b.speedMul = Math.min(2.5, b.speedMul * (1 + mom)); b.vel.setLength(b.baseSpeed * b.speedMul); }
+    if (b.fus.lance) b.pierce++;
+    if (b.fus.tesla) this.chain(cp, null, 1, b.dmg * 0.6, 0, b);
+    const seekL = b.mods.seeker || 0;
+    if (b.seek || b.fus.meteor || (seekL && Math.random() < Math.min(1, 0.3 + 0.14 * seekL))) this.seekFrom(b);
+    this.spend(b);
+  }
+
+  seekFrom(b) {
+    const G = this.G; const F = G.layers.front(); if (!F) return;
+    let best = null, bd = Infinity;
+    for (const blk of F.blocks) { if (blk.dead) continue; const d = this.v2.set(blk.cx, blk.mesh.position.y, F.z).distanceToSquared(b.pos); if (d < bd) { bd = d; best = blk; } }
+    if (!best) return;
+    this.v2.set(best.cx, best.mesh.position.y, F.z + best.half + b.r * 0.5).sub(b.pos);
+    if (this.v2.lengthSq() < 0.01) return;
+    b.vel.copy(this.v2.normalize().multiplyScalar(b.vel.length()));
+    G.fx.sparks(b.pos, 0xff6ad5, 3, 2);
+  }
+
+  // ------------------------------------------------------------ damage & mod effects
+  hit(b, blk, h) {
+    const G = this.G, S = G.S, L = G.layers;
+    const m = b.mods, f = b.fus;
+    const crit = Math.random() * 100 < critChance(S.up.crit);
+    const rich = blk.type === 'ore' || blk.type === 'gold' || blk.type === 'keystone';
+    const drillL = m.drill || 0;
+    let dmg = b.dmg * b.ricoMul * G.comboMul() * (G.power.over > 0 ? 2 : 1) * (crit ? critMul(S.up.critd) : 1) * (rich ? 1 + 0.2 * drillL : 1);
+    if (f.meteor) b.dmg *= 1.08;
+    let drillBonus = 0.25 * drillL; if (b.mini && f.prospector) drillBonus = drillBonus * 2 + 0.5;
+    const midas = (m.midas || 0) * 0.04 * (f.goldrush ? 3 : 1);
+    const cp = this.contactPoint(b, h.axis, h.sign, this.v1).clone();
+    G.combo();
+    b.blockHits++;
+    G.sfx.hit(G.comboN, b.owner !== 'player'); if (crit) G.sfx.crit();
+    G.fx.sparks(cp, crit ? 0xffffff : 0xffd9a0, crit ? 8 : 4, crit ? 7 : 4);
+    this.ring(cp, h.axis, crit ? 0.9 : 0.55, crit ? 0xffffff : b.col.getHex());
+    if (crit && dmg > blk.hp * 0.5) G.hitstop(0.03);
+    const o = { pierce: !!m.pierce || b.rail, crit, drillBonus, midas, valueMul: 1 + 0.1 * (m.midas || 0), dir: b.vel, bank: b.wallHits > 0 };
+    // frost applies before the damage so the opening hit already benefits
+    if (m.frost) L.freeze(blk, 2 + 0.5 * m.frost, 1.2 + 0.1 * m.frost);
+    const killed = L.damage(blk, dmg, o);
+    if (killed && b.wallHits > 0 && b.owner === 'player') { b.bankKills++; G.contractEvent('bank', b.bankKills); }
+    // Impact shock: splash to the four touching blocks
+    if (S.up.impact) for (const nb of L.neighbours(blk)) L.damage(nb, dmg * 0.12 * S.up.impact, { show: false, drillBonus });
+    if (m.acid || (b.mini && f.plague)) L.corrode(blk, dmg * (1.5 + 0.5 * (m.acid || 1)), f.plague ? 2 : 1, !!f.corrosion);
+    const chainL = m.chain || 0;
+    if (chainL) this.chain(cp, blk, Math.min(1 + chainL, 6), dmg * (0.5 + 0.1 * chainL), drillBonus, b);
+    const blastL = m.blast || (b.mini && f.cluster ? 1 : 0);
+    if (blastL) {
+      const rad = (0.9 + 0.25 * blastL) * (f.singularity ? 2 : 1);
+      L.explode(cp, rad, dmg * (0.6 + 0.15 * blastL), { freeze: !!f.permafrost, pull: !!f.singularity, drillBonus });
+      if (f.storm) this.chain(cp, null, 3, dmg * 0.5, drillBonus, b);
+    }
+    if (b.split) {
+      b.split = false;
+      const n = Math.min((m.split || 1) + 1, 5);
+      const mods = { ...m }; delete mods.split;
+      const nrm = this.v2.set(0, 0, 0); nrm[AX[h.axis]] = h.sign;
+      for (let i = 0; i < n; i++) {
+        // fan out across the hemisphere facing away from the face that was hit
+        const d = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize();
+        if (d.dot(nrm) < 0.25) d.addScaledVector(nrm, 0.25 - d.dot(nrm) + 0.4).normalize();
+        this.spawn(cp.clone().addScaledVector(nrm, 0.25), d, { mini: true, owner: b.owner, dmgAbs: 0.6 * b.dmg, speedMul: 0.85, recipe: { mods, fus: f }, color: b.col.getHex() });
+      }
+    }
+    return killed;
+  }
+
+  chain(from, skip, n, dmg, drillBonus, b) {
+    const G = this.G; const L = G.layers;
+    const targets = L.blocksInRadius(from, 3.4).filter(x => x !== skip).slice(0, n);
+    let a = from.clone();
+    const shatter = b && b.fus.shatter;
+    for (const t of targets) {
+      const bp = L.blockPos(t, new THREE.Vector3()); bp.z += t.half;
+      G.fx.bolt(a, bp); G.fx.sparks(bp, 0xbfefff, 3, 3);
+      L.damage(t, dmg * (shatter && t.frozen > 0 ? 3 : 1), { chain: true, drillBonus });
+      a = bp;
+    }
+    if (targets.length) G.sfx.zap();
+  }
+}
