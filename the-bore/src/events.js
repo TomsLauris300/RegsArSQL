@@ -41,7 +41,9 @@ export class Events {
   is(id) { return this.cur && this.cur.id === id; }
 
   start(id) {
-    const G = this.G, def = EVENTS[id];
+    const G = this.G;
+    if (id === 'cue' && !G.balls.pool.some(x => !x.alive)) id = 'rush';
+    const def = EVENTS[id];
     this.cur = { id, t: def.dur, dur: def.dur, acc: 0 };
     G.ui.toast(`${def.name}! ${def.desc}`); G.sfx.power(); G.fx.screenFlash = 0.3; G.shake(0.3);
     if (id === 'surge') { G.power.rapid = Math.max(G.power.rapid, def.dur); G.power.multi = Math.max(G.power.multi, def.dur); }

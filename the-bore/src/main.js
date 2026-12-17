@@ -86,7 +86,11 @@ function start(hotData) {
     while (S.xp >= xpNeed(S.level)) { S.xp -= xpNeed(S.level); S.level++; up++; }
     if (up) {
       if (S.level > (S.stats.bestLevel || 0)) S.stats.bestLevel = S.level;
-      G.ui.toast(`LEVEL ${S.level}! Talent point ready [T]`); sfx.levelup(); G.fx.screenFlash = 0.3;
+      if (S.level === 1 && !S.stats.talentTaught) { S.stats.talentTaught = true; G.ui.banner?.('LEVEL UP', 'Press T to spend your talent point'); }
+      else if (S.level <= 3 || S.level % 5 === 0 || G.talentPoints() <= 1) G.ui.toast(`LEVEL ${S.level}! Talent point ready [T]`);
+      sfx.levelup(); G.fx.screenFlash = 0.3;
+      if (S.level >= 5 && S.level - up < 5 && !S.stats.barTaught) { S.stats.barTaught = true; setTimeout(() => G.ui.banner?.('NEW ABILITY: BARRAGE', 'Press F (LB) to fire a fan of 12 balls'), 900); }
+      if (S.level >= 15 && S.level - up < 15 && !S.stats.shockTaught) { S.stats.shockTaught = true; setTimeout(() => G.ui.banner?.('NEW ABILITY: SHOCKWAVE', 'Press R (RB) near the wall to hit every block'), 900); }
       if (S.level >= SLUG_LVL && S.level - up < SLUG_LVL && !S.stats.slugTaught) { S.stats.slugTaught = true; setTimeout(() => G.ui.toast('NEW: CHARGE SHOT. Hold right mouse (LT) and release to fire a piercing Slug'), 1500); }
     }
   };
@@ -111,14 +115,20 @@ function start(hotData) {
   G.quest = () => S.quest.i < QUESTS.length ? QUESTS[S.quest.i] : (S.quest.gen || (S.quest.gen = questAt(S.quest.i, S)));
   G.questCredits = q => Math.max(q.reward.cr || 0, Math.floor(Math.max(S.rate || 0, S.rateAll || 0) * (q.reward.secs || 0)));
   G.checkQuest = () => {
-    const q = G.quest(); if (questProgress(q, S) < q.need) return;
-    const r = q.reward, cr = G.questCredits(q);
-    S.credits += cr; S.stats.earned += cr;
-    S.ware.lens += r.lens || 0; S.ware.bar += r.bar || 0; S.shards += r.shards || 0;
-    G.ui.toast(`ORDER DONE: ${q.text}. ${rewardText(r, cr, fmt)}`); sfx.levelup(); G.fx.screenFlash = 0.2;
-    if (r.relic) G.findRelic(r.relic);
-    G.passXp('order');
-    G.nextQuest();
+    // orders that are already satisfied complete together, with one toast
+    const done = [];
+    for (let k = 0; k < 8; k++) {
+      const q = G.quest(); if (questProgress(q, S) < q.need) break;
+      const r = q.reward, cr = G.questCredits(q);
+      S.credits += cr; S.stats.earned += cr;
+      S.ware.lens += r.lens || 0; S.ware.bar += r.bar || 0; S.shards += r.shards || 0;
+      done.push(`${q.text}. ${rewardText(r, cr, fmt)}`);
+      if (r.relic) G.findRelic(r.relic);
+      G.passXp('order');
+      G.nextQuest();
+    }
+    if (!done.length) return;
+    G.ui.toast(done.length === 1 ? `ORDER DONE: ${done[0]}` : `${done.length} ORDERS DONE: ${done.map(t => t.split('.')[0]).join(' · ')}`); sfx.levelup(); G.fx.screenFlash = 0.2;
   };
   G.checkTrial = () => {
     const T = S.trial; if (!T) return; const t = trialById(T.id);
@@ -147,7 +157,7 @@ function start(hotData) {
   const newDay = rollDaily(S); G.m = computeMods(S);
   G.frontCart = G.world.makeCart(0, layerZ(S.layer) + 7.5);
 
-  G.save = () => { if (G.loadingSave) return; const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
+  G.save = () => { if (G.loadingSave || G.cacheSpinning) return; /* mid-spin: keep the last save */ const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
   G.hitstop = t => { G.hs = Math.max(G.hs, t); };
   G.shake = a => { a *= S.settings.shake; G.shakeAmt = Math.min(1.2, Math.max(G.shakeAmt, a)); };
   G.comboMul = () => 1 + 0.01 * Math.min(G.comboN, 100) * G.m.comboMul;
@@ -312,7 +322,7 @@ function start(hotData) {
     if (G.started && !G.manual) { G.ui.toast(`+1 ${CACHE_TIERS[tier].name.toUpperCase()} · press C to open`); sfx.pick(); }
   };
   G.cacheReward = (rw, tier) => {
-    if (rw.k === 'cr' || rw.k === 'jackpot') { S.credits += rw.v; S.stats.earned += rw.v; S.stats.cacheCr = (S.stats.cacheCr || 0) + rw.v; }
+    if (rw.k === 'cr' || rw.k === 'jackpot') { S.credits += rw.v; S.stats.cacheCr = (S.stats.cacheCr || 0) + rw.v; }
     else if (rw.k === 'bar' || rw.k === 'lens' || rw.k === 'ingot') S.ware[rw.k] += rw.v;
     else if (rw.k === 'shards') S.shards += rw.v;
     else if (rw.k === 'xp') G.gainXp(rw.v * xpNeed(S.level) / G.m.xpMul);
@@ -342,7 +352,7 @@ function start(hotData) {
     S.caches[t]--; S.stats.caches = (S.stats.caches || 0) + 1;
     const out = [0, 1, 2].map(() => rollReward(t, S, cacheIncome()));
     const icons = Object.values(REWARD_ICON), stopAt = [700, 1100, 1550], t0 = performance.now();
-    $('bCacheGo').disabled = true; $('bCacheAll').style.display = 'none'; renderCacheIdle(); $('bCacheGo').disabled = true; $('bCacheAll').style.display = 'none'; $('cacheH').textContent = CACHE_TIERS[t].name.toUpperCase(); $('cacheH').style.color = CACHE_TIERS[t].color;
+    G.cacheSpinning = true; $('bCacheGo').disabled = true; $('bCacheAll').style.display = 'none'; renderCacheIdle(); $('bCacheGo').disabled = true; $('bCacheAll').style.display = 'none'; $('cacheH').textContent = CACHE_TIERS[t].name.toUpperCase(); $('cacheH').style.color = CACHE_TIERS[t].color;
     const done = [false, false, false];
     cacheSpin = setInterval(() => {
       const el = performance.now() - t0;
@@ -356,7 +366,7 @@ function start(hotData) {
         } else { r.innerHTML = `<i>${icons[Math.floor(el / 60 + i * 3) % icons.length]}</i>`; if (Math.floor(el / 60) !== Math.floor((el - 45) / 60)) sfx.ui(); }
       }
       if (done.every(Boolean)) {
-        clearInterval(cacheSpin); cacheSpin = null;
+        clearInterval(cacheSpin); cacheSpin = null; G.cacheSpinning = false;
         for (const rw of out) G.cacheReward(rw, t);
         G.save(); setTimeout(() => { if (cacheOpen) renderCacheIdle(); }, 450);
       }
@@ -511,14 +521,14 @@ function start(hotData) {
   // ---------------------------------------------------------------- input
   const canvas = renderer.domElement, I = G.input;
   function lock() {
-    if (G.dragLook) return;
+    if (G.dragLook || G.padActing) return;   // a gamepad press is not a user gesture: requesting lock would fail
     try {
       const r = canvas.requestPointerLock?.();
       if (r && r.catch) r.catch(() => { G.dragLook = true; });
     } catch (e) { G.dragLook = true; }
   }
   document.addEventListener('pointerlockchange', () => {
-    if (!document.pointerLockElement && G.started && !G.shopOpen && !G.dragLook && !$('report').classList.contains('on') && !boonOpen) pause(true);
+    if (!document.pointerLockElement && G.started && !G.shopOpen && !G.dragLook && !$('report').classList.contains('on') && !boonOpen && !cacheOpen) pause(true);
   });
   document.addEventListener('pointerlockerror', () => { G.dragLook = true; });
   function pause(on) {
@@ -590,7 +600,8 @@ function start(hotData) {
   // Left stick move, right stick look, RT fire, A jump, X use, Y workshop, LB Barrage, RB Shockwave,
   // L3 sprint, D-pad swaps slot B, B closes menus, Start pauses. In a boon draft: X/A/B pick, Y rerolls.
   const padPrev = [];
-  function pollPad(dt) {
+  function pollPad(dt) { G.padActing = true; try { pollPad2(dt); } finally { G.padActing = false; } }
+  function pollPad2(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null; for (const p of pads) if (p && p.connected) { gp = p; break; }
     if (!gp) { if (I.padFire) { I.fire = false; I.padFire = false; } I.ax = I.az = 0; return; }
@@ -661,7 +672,7 @@ function start(hotData) {
     newGame(); $('bNew').style.display = 'none'; $('bPlay').textContent = 'Start digging';
   });
   $('bPlay').addEventListener('click', () => {
-    initAudio(); music.on = !S.musicOff; music.start(); G.journal('stratum', 1); G.player.yaw = attractYaw; G.player.pitch = 0; G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
+    initAudio(); music.on = !S.musicOff; music.start(); setTimeout(() => G.journal('stratum', 1), 25000); G.player.yaw = attractYaw; G.player.pitch = 0; G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
   });
 
   // ---------------------------------------------------------------- boot world
@@ -712,7 +723,7 @@ function start(hotData) {
     foreT += dt;
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
     passT += dt; if (passT >= 60) { passT = 0; if (S.stats.blocks > passBlk) G.passXp('minute'); passBlk = S.stats.blocks; }
-    achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); G.checkExpeditions(); } }
+    achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); G.checkExpeditions(); rollPass(S); } }
     // front cart follows the wall
     // beacon: in camp, mark the station the current order (or a full sack) needs
     let bt = null;

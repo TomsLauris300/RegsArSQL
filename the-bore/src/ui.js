@@ -2,7 +2,7 @@
 import { Vector3, Color } from 'three';
 import { TRAILS, trailsOwned } from './cosmetics.js';
 import { EXPEDITIONS, expById, lootText } from './expeditions.js';
-import { PASS_TIERS, PASS_GAIN, PASS_SRC_TEXT, passReward, weekEndsIn } from './pass.js';
+import { PASS_XP, PASS_TIERS, PASS_GAIN, PASS_SRC_TEXT, passReward, weekEndsIn } from './pass.js';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
   GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf, valueScale, AFFIXES, masteryOf, MASTERY_AT,
@@ -55,7 +55,7 @@ export class UI {
     // stalled with a good reset available: say so before anything else
     const stall = S.stats.time - (G.lastProgress ?? S.stats.time), sgN = G.shardGain();
     if (!S.trial && stall > 240 && sgN >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Progress is slowing (no new layer for ${Math.floor(stall / 60)} min). A <span>Depth Reset</span> now pays <span>${sgN} Core shards</span>: Workshop [Tab] > Deep Core`;
-    if (S.carryN >= G.m.carry) return `<span>SACK FULL</span>: new drops stay on the floor. ${inCamp ? 'Unload at the <span>REFINERY [E]</span> (follow the arrow)' : 'Ride the <span>cart [E]</span> behind you back to camp'}`;
+    const full = S.carryN >= G.m.carry ? `<span>SACK FULL</span>: ${inCamp ? 'unload at the <span>REFINERY [E]</span>' : 'ride the <span>cart [E]</span> back to camp'}<br>` : '';
     const hints = {
       blocks: S.stats.blocks < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Balls bounce at a perfect mirror angle') : null,
       unloads: S.carryN > 0 ? (inCamp ? 'Unload at the <span>REFINERY [E]</span>: follow the beacon' : 'Ride the <span>cart [E]</span> back to camp to unload') : 'Walk over the glowing drops to <span>collect</span> them',
@@ -66,15 +66,20 @@ export class UI {
       research: 'Walk to the <span>RESEARCH LAB [E]</span> at the back left of camp',
       contracts: '<span>EXCHANGE [E] > Contracts</span>: finish one and claim it',
       talents: 'Press <span>[T]</span> to spend talent points',
+      layer: 'Break enough of the wall to collapse it (integrity bar, top left). The <span>cart</span> follows the new wall',
+      runLayer: 'Break enough of the wall to collapse it (integrity bar, top left)',
+      combo: 'Keep breaking blocks quickly: the combo drops if you stop. Hold fire on a dense part of the wall',
+      comboQ: 'Keep breaking blocks quickly: the combo drops if you stop',
       fusions: 'Load two mods at <span>Lv ' + G.m.fusionLvl + '</span> into slots A and B to fuse them (Ball Lab)',
       drones: '<span>Workshop [Tab] > Automation</span>: build a collector drone',
       turrets: '<span>Workshop [Tab] > Automation</span>: mount a Bore turret',
       comp1: '<span>RESEARCH LAB [E] > Companions</span>: unlock one in the tree first',
       resets: '<span>Workshop [Tab] > Deep Core</span>: Depth Reset for Core shards',
     };
-    const h = hints[q.v]; if (h && !isBossLayer(S.layer)) return h;
-    const n = S.layer;
-    if (isBossLayer(n)) { const W = wardenOf(n); return `<span>${W.name.toUpperCase()}</span> guards layer ${n}. ${W.tip}`; }
+    const h = hints[q.v], n = S.layer;
+    if (isBossLayer(n)) { const W = wardenOf(n); return full + `<span>${W.name.toUpperCase()}</span>: ${W.tip}` + (h && q.v !== 'layer' ? '<br>' + h : ''); }
+    if (h) return full + h;
+    if (full) return full.slice(0, -4);
     const next = Math.ceil(n / 10) * 10;
     if (S.trial) { const t = trialById(S.trial.id); const left = this.G.m.timeLimit ? ` · ${fmtTime(Math.max(0, this.G.m.timeLimit - (S.stats.time - S.trial.start)))} left` : ''; return `<span>TRIAL: ${t.name}</span> · ${t.rule}. Reach <span>layer ${S.trial.goal}</span>${left}`; }
     let g = `Break <span>layer ${n}</span>. Warden at layer ${next}`;
@@ -170,7 +175,7 @@ export class UI {
     if (D.goal) {
       const dm = dailyMod(D.day);
       this.set('dayT', D.done ? `DAILY DONE · streak ${D.streak} · ${dm.name}: ${dm.desc}` : `DAILY · ${D.goal.text}: ${D.goal.need < 1e6 ? Math.floor(dailyProgress(S)).toLocaleString('en') + ' / ' + D.goal.need.toLocaleString('en') : fmt(dailyProgress(S)) + ' / ' + fmt(D.goal.need)} · ${dm.name}`);
-      const P = S.pass; if (P && P.week) this.set('passT', P.tier >= 30 ? 'DIG PASS COMPLETE' : `DIG PASS T${P.tier} · ${Math.floor(P.xp)}/150 XP`);
+      const P = S.pass; if (P && P.week) this.set('passT', P.tier >= PASS_TIERS ? 'DIG PASS COMPLETE' : `DIG PASS T${P.tier} · ${Math.floor(P.xp)}/${PASS_XP} XP`);
       if (this.cache.dayDone !== D.done) { this.cache.dayDone = D.done; $('dayT').classList.toggle('done', D.done); }
     }
     if (this.questFlash > 0) { $('quest').classList.remove('flash'); void $('quest').offsetWidth; $('quest').classList.add('flash'); this.questFlash = 0; }
@@ -236,12 +241,15 @@ export class UI {
     const S = this.G.S;
     if (this.mode === 'exchange') return ['Market', 'Contracts'];
     if (this.mode === 'lab') return ['Research', 'Companions'];
-    const t = [...UPGRADE_TABS.slice(0, 2), 'Ball Lab', ...UPGRADE_TABS.slice(2), 'Talents'];
+    // new players see a short tab row; the rest appear as the game introduces them
+    const vet = S.resets > 0 || S.asc.n > 0;
+    const t = [...UPGRADE_TABS.slice(0, 2), 'Ball Lab', ...UPGRADE_TABS.slice(2).filter(x => x !== 'Automation' || vet || S.deepest >= 6 || S.up.drone > 0), 'Talents'];
     if (S.relics > 0) t.push('Relics');
-    t.push('Milestones');
+    if (vet || S.ach.length > 0) t.push('Milestones');
     if (S.deepest >= PRESTIGE_MIN_LAYER || S.resets > 0) t.push('Deep Core');
     if (S.deepest >= 40 || S.asc.n > 0) t.push('Ascension');
-    t.push('Dig Pass', 'Codex');
+    if (vet || S.deepest >= 3) t.push('Dig Pass');
+    if (vet || S.stats.blocks >= 150) t.push('Codex');
     return t;
   }
   open(mode) {

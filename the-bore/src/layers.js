@@ -210,7 +210,7 @@ export class Layers {
   // Per-variant boss behaviour: regen, immune shield, blizzard, spore healing.
   bossTick(b, dt, t) {
     const G = this.G, W = wardenOf(b.layer.n);
-    let regen = t - b.lastHit > 3 ? 0.006 * (W.regen || 1) * this.G.m.wardenRegen : 0;
+    let regen = t - b.lastHit > 3 ? 0.006 * (W.regen || 1) * this.G.m.wardenRegen * (!this.G.S.wardensEver.length && !this.G.S.resets ? 0.5 : 1) : 0;
     if (W.spore) { const pods = this.neighbours(b).filter(n => n.type === 'spore').length + b.layer.blocks.filter(n => !n.dead && n.type === 'spore').length * 0.25; regen += 0.004 * pods; }
     if (regen && b.hp < b.max) b.hp = Math.min(b.max, b.hp + b.max * regen * dt);
     b.bt = (b.bt || 0) + dt;
@@ -229,12 +229,16 @@ export class Layers {
   bossPhase(b) {
     const ph = b.hp < b.max * 0.33 ? 2 : b.hp < b.max * 0.66 ? 1 : 0;
     if (ph <= b.phase || b.hp <= 0) return;
-    b.phase = ph;
     const G = this.G, L = b.layer;
+    // a player's very first Warden is gentler: one shell rebuild (at 33%) of 4 blocks
+    const first = !G.S.wardensEver.length && !G.S.resets;
+    if (first && ph === 1) { b.phase = 1; return; }
+    b.phase = ph;
     const W = wardenOf(L.n);
     G.fx.toast(`THE ${W.name.toUpperCase()} REBUILDS ITS SHELL`); G.sfx.collapse(); G.shake(0.5);
     let made = 0;
-    for (let row = 0; row < TUN.rows && made < 8; row++) for (let c = 2; c <= 5 && made < 8; c++) {
+    const cap = first ? 4 : 8;
+    for (let row = 0; row < TUN.rows && made < cap; row++) for (let c = 2; c <= 5 && made < cap; c++) {
       if (L.at(row, c)) continue;
       const type = W.ward && made % 3 === 2 ? 'ward' : W.shell;
       L.add(type, row, c, TUN.h + 1 + Math.random() * 2); L.alive++; L.total++; made++;

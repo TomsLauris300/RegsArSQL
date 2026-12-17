@@ -85,6 +85,8 @@ export class Player {
     if (!I.alt) this.slugHint = false;
     this.orb.scale.setScalar(1 + 1.6 * (this.charge || 0));
     if (I.fire && !G.menuOpen && this.cool <= 0 && !(this.charge > 0)) this.fire();
+    // firing from camp rarely reaches the wall: tell new players once
+    if (I.fire && this.pos.z > 0.5 && !G.menuOpen) { this.campFire = (this.campFire || 0) + dt; if (this.campFire > 2.5 && !G.S.stats.campHint) { G.S.stats.campHint = true; G.ui.toast('The wall is far from camp: ride the CART [E] down the tunnel to dig'); } } else this.campFire = 0;
     this.cdF = Math.max(0, (this.cdF || 0) - dt); this.cdR = Math.max(0, (this.cdR || 0) - dt);
     this.interact();
   }
@@ -165,6 +167,7 @@ export class Player {
   // ---- Slug: a charged heavy shot. Damage grows with the square of the charge; a full charge pierces.
   slug(c) {
     const G = this.G, M = G.m, S = G.S;
+    if (G.balls.playerCount() >= M.maxBalls + 1 || this.cool > 0) return;
     const cam = G.camera; cam.getWorldDirection(this.fwd);
     G.balls.aimPoint(cam.position, this.fwd, this.aim);
     this.mz.set(0, 0.04, -0.9); this.gun.localToWorld(this.mz);

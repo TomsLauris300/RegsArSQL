@@ -121,7 +121,7 @@ export const GOOD_NAME = { scrap: 'Scrap', bar: 'Iron bars', lens: 'Lenses', ing
 // Level 0 = locked. unlock: [credits, bars, lenses]
 export const MODS = {
   bounce: { name: 'Rubber',  color: 0xffe08a, desc: l => `+${2 * l} bounces, +${5 * l}% speed per wall bounce`, unlock: [0, 0, 0] },
-  chain:  { name: 'Chain',   color: 0xbfefff, desc: l => `Lightning jumps to ${Math.min(1 + l, 6)} blocks for ${30 + 6 * l}% damage`, unlock: [120, 8, 0] },
+  chain:  { name: 'Chain',   color: 0xbfefff, desc: l => `Lightning jumps to ${Math.min(1 + l, 6)} blocks for ${30 + 6 * l}% damage`, unlock: [60, 4, 0] },
   blast:  { name: 'Blast',   color: 0xff7a1a, desc: l => `Explodes on hit: ${(0.9 + 0.25 * l).toFixed(2)} m, ${40 + 10 * l}% damage`, unlock: [260, 14, 0] },
   pierce: { name: 'Pierce',  color: 0xe8e8ff, desc: l => `Passes through ${l} block${l > 1 ? 's' : ''}, ignores armor`, unlock: [420, 10, 4] },
   split:  { name: 'Split',   color: 0x9aff9a, desc: l => `First hit splits into ${Math.min(l + 1, 5)} mini balls`, unlock: [650, 20, 6] },
@@ -220,7 +220,7 @@ export function multiChance(l) { return 5 * l; }
 export function critChance(l) { return 5 + 3 * l; }
 export function critMul(l) { return 2.5 + 0.25 * l; }
 export function ballRadius(l) { return 0.15 * (1 + 0.08 * l); }
-export function carryCap(l) { return 45 + 15 * l; }
+export function carryCap(l) { return 70 + 15 * l; }
 export function refineRate(l) { return 1 + 0.6 * l; }
 export function turretInterval(l) { return 1.4 * Math.pow(0.88, l); }
 export function turretDmg(l) { return 0.5 + 0.1 * l; }
