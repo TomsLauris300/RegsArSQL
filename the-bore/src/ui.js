@@ -32,7 +32,7 @@ export class UI {
     // HUD labels become pixel-art icons (the word stays as a tooltip)
     for (const el of document.querySelectorAll('[data-ico]')) { const h = ico(el.dataset.ico, 16); if (h) { el.title = el.textContent; el.innerHTML = h; } }
     this.G = G; this.cache = {}; this.tab = 'Launcher'; this.mode = 'workshop'; this.confirmReset = false;
-    $('tabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.tab = t.dataset.tab; this.confirmReset = false; G.sfx.ui(); this.renderShop(); } });
+    $('tabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.tab = t.dataset.tab; this.confirmReset = false; G.sfx.ui(); this.renderShop(); $('shopBody').scrollTop = 0; } });
     // never re-render the panel between mousedown and click, or the click lands on a dead node
     $('shop').addEventListener('pointerdown', () => { this.press = true; }); const unpress = () => setTimeout(() => { this.press = false; }, 60);
     for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, unpress);
@@ -289,6 +289,7 @@ export class UI {
     this.set('shopTitle', mode === 'exchange' ? 'EXCHANGE' : mode === 'lab' ? 'RESEARCH LAB' : 'WORKSHOP');
     this.set('bClose', this.G.touch ? 'Close' : mode === 'workshop' ? 'Close (Tab)' : 'Close (E)');
     this.renderShop();
+    $('shopBody').scrollTop = 0;
   }
 
   renderShop() {

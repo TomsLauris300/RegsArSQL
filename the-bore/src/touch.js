@@ -44,10 +44,21 @@ export function initTouch(G, I, api) {
     const up = e => { e.preventDefault(); b.classList.remove('on'); onBtn(b.dataset.t, false); };
     b.addEventListener('touchend', up, { passive: false }); b.addEventListener('touchcancel', up, { passive: false });
   }
+  // settings sliders: a mostly vertical swipe that starts on a slider is a scroll, so undo any change it made
+  {
+    let sl = null;
+    addEventListener('touchstart', e => { const r = e.target.closest?.('input[type=range]'); sl = r ? { r, v: r.value, x: e.touches[0].clientX, y: e.touches[0].clientY, vert: false } : null; }, { capture: true, passive: true });
+    addEventListener('touchmove', e => { if (!sl) return; const t = e.touches[0], dx = Math.abs(t.clientX - sl.x), dy = Math.abs(t.clientY - sl.y); if (!sl.vert && dy > 10 && dy > dx * 1.2) { sl.vert = true; } if (sl.vert && sl.r.value !== sl.v) { sl.r.value = sl.v; sl.r.dispatchEvent(new Event('input', { bubbles: true })); } }, { capture: true, passive: true });
+    addEventListener('touchend', () => { if (sl?.vert && sl.r.value !== sl.v) { sl.r.value = sl.v; sl.r.dispatchEvent(new Event('input', { bubbles: true })); sl.r.dispatchEvent(new Event('change', { bubbles: true })); } sl = null; }, { capture: true, passive: true });
+  }
+  // portrait: the rotate screen covers everything, so pause the run under it
+  const portrait = matchMedia('(orientation: portrait)');
+  const onOrient = () => { if (portrait.matches && G.started && !G.paused && !G.menuOpen) api.pause?.(true); };
+  portrait.addEventListener?.('change', onOrient); setTimeout(onOrient, 0);
   // first-play coach marks: where to drag to move and to look; each fades once used
   const hint = (id, txt, css) => { const d = document.createElement('div'); d.id = id; d.className = 'thint'; d.innerHTML = txt; d.style.cssText = css; root.appendChild(d); return d; };
   const taught = () => G.S.stats.touchTaught || ((G.S.stats.time || 0) > 900 ? 3 : 0);   // veterans skip the coach marks   // bit 1 = moved, bit 2 = looked
-  const hM = hint('tHintM', '<b>MOVE</b><br>drag here', 'left:8%;bottom:22%'), hL = hint('tHintL', '<b>LOOK</b><br>drag anywhere here', 'right:24%;top:30%');
+  const hM = hint('tHintM', '<b>MOVE</b><br>drag here', 'left:8%;bottom:16%'), hL = hint('tHintL', '<b>LOOK</b><br>drag anywhere here', 'right:24%;top:30%');
   const teach = bit => { G.S.stats.touchTaught = taught() | bit; (bit === 1 ? hM : hL).style.opacity = 0; };
   if (taught() & 1) hM.style.display = 'none'; if (taught() & 2) hL.style.display = 'none';
   // Gestures. Every finger that lands on the canvas or on a tappable HUD element (the prompt, the
@@ -65,11 +76,11 @@ export function initTouch(G, I, api) {
     e.preventDefault();
     const tapFn = taps[e.currentTarget.id];
     for (const t of e.changedTouches) {
-      const tap = tapFn ? { fn: tapFn, x: t.clientX, y: t.clientY } : null;
+      const tap = tapFn ? { fn: tapFn, x: t.clientX, y: t.clientY, t0: performance.now() } : null;
       if (t.clientX < innerWidth * 0.4 && stickId === null) {
         stickId = t.identifier; sx = t.clientX; sy = t.clientY; stickTap = tap;
         stick.style.left = sx - R + 'px'; stick.style.top = sy - R + 'px'; stick.classList.add('on'); if (!(taught() & 1)) teach(1);
-      } else look.set(t.identifier, { x: t.clientX, y: t.clientY, tap });
+      } else look.set(t.identifier, { x: t.clientX, y: t.clientY, tap, dist: 0 });
     }
   };
   const canvas = G.renderer.domElement;
@@ -89,7 +100,7 @@ export function initTouch(G, I, api) {
       } else if (look.has(t.identifier)) {
         mine = true; const p = look.get(t.identifier); if (moved(p.tap, t)) p.tap = null;
         const k = LOOK;   // the sensitivity setting scales this again in player.js
-        if (!G.menuOpen) { I.dx += (t.clientX - p.x) * k; I.dy += (t.clientY - p.y) * k; if (!(taught() & 2) && Math.abs(t.clientX - p.x) > 2) teach(2); }
+        if (!G.menuOpen) { I.dx += (t.clientX - p.x) * k; I.dy += (t.clientY - p.y) * k; p.dist += Math.hypot(t.clientX - p.x, t.clientY - p.y); if (!(taught() & 2) && p.dist > 20) teach(2); }
         p.x = t.clientX; p.y = t.clientY;
       }
     }
@@ -100,7 +111,7 @@ export function initTouch(G, I, api) {
       let tap = null;
       if (t.identifier === stickId) { tap = stickTap; stickId = null; stickTap = null; I.ax = I.az = 0; knob.style.transform = ''; stick.classList.remove('on'); }
       else if (look.has(t.identifier)) { tap = look.get(t.identifier).tap; look.delete(t.identifier); }
-      if (tap && e.type === 'touchend' && !moved(tap, t) && !G.menuOpen && G.started) tap.fn();
+      if (tap && e.type === 'touchend' && !moved(tap, t) && performance.now() - tap.t0 < 350 && !G.menuOpen && G.started) tap.fn();
     }
   };
   G.touchReset = () => { stickId = null; stickTap = null; look.clear(); I.ax = I.az = 0; I.fire = false; I.alt = false; knob.style.transform = ''; stick.classList.remove('on'); root.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on')); };

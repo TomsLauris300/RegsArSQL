@@ -1,9 +1,9 @@
 // Core Caches: loot crates earned from Wardens, elite walls, meteors, gremlins and the Daily Dig.
 // Opening one spins three reels; each reel lands on a reward scaled to the player's income.
 export const CACHE_TIERS = {
-  iron:   { name: 'Iron Cache',   color: '#b8b0a0', secs: 8,   goods: 1, relic: 0.03, shards: 0,    jackpot: 0.04 },
-  silver: { name: 'Silver Cache', color: '#bfe8ff', secs: 20,  goods: 2.5, relic: 0.1,  shards: 0.15, jackpot: 0.08 },
-  core:   { name: 'Core Cache',   color: '#ffb020', secs: 45,  goods: 7, relic: 0.35, shards: 0.6,  jackpot: 0.15 },
+  iron:   { name: 'Iron Cache',   color: '#b8b0a0', secs: 6,   goods: 1, relic: 0.03, shards: 0,    jackpot: 0.04 },
+  silver: { name: 'Silver Cache', color: '#bfe8ff', secs: 15,  goods: 2.5, relic: 0.1,  shards: 0.15, jackpot: 0.08 },
+  core:   { name: 'Core Cache',   color: '#ffb020', secs: 35,  goods: 7, relic: 0.35, shards: 0.6,  jackpot: 0.15 },
 };
 export const CACHE_ORDER = ['core', 'silver', 'iron'];
 // Reward kinds and their reel icons
