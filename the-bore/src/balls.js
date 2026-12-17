@@ -183,7 +183,7 @@ export class Balls {
   // Where does the crosshair ray land? Used to aim balls from the muzzle at exactly that point.
   aimPoint(eye, dir, out) {
     const v = this.v3.copy(dir);
-    const h = this.sweep(eye, v, 80, 0, null);
+    const h = this.sweep(eye, v, 80, 0.03, null);
     return out.copy(eye).addScaledVector(dir, h ? Math.max(0.5, h.t) : 80);
   }
 
@@ -196,9 +196,13 @@ export class Balls {
 
   // ------------------------------------------------------------ simulation
   update(dt) {
+    // gravity wells: gather live wells in the nearest layers once per frame
+    const W = this.wells || (this.wells = []); W.length = 0;
+    for (const L of this.G.layers.near ? this.G.layers.near(this.G.player.pos.z - 30, 40) : []) for (const k of L.blocks) if (k.well && !k.dead) W.push(k, L.z);
     for (const b of this.pool) {
       if (!b.alive) continue;
       b.age += dt;
+      if (W.length && !b.cue) this.gravity(b, W, dt);
       if (b.age > 14 && !b.cue) { this.kill(b, true); continue; }
       let t = dt, iter = 0;
       while (t > 1e-7 && b.alive && iter++ < MAX_ITER) {
@@ -365,6 +369,21 @@ export class Balls {
     if (this.v2.lengthSq() < 0.01) return;
     b.vel.copy(this.v2.normalize().multiplyScalar(b.vel.length()));
     G.fx.sparks(b.pos, 0xff6ad5, 3, 2);
+  }
+
+  // Gravity wells bend a ball's path toward them (inverse-square, capped), keeping its speed: a pure curve.
+  gravity(b, W, dt) {
+    const sp = b.vel.length(); if (sp < 1e-3) return;
+    let ax = 0, ay = 0, az = 0;
+    for (let i = 0; i < W.length; i += 2) {
+      const k = W[i], dx = k.cx - b.pos.x, dy = k.mesh.position.y - b.pos.y, dz = W[i + 1] - b.pos.z;
+      const d2 = dx * dx + dy * dy + dz * dz; if (d2 > 9 || d2 < 0.25) continue;   // range 3 m
+      const f = 80 / Math.max(d2, 0.36) / Math.sqrt(d2);
+      ax += dx * f; ay += dy * f; az += dz * f;
+    }
+    if (!ax && !ay && !az) return;
+    b.vel.x += ax * dt; b.vel.y += ay * dt; b.vel.z += az * dt;
+    b.vel.multiplyScalar(sp / b.vel.length());
   }
 
   // ------------------------------------------------------------ ball-ball caroms

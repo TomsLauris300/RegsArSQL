@@ -42,6 +42,7 @@ export const BLOCKS = {
   vault:    { name: 'Vault',     hp: 70, drop: ['gold', 5, 8], vault: true, armor: true },
   spore:    { name: 'Spore pod', hp: 10, drop: ['ore', 1, 2], spore: true },
   void:     { name: 'Void shard',hp: 16, drop: ['crystal', 3, 5], void: true },
+  well:     { name: 'Gravity well', hp: 22, drop: ['crystal', 2, 4], well: true },
   warden:   { name: 'WARDEN',    hp: 900, drop: ['gold', 10, 14], boss: true, armor: true },
 };
 export const BLOCK_INFO = {
@@ -62,6 +63,7 @@ export const BLOCK_INFO = {
   vault: 'Armored strongbox full of gold. Pays 3 lenses',
   spore: 'Bursts into acid that eats its neighbours',
   void: 'Swallows any ball that touches it. Drops rich crystal',
+  well: 'Bends passing balls toward it: curve shots around armor. Drops crystal',
   warden: 'Boss every 10 layers. Armored core, rebuilds its shell at 66% and 33%. First kill gives a Core shard',
 };
 
@@ -74,13 +76,13 @@ export const STRATA = [
   { name: 'Crystal Caves', rock: 0x2e2860, rock2: 0x241f50, rib: 0x6a66a8, lamp: 0x9ff4ff, fog: 0x0e0b26,
     stone: 0x5a5490, w: { stone: 40, ore: 12, armor: 10, crystal: 16, tnt: 5, capsule: 4, mirror: 8, ward: 3, bumper: 3, gold: 2, relic: 0.8 } },
   { name: 'Sunken Ruins', rock: 0x3c4436, rock2: 0x2c3428, rib: 0x7a6a4a, lamp: 0xc8ff8a, fog: 0x0b120a,
-    stone: 0x6a7262, w: { stone: 36, ore: 16, armor: 16, crystal: 8, tnt: 5, capsule: 4, mirror: 4, ward: 6, magma: 3, gold: 4, relic: 1.5, prism: 3, vault: 1 } },
+    stone: 0x6a7262, w: { well: 3,  stone: 36, ore: 16, armor: 16, crystal: 8, tnt: 5, capsule: 4, mirror: 4, ward: 6, magma: 3, gold: 4, relic: 1.5, prism: 3, vault: 1 } },
   { name: 'Frozen Abyss', rock: 0x2a3a48, rock2: 0x1e2c38, rib: 0x8ab0c8, lamp: 0xbfe8ff, fog: 0x0a1420,
     stone: 0x7a96aa, w: { stone: 34, ore: 12, armor: 12, crystal: 12, tnt: 4, capsule: 4, mirror: 6, bumper: 8, prism: 5, gold: 3, relic: 1.5 } },
   { name: 'Fungal Hollows', rock: 0x30283a, rock2: 0x241e2c, rib: 0x6a4a7a, lamp: 0xd08aff, fog: 0x120a18,
     stone: 0x5e5068, w: { stone: 32, ore: 14, armor: 12, crystal: 8, tnt: 5, capsule: 4, spore: 10, magma: 4, bumper: 4, vault: 2, gold: 4, relic: 1.8 } },
   { name: 'The Void Seam', rock: 0x16121e, rock2: 0x0e0b14, rib: 0x4a3a6a, lamp: 0x9a7aff, fog: 0x06040a,
-    stone: 0x3a344a, w: { stone: 28, ore: 12, armor: 16, crystal: 10, tnt: 5, capsule: 4, void: 6, prism: 5, ward: 6, bumper: 4, vault: 3, gold: 5, relic: 2 } },
+    stone: 0x3a344a, w: { well: 5, stone: 28, ore: 12, armor: 16, crystal: 10, tnt: 5, capsule: 4, void: 6, prism: 5, ward: 6, bumper: 4, vault: 3, gold: 5, relic: 2 } },
 ];
 // Each stratum's Warden fights differently. shell: block type it rebuilds at 66% and 33%.
 export const WARDENS = [

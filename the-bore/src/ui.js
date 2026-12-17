@@ -139,7 +139,7 @@ export class UI {
       if (!G.menuOpen && G.player.pos.z < 0.5 && !(G.S.settings && G.S.settings.noTarget)) {
         const cam = G.camera, dir = this.tgtDir || (this.tgtDir = new Vector3()); cam.getWorldDirection(dir);
         const fz = G.fieldZ; G.fieldZ = undefined;   // look through the containment field
-        const h = G.balls.sweep(cam.position, dir.multiplyScalar(60), 1, 0, null), blk = h && h.blk; G.fieldZ = fz;
+        const h = G.balls.sweep(cam.position, dir.multiplyScalar(60), 1, 0.03, null), blk = h && h.blk;   // a hair of radius so the ray cannot slip between blocks G.fieldZ = fz;
         if (blk && !blk.dead && BLOCKS[blk.type]) {
           const def = BLOCKS[blk.type], nm = blk.boss ? wardenOf(blk.layer.n).name : def.name, pct = Math.max(0, Math.ceil(100 * blk.hp / blk.max));
           const fresh = (S.stats.kinds[blk.type] || 0) < 15 && blk.type !== 'stone';

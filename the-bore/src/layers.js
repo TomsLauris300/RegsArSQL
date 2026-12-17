@@ -1,7 +1,7 @@
 // Block layers inside the Bore: generation, damage and status effects, gravity, chain reactions,
 // Warden boss layers and collapse.
 import * as THREE from 'three';
-import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer, wardenOf, AFFIXES, AFFIX_IDS } from './config.js';
+import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer, wardenOf, AFFIXES, AFFIX_IDS, deepCycle } from './config.js';
 import { blockXp } from './meta.js';
 import { lambert, blockTex } from './ps1.js';
 
@@ -9,10 +9,10 @@ const GEO = new THREE.BoxGeometry(0.98, 0.98, 0.98);
 const BOSS_GEO = new THREE.BoxGeometry(1.98, 1.98, 1.98);
 const ACCENT = { stone: 0x9a8e80, ore: 0xff9a2e, crystal: 0x6fe3ff, armor: 0xc9d0d6, tnt: 0xf2e0c0, capsule: 0xfff2a0, keystone: 0xc8a0ff,
   gold: 0xffd700, mirror: 0xe8f6ff, magma: 0xffb020, ward: 0x9fe8c0, relic: 0xf0e0c0, warden: 0xff3a2a,
-  bumper: 0xffe0f0, prism: 0xffffff, vault: 0xffd700, spore: 0xb8ff6a, void: 0xc8a0ff };
+  bumper: 0xffe0f0, prism: 0xffffff, vault: 0xffd700, spore: 0xb8ff6a, void: 0xc8a0ff, well: 0x9a7aff };
 const BASE = { ore: 0x6e6155, crystal: 0x3e6b7a, armor: 0x55606a, tnt: 0x8a2a1a, capsule: 0xb08a20, keystone: 0x4a3e66,
   gold: 0x7a6230, mirror: 0x8aa0b4, magma: 0x5a1a0a, ward: 0x2f5a48, relic: 0x6a5a48, warden: 0x2a1a1a,
-  bumper: 0xd02a78, prism: 0x7aa8c8, vault: 0x4a4038, spore: 0x4a6a2a, void: 0x120a1e };
+  bumper: 0xd02a78, prism: 0x7aa8c8, vault: 0x4a4038, spore: 0x4a6a2a, void: 0x120a1e, well: 0x1a1230 };
 export const DROP_COLOR = { scrap: 0xb0a490, ore: 0xff9a2e, crystal: 0x6fe3ff, gold: 0xffd700, relic: 0xff6af0 };
 const RARE = ['gold', 'relic', 'capsule', 'crystal', 'keystone'];
 
@@ -26,6 +26,7 @@ class Layer {
     this.collapsed = false; this.dirty = false; this.boss = null;
     const st = stratumOf(n), S = G.S;
     const w = { ...st.w };
+    if (deepCycle(n) > 0) w.well = (w.well || 0) + 3;   // deep cycles mix in gravity wells everywhere
     const M = G.m;
     for (const k of RARE) if (w[k]) w[k] *= M.rareMul;
     if (w.capsule) w.capsule *= M.capsuleMul;
@@ -68,6 +69,7 @@ class Layer {
     const mat = lambert({ map: blockTex(type, base, ACCENT[type]), emissive: 0x000000 });
     if (type === 'mirror') { mat.emissive.setHex(0x101820); }
     if (type === 'bumper') mat.emissive.setHex(0x30081a);
+    if (type === 'well') mat.emissive.setHex(0x1a0a3a);
     if (type === 'void') mat.emissive.setHex(0x14082a);
     if (type === 'prism') mat.emissive.setHex(0x102028);
     if (this.ax && mat.emissive.getHex() === 0) mat.emissive.setHex(this.ax.color).multiplyScalar(0.13);
@@ -78,7 +80,7 @@ class Layer {
     const def = BLOCKS[type];
     const hp = def.hp * hpScale(this.n) * this.G.m.hpMul * (this.ax?.hp || 1);
     const b = { type, hp, max: hp, r: row, c, cx: x, half: BLOCK_HALF, mesh, layer: this, flash: 0, dead: false,
-      mirror: !!def.mirror, ward: !!def.ward, regrow: !!def.regrow, bumper: !!def.bumper, prism: !!def.prism, void: !!def.void, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(),
+      mirror: !!def.mirror, ward: !!def.ward, regrow: !!def.regrow, bumper: !!def.bumper, prism: !!def.prism, void: !!def.void, well: !!def.well, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(),
       frozen: 0, frostMul: 1, acid: null };
     mesh.userData.block = b;
     this.cells[row * TUN.cols + c] = b;
