@@ -51,6 +51,7 @@ Collision is continuous (swept), not overlap-based (`src/balls.js`):
 | Block mastery | Each block type earns stars at 100/1k/10k/100k breaks. Each star gives +1% damage and value (shown in the Codex) |
 | Deep cycles | Past layer 70 the strata repeat as The Quarry II, Magma Veins II and so on, with a redder cast and Elder Wardens that regenerate faster |
 | Settings | In the pause menu: mouse sensitivity, FOV, sound and music volume, render lines (180–480p), screen shake and invert Y |
+| Controller | Gamepad support: left stick moves, right stick looks, RT fires, A jumps, X uses a station, Y opens the workshop, LB/RB fire abilities, the D-pad swaps slot B, and Start pauses. In a boon draft, X/A/B pick and Y rerolls |
 | Daily Dig | Each calendar day brings one world modifier (Golden Hour, Glass Cannon, Gremlin Season, …) and one daily goal. A streak of finished days pays lenses and shards, plus an epic relic every 7th day |
 | Run report | After every Depth Reset or Ascension, a summary card shows the run's numbers plus speed records to each 10th layer |
 | Damage meter | The Codex shows each damage source's share over roughly the last minute (direct, chain, blast, TNT, acid, turrets, companions and more) |

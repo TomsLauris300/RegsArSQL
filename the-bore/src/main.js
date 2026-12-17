@@ -435,6 +435,40 @@ function start(hotData) {
     if (e.code === 'KeyP' && G.dragLook) pause(true);
   });
   addEventListener('keyup', e => { I.k[e.code] = false; });
+  // ---------------------------------------------------------------- gamepad
+  // Left stick move, right stick look, RT fire, A jump, X use, Y workshop, LB Barrage, RB Shockwave,
+  // L3 sprint, D-pad swaps slot B, B closes menus, Start pauses. In a boon draft: X/A/B pick, Y rerolls.
+  const padPrev = [];
+  function pollPad(dt) {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let gp = null; for (const p of pads) if (p && p.connected) { gp = p; break; }
+    if (!gp) { if (I.padFire) { I.fire = false; I.padFire = false; } I.ax = I.az = 0; return; }
+    const dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
+    const btn = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4));
+    const down = i => btn(i) && !padPrev[i];
+    const play = G.started && !G.menuOpen;
+    I.ax = play ? dz(gp.axes[0] || 0) : 0; I.az = play ? dz(gp.axes[1] || 0) : 0;
+    if (play) { const rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0); I.dx += Math.sign(rx) * rx * rx * 1300 * dt; I.dy += Math.sign(ry) * ry * ry * 1000 * dt; }
+    const rt = btn(7);
+    if (rt && play) { I.fire = true; I.padFire = true; } else if (I.padFire) { I.fire = false; I.padFire = false; }
+    if (btn(0) !== !!padPrev[0]) I.k.Space = btn(0) && play;   // only touch keys the pad changed
+    if (btn(10) !== !!padPrev[10]) I.k.ShiftLeft = btn(10) && play;
+    if (boonOpen) { if (down(2)) G.pickBoon(0); else if (down(0)) G.pickBoon(1); else if (down(1)) G.pickBoon(2); else if (down(3)) G.rerollBoon(); }
+    else if ($('report').classList.contains('on')) { if (down(0) || down(1)) $('bReport').click(); }
+    else if (!G.started) { if (down(0) || down(9)) $('bPlay').click(); }
+    else if (G.paused) { if (down(9) || down(0) || down(1)) { pause(false); initAudio(); music.start(); } }
+    else if (G.shopOpen) { if (down(1) || down(3)) closeShop(); }
+    else {
+      if (down(2) && G.player.target) G.player.target.use();
+      if (down(3)) openShop('workshop');
+      if (down(4)) G.player.barrage();
+      if (down(5)) G.player.shockwave();
+      if (down(14) || down(15)) cycleSlotB();
+      if (down(9)) pause(true);
+    }
+    for (let i = 0; i < gp.buttons.length; i++) padPrev[i] = btn(i);
+  }
+  addEventListener('gamepadconnected', () => G.ui.toast('Controller connected: RT fire, X use, Y workshop, LB/RB abilities'));
   function cycleSlotB() {
     const opts = [null, ...Object.keys(MODS).filter(id => S.mods[id] > 0 && id !== S.recipe[0] && id !== S.recipe[2])];
     const i = opts.indexOf(S.recipe[1]);
@@ -556,6 +590,7 @@ function start(hotData) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (G.manual) { if (!G.noRender) { pipeline.render(scene, camera); G.ui.update(); } return; }
+    pollPad(dt);
     if (G.started && !G.paused && !G.shopOpen && S.boonPick && !boonOpen && !$('report').classList.contains('on')) openBoon();
     if (G.started && !G.paused) G.tick(dt);
     else {

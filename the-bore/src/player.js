@@ -46,11 +46,11 @@ export class Player {
     I.dx = I.dy = 0;
     // movement
     let mx = 0, mz = 0;
-    if (!G.menuOpen) { if (I.k.KeyW) mz -= 1; if (I.k.KeyS) mz += 1; if (I.k.KeyA) mx -= 1; if (I.k.KeyD) mx += 1; }
+    if (!G.menuOpen) { if (I.k.KeyW) mz -= 1; if (I.k.KeyS) mz += 1; if (I.k.KeyA) mx -= 1; if (I.k.KeyD) mx += 1; mx += I.ax || 0; mz += I.az || 0; }
     const len = Math.hypot(mx, mz);
     const speed = G.m.move * (I.k.ShiftLeft || I.k.ShiftRight ? 1.5 : 1);
     if (len) {
-      mx /= len; mz /= len;
+      const nl = Math.max(1, len); mx /= nl; mz /= nl;   // analog sticks keep partial speed
       const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
       const vx = (mx * c + mz * s) * speed, vz = (-mx * s + mz * c) * speed;
       this.pos.x += vx * dt; this.collide();
