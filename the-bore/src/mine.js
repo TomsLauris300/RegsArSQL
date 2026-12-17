@@ -74,7 +74,7 @@ class Group {
   }
   add(b) {
     if (this.owners.length >= this.cap) this.grow(this.cap * 2);
-    b.slot = this.owners.length; this.owners.push(b); this.mesh.count = this.owners.length;
+    b.slot = this.owners.length; this.owners.push(b); this.mesh.count = this.owners.length; this.mesh.visible = true;
     this.write(b);
   }
   remove(b) {
@@ -85,7 +85,7 @@ class Group {
       const M = this.mesh.instanceMatrix.array; M.copyWithin(i * 16, last * 16, last * 16 + 16);
       this.aV.array.copyWithin(i * 4, last * 4, last * 4 + 4); this.aE.array.copyWithin(i * 3, last * 3, last * 3 + 3);
     }
-    this.owners.pop(); this.mesh.count = this.owners.length; b.slot = -1; this.dirty = true;
+    this.owners.pop(); this.mesh.count = this.owners.length; this.mesh.visible = this.owners.length > 0; b.slot = -1; this.dirty = true;
   }
   write(b) {
     const i = b.slot, M = this.mesh.instanceMatrix.array, o = i * 16;

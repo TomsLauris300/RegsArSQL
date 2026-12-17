@@ -232,7 +232,7 @@ async function chaos(page, seconds) {
   }
   await browser.close();
   fs.mkdirSync(path.resolve(__dirname, '../reports'), { recursive: true });
-  const file = path.resolve(__dirname, '../reports/bots.json');
+  const file = process.env.BOT_OUT || path.resolve(__dirname, '../reports/bots.json');
   fs.writeFileSync(file, JSON.stringify(results, null, 1));
   for (const [k, v] of Object.entries(results)) if (v.milestones) console.log(`\n== ${k} (${v.realSeconds}s real, ${v.trips} trips)\nmilestones(s): ${JSON.stringify(v.milestones)}\nerrors: ${[...v.errors, ...v.pageErrors].slice(0, 5).join(' | ') || 'none'}`);
 })();

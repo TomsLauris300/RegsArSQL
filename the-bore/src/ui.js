@@ -38,7 +38,7 @@ export class UI {
     for (const el of document.querySelectorAll('[data-ico]')) { const h = ico(el.dataset.ico, 16); if (h) { el.title = el.textContent; el.innerHTML = h; } }
     { const st = document.createElement('style'); st.textContent = PRESTIGE_CSS; document.head.appendChild(st); }
     this.G = G; this.cache = {}; this.tab = 'Launcher'; this.mode = 'workshop'; this.confirmReset = false;
-    $('tabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.tab = t.dataset.tab; this.confirmReset = false; G.sfx.ui(); this.renderShop(); $('shopBody').scrollTop = 0; } });
+    $('tabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.tab = t.dataset.tab; this.confirmReset = this.confirmAsc = this.confirm3 = false; G.sfx.ui(); this.renderShop(); $('shopBody').scrollTop = 0; } });
     // never re-render the panel between mousedown and click, or the click lands on a dead node
     $('shop').addEventListener('pointerdown', () => { this.press = true; }); const unpress = () => setTimeout(() => { this.press = false; }, 60);
     for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, unpress);

@@ -26,7 +26,7 @@ import { ensureContracts, contractEvent } from './contracts.js';
 import { computeMods } from './mods.js';
 import { Companions } from './companions.js';
 import { Events } from './events.js';
-import { essenceFor } from './ascend.js';
+import { essenceFor, ASC_UPS } from './ascend.js';
 import * as PRES from './prestige.js';
 import { embersFor, marksFor, FORGE } from './prestige.js';
 import { trialById } from './trials.js';
@@ -181,6 +181,9 @@ function start(hotData) {
     }
   };
   rollPass(S);
+  // saves from older builds can hold levels past a node's current max
+  { const cl = (up, list) => { if (!up) return; for (const u of list) if (up[u.id] > u.max) up[u.id] = u.max; };
+    cl(S.breach.up, PRES.FORGE); cl(S.legacy.up, PRES.LEGACY); cl(S.asc.up, ASC_UPS); }
   const newDay = rollDaily(S); G.m = computeMods(S);
   G.frontCart = G.world.makeCart(0, layerZ(S.layer) + 7.5);
 
@@ -247,11 +250,11 @@ function start(hotData) {
   };
   // A run has stalled when no new layer came for `sec` seconds, or when it only creeps
   // (fewer than 2 new layers in the last 5 minutes): a crawl is a stall too.
-  G.layerHist = [];
+  G.layerHist = []; G.lastProgress = S.stats.time; G.sessionT = S.stats.time;   // a fresh load is never 'stalled'
   G.stalled = (sec = 60) => {
     const t = S.stats.time, since = t - (G.lastProgress ?? S.runStart.time ?? 0);
     if (since > sec) return true;
-    if (t - (S.runStart.time || 0) < 300) return false;
+    if (t - (S.runStart.time || 0) < 300 || t - (G.sessionT ?? 0) < 300) return false;   // the crawl rule needs 5 min of this session
     let n = 0; for (const h of G.layerHist) if (t - h <= 300) n++;
     return n < 2;
   };
@@ -338,7 +341,7 @@ function start(hotData) {
     G.wbPending = { got, away, daily: !!opts.daily };
     $('report').classList.add('on'); G.paused = true; try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
   };
-  const markRun = () => { const st = S.stats; S.runStart = { time: st.time, blocks: st.blocks, earned: st.earned, events: st.events || 0, gremlins: st.gremlins || 0, shots: st.shots }; };
+  const markRun = () => { const st = S.stats; G.lastProgress = st.time; G.layerHist = []; G.sessionT = st.time; S.runStart = { time: st.time, blocks: st.blocks, earned: st.earned, events: st.events || 0, gremlins: st.gremlins || 0, shots: st.shots }; };
   G.onWardenKilled = (n, p) => {
     const firstKill = !S.wardensEver.includes(n);
     S.wardens++; G.journal('warden', n); G.passXp('warden');
@@ -561,7 +564,7 @@ function start(hotData) {
   // every run starts with a few Workshop levels from Old Hands (Legacy)
   G.headStart = () => { const h = G.m.headUps || 0; if (h) for (const k of ['dmg', 'rate', 'balls']) S.up[k] = Math.max(S.up[k] || 0, h); };
   // the prestige cinematic swaps the world at its peak (instant for bots)
-  G.cinematic = (tier, fn, o) => { if (G.manual || G.noRender || !G.fx.prestige) fn(); else G.fx.prestige(tier, fn, o); };
+  G.cinematic = (tier, fn, o) => { if (G.manual || G.noRender || !G.fx.prestige) return fn(); let ran = false; const once = () => { if (!ran) { ran = true; fn(); } }; try { G.fx.prestige(tier, once, o); } catch (e) { console.error(e); once(); } };
   G.ascend = () => {
     const gain = G.essenceGain(); if (gain <= 0) return sfx.deny();
     if (G.resetting) return; G.resetting = true;
@@ -600,7 +603,7 @@ function start(hotData) {
     S.stats.embersEarned = (S.stats.embersEarned || 0) + gain;
     const marks = G.payMarks(3, gain);
     const rk = (G.m.rekindle || 0) + 1, ascUp = {};   // a Breach always keeps a quarter of the chart; Rekindle keeps more
-    if (rk) for (const id in S.asc.up) { const l = Math.floor(S.asc.up[id] * 0.25 * rk); if (l > 0) ascUp[id] = l; }
+    if (rk) for (const id in S.asc.up) { const u = ASC_UPS.find(x => x.id === id); const l = Math.min(u ? u.max : Infinity, Math.floor(S.asc.up[id] * Math.min(1, 0.25 * rk))); if (l > 0) ascUp[id] = l; }
     const breach = { ...S.breach, n: S.breach.n + 1, embers: S.breach.embers + gain, essAt: S.stats.essenceEarned || 0, ascAt: S.asc.n };
     const asc = { n: S.asc.n, essence: 0, up: ascUp, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
@@ -690,7 +693,7 @@ function start(hotData) {
   }
   function closeShop(silent) {
     if (!G.shopOpen) return;
-    G.shopOpen = false; $('shop').classList.remove('on');
+    G.shopOpen = false; $('shop').classList.remove('on'); G.ui.confirmReset = G.ui.confirmAsc = G.ui.confirm3 = false;
     if (!silent) sfx.ui();
     lock(); G.save();
   }
@@ -842,6 +845,10 @@ function start(hotData) {
     }
   }
   // research keeps running while you're away
+  if (!fromHot && S.savedAt > 0 && G.m.shardForge) {
+    const pressed = G.forgeTick(Math.max(0, (Date.now() - S.savedAt) / 1000));
+    if (pressed > 0) setTimeout(() => G.ui.toast(`Shard Forge pressed ${pressed} Core shard${pressed > 1 ? 's' : ''} while you were away`), 3000);
+  }
   if (!fromHot && S.savedAt > 0 && S.research.cur) {
     const away = Math.max(0, (Date.now() - S.savedAt) / 1000);
     S.research.prog += away * G.m.labSpeed;

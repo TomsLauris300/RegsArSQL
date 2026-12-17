@@ -276,6 +276,7 @@ export class Layers {
   damage(b, amount, o = {}) {
     if (!b || b.dead) return false;
     const G = this.G; const def = BLOCKS[b.type];
+    if (b.boss && b.layer.n !== this.G.S.layer) return false;   // a Warden sealed behind the front wall can't be hurt yet
     if (b.boss && b.shield > 0) { if (o.show !== false) G.fx.number(this.blockPos(b, new THREE.Vector3()), 0, false, false, b, 'SHIELD'); return false; }
     if (def.armor && !o.pierce && !o.blast && !o.acid) amount *= b.boss ? 0.5 : 0.25;
     if (b.boss) amount *= G.m.wardenDmg;
@@ -435,7 +436,7 @@ export class Layers {
     const rest = L.blocks.filter(b => !b.dead).sort((a, b) => a.k - b.k || (a.filler - b.filler) || Math.abs(a.cx) - Math.abs(b.cx));
     const step = Math.min(0.03, 1.2 / Math.max(1, rest.length));
     let i = 0;
-    for (const b of rest) { const k = b; this.pending.push({ t: 0.2 + (i++) * step, fn: () => this.destroy(k, { quiet: i % 3 !== 0, collapse: true }) }); }
+    for (const b of rest) { const k = b, quiet = i % 3 !== 0; this.pending.push({ t: 0.2 + (i++) * step, fn: () => this.destroy(k, { quiet, collapse: true }) }); }
     G.fx.collapse?.(L);
     // The Second Sun (Ember Forge capstone): the collapse erupts into the next face
     if (G.m.secondSun) this.pending.push({ t: 0.6, fn: () => { const N = this.map.get(L.n + 1); if (N) for (const b of N.blocks) if (!b.dead && b.k === 0 && !b.boss) this.damage(b, b.max * 0.3, { blast: true, show: false, src: 'Second Sun' }); } });

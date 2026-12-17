@@ -81,6 +81,7 @@ export function freshState() {
 function merge(base, saved, top = true) {
   for (const k in saved) {
     if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) && saved[k] && typeof saved[k] === 'object' && !Array.isArray(saved[k])) merge(base[k], saved[k], false);
+    else if (top && base[k] && typeof base[k] === 'object' && (saved[k] === null || typeof saved[k] !== 'object' || Array.isArray(saved[k]) !== Array.isArray(base[k]))) continue;   // a broken save can't null out a whole system
     else if (!top || k in base) base[k] = saved[k];
   }
   return base;
