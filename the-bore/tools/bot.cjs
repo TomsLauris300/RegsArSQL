@@ -113,7 +113,7 @@ function installBot(strategy) {
     // upgrades: best priority per credit, repeatedly
     for (let k = 0; k < 60; k++) {
       let best = null, bs = 0;
-      for (const u of UP()) { const w = PRIO[u.id] || 0.2; if (S.up[u.id] >= ui.maxFor(u)) continue; const c = cost(u); if (c > S.credits) continue; const sc = w / c; if (sc > bs) { bs = sc; best = u; } }
+      for (const u of UP()) { if (u.id === 'slug') continue; const w = PRIO[u.id] || 0.2; if (S.up[u.id] >= ui.maxFor(u)) continue; const c = cost(u); if (c > S.credits) continue; const sc = w / c; if (sc > bs) { bs = sc; best = u; } }
       if (!best) break;
       ui.act('up', best.id); B.buys[best.id] = (B.buys[best.id] || 0) + 1;
     }

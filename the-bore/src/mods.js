@@ -21,7 +21,7 @@ export function computeMods(S) {
     refineMul: 1, yieldAdd: 0, droneSpeedMul: 1, droneCargoMul: 1, droneAdd: 0, droneMaxAdd: 0, turretRateMul: 1, turretDmgMul: 1, turretMaxAdd: 0,
     discount: 0, eventRate: 1, gremlinLuck: 1, comboTime: 1, comboMul: 1, collapseAt: TUN.collapseAt, fusionLvl: 3, labSpeed: 1, offlineMul: 1, shardMul: 1,
     companions: [], compSlots: 1, deadeye: false, motherlode: false, overseer: false, chute: false, autochute: false, foreman: false,
-    turretAI: false, talentBonus: false, relicDouble: false, boonChoices: 0, wardenRegen: 1, boonLuck: 1, boonRerolls: 1, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, abilityCd: 1, barrageAdd: 0, hpMul: 1, loneBall: false, noCrew: false, noRico: false, timeLimit: 0,
+    turretAI: false, talentBonus: false, relicDouble: false, boonChoices: 0, wardenRegen: 1, boonLuck: 1, boonRerolls: 1, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, abilityCd: 1, barrageAdd: 0, chargeTime: 1.1, chargeDmg: 1, chargePierce: 0, hpMul: 1, loneBall: false, noCrew: false, noRico: false, timeLimit: 0,
   };
   const P = S.perks, U = S.up;
   // prestige perks
@@ -64,6 +64,7 @@ export function computeMods(S) {
   m.multi = multiChance(U.multi);
   m.crit = Math.min(100, critChance(U.crit) + m.critAdd);
   m.critMul = critMul(U.critd) + m.critMulAdd;
+  m.chargeDmg *= 1 + 0.25 * (U.slug || 0); m.chargeTime *= Math.pow(0.95, U.slug || 0); m.chargePierce += (U.slug >= 10 ? 1 : 0) + (U.slug >= 20 ? 1 : 0);
   m.bounces = 6 + U.rubber + m.bounceAdd;
   m.mom = 0.03 * U.mom;
   m.rico = 0.1 * U.rico + m.ricoAdd;

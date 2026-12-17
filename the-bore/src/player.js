@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { TUN, ARENA } from './config.js';
 import { lambert, basic } from './ps1.js';
+export const SLUG_LVL = 8;
 
 const R = 0.35, EYE = 1.6;
 
@@ -73,7 +74,17 @@ export class Player {
     this.bloom = Math.max(0, this.bloom - dt * 5);
     this.muzzleT -= dt; this.flashM.visible = this.muzzleT > 0; if (this.muzzleT > 0) this.flashM.rotation.z += 1.3;
     this.cool -= dt;
-    if (I.fire && !G.menuOpen && this.cool <= 0) this.fire();
+    // charge shot: hold right mouse / LT, release to fire a Slug
+    const wantCharge = I.alt && !G.menuOpen && G.S.level >= SLUG_LVL && !G.m.loneBall;
+    if (wantCharge) {
+      const c0 = this.charge || 0; this.charge = Math.min(1, c0 + dt / G.m.chargeTime);
+      if (Math.floor(this.charge * 8) !== Math.floor(c0 * 8)) G.sfx.charge(this.charge);
+      this.gun.position.x += (Math.random() - 0.5) * 0.006 * this.charge;
+    } else if ((this.charge || 0) > 0) { if (this.charge >= 0.15 && !G.menuOpen) this.slug(this.charge); this.charge = 0; }
+    else if (I.alt && G.S.level < SLUG_LVL && !G.menuOpen && !this.slugHint) { this.slugHint = true; G.ui.toast(`Charge shot unlocks at level ${SLUG_LVL}`); }
+    if (!I.alt) this.slugHint = false;
+    this.orb.scale.setScalar(1 + 1.6 * (this.charge || 0));
+    if (I.fire && !G.menuOpen && this.cool <= 0 && !(this.charge > 0)) this.fire();
     this.cdF = Math.max(0, (this.cdF || 0) - dt); this.cdR = Math.max(0, (this.cdR || 0) - dt);
     this.interact();
   }
@@ -149,6 +160,22 @@ export class Player {
     this.recoil = 1; this.muzzleT = 0.045; G.sfx.shoot();
     const c = G.balls.colorFor(G.balls.recipe().mods, G.balls.recipe().fus);
     this.orb.material.color.setHex(c); this.flashM.material.color.setHex(c);
+  }
+
+  // ---- Slug: a charged heavy shot. Damage grows with the square of the charge; a full charge pierces.
+  slug(c) {
+    const G = this.G, M = G.m, S = G.S;
+    const cam = G.camera; cam.getWorldDirection(this.fwd);
+    G.balls.aimPoint(cam.position, this.fwd, this.aim);
+    this.mz.set(0, 0.04, -0.9); this.gun.localToWorld(this.mz);
+    G.balls.clampSegment(cam.position, this.mz, M.radius * 2.5, this.safe);
+    const dir = this.aim.clone().sub(this.safe); if (dir.lengthSq() < 1e-4) dir.copy(this.fwd); dir.normalize();
+    const full = c >= 0.999;
+    const b = G.balls.spawn(this.safe, dir, { dmgMul: (1.5 + 6.5 * c * c) * M.chargeDmg, speedMul: 1.15 + 0.25 * c, pierce: (full ? 2 : 0) + M.chargePierce, slug: 1 + 0.9 * c, color: full ? 0xffffff : null });
+    if (b) { b.r *= 1 + 0.9 * c; b.m.scale.setScalar(b.r); b.slug = true; }
+    S.stats.shots++; S.stats.slugs = (S.stats.slugs || 0) + 1;
+    this.recoil = 1.5 + 1.5 * c; this.cool = Math.max(this.cool, M.fireInterval); this.muzzleT = 0.08;
+    G.shake(0.15 + 0.35 * c); G.sfx.slug(c); if (full) G.fx.screenFlash = Math.max(G.fx.screenFlash, 0.12);
   }
 
   // ---- active abilities: F Barrage (level 5), R Shockwave (level 15)

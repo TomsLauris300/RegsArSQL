@@ -1,5 +1,6 @@
 // The Bore: boot, game context, input, stations, cart rides, power-ups, combo, prestige and the main loop.
 import { TRAILS } from './cosmetics.js';
+import { SLUG_LVL } from './player.js';
 import { PASS_TIERS, PASS_XP, PASS_GAIN, passReward, rollPass } from './pass.js';
 import { CACHE_TIERS, REWARD_ICON, rollReward, cacheCount, nextCache } from './caches.js';
 import * as THREE from 'three';
@@ -85,6 +86,7 @@ function start(hotData) {
     if (up) {
       if (S.level > (S.stats.bestLevel || 0)) S.stats.bestLevel = S.level;
       G.ui.toast(`LEVEL ${S.level}! Talent point ready [T]`); sfx.levelup(); G.fx.screenFlash = 0.3;
+      if (S.level >= SLUG_LVL && S.level - up < SLUG_LVL && !S.stats.slugTaught) { S.stats.slugTaught = true; setTimeout(() => G.ui.toast('NEW: CHARGE SHOT. Hold right mouse (LT) and release to fire a piercing Slug'), 1500); }
     }
   };
   G.findRelic = min => {
@@ -539,9 +541,10 @@ function start(hotData) {
   addEventListener('mousemove', e => {
     if (document.pointerLockElement === canvas || (G.dragLook && e.buttons)) { I.dx += e.movementX; I.dy += e.movementY; }
   });
-  canvas.addEventListener('mousedown', e => { if (e.button === 0 && !G.menuOpen) I.fire = true; });
-  addEventListener('mouseup', e => { if (e.button === 0) I.fire = false; });
-  addEventListener('blur', () => { I.fire = false; for (const k in I.k) I.k[k] = false; });
+  canvas.addEventListener('mousedown', e => { if (e.button === 0 && !G.menuOpen) I.fire = true; if (e.button === 2 && !G.menuOpen) I.alt = true; });
+  addEventListener('mouseup', e => { if (e.button === 0) I.fire = false; if (e.button === 2) I.alt = false; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('blur', () => { I.fire = false; I.alt = false; for (const k in I.k) I.k[k] = false; });
   addEventListener('keydown', e => {
     if (e.code === 'Tab') { e.preventDefault(); if (!G.started || G.paused) return; if (G.shopOpen) closeShop(); else openShop('workshop'); return; }
     if (e.code === 'KeyE' && G.shopOpen && G.ui.mode !== 'workshop') { closeShop(); return; }
@@ -576,6 +579,7 @@ function start(hotData) {
     const play = G.started && !G.menuOpen;
     I.ax = play ? dz(gp.axes[0] || 0) : 0; I.az = play ? dz(gp.axes[1] || 0) : 0;
     if (play) { const rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0); I.dx += Math.sign(rx) * rx * rx * 1300 * dt; I.dy += Math.sign(ry) * ry * ry * 1000 * dt; }
+    const lt = btn(6); if (lt !== !!padPrev[6]) I.alt = lt && play;
     const rt = btn(7);
     if (rt && play) { I.fire = true; I.padFire = true; } else if (I.padFire) { I.fire = false; I.padFire = false; }
     if (btn(0) !== !!padPrev[0]) I.k.Space = btn(0) && play;   // only touch keys the pad changed

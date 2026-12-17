@@ -129,8 +129,10 @@ export class UI {
     // crosshair opens with the real spread cone
     const fov = G.camera.fov * Math.PI / 360;
     const px = Math.round(Math.tan(G.player.spreadNow() * Math.PI / 180) / Math.tan(fov) * innerHeight / 2);
-    const sz = Math.max(14, 2 * px + 10) + 'px';
+    const ch = G.player.charge || 0;
+    const sz = (ch > 0 ? Math.round(56 - 40 * ch) : Math.max(14, 2 * px + 10)) + 'px';
     if (this.cache.cross !== sz) { this.cache.cross = sz; $('cross').style.width = $('cross').style.height = sz; }
+    const cst = ch >= 1 ? 2 : ch > 0 ? 1 : 0; if (this.cache.crossC !== cst) { this.cache.crossC = cst; $('cross').className = ['', 'chg', 'chg full'][cst]; }
     this.set('relics', S.relics ? `${S.relics} relic${S.relics > 1 ? 's' : ''} found · ${Object.keys(S.relicN).length} kind${Object.keys(S.relicN).length > 1 ? 's' : ''}` : '');
     this.show('relicRow', S.relics > 0);
     // XP bar, talent points, research

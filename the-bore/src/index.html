@@ -31,6 +31,7 @@ canvas{display:block;width:100vw;height:100vh}
 .bc{position:absolute;right:14px;bottom:14px;padding:4px 14px;text-align:center}
 .bc b{font-weight:400;font-size:32px;color:var(--acc)}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:2px solid rgba(255,217,160,.5);border-radius:50%;transition:width .06s,height .06s}
+#cross.chg{border-color:#ffb020;border-width:3px;transition:none}#cross.chg.full{border-color:#fff;box-shadow:0 0 8px #fff}
 #cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:var(--ink)}
 #prompt{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:3px 12px;white-space:nowrap}
 #prompt b{color:var(--acc);font-weight:400}

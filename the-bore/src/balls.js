@@ -84,7 +84,7 @@ export class Balls {
     b.rail = !!fus.railgun;
     b.split = !o.mini && !!mods.split;
     b.seek = !!o.seek || (o.mini && !!fus.swarm);
-    b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1; b.deadeyeAt = -1;
+    b.slug = false; b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1; b.deadeyeAt = -1;
     b.age = 0; b.sq = 0; b.sqAxis = 0; b.ignore.clear();
     b.pos.copy(origin); b.vel.copy(dir).normalize().multiplyScalar(b.baseSpeed);
     b.col.setHex(o.color || this.colorFor(mods, fus));
@@ -221,7 +221,7 @@ export class Balls {
       const k = b.sq, r = b.r;
       b.m.scale.set(r, r, r);
       if (k > 0) { b.m.scale.multiplyScalar(1 + 0.25 * k); b.m.scale[AX[b.sqAxis]] = r * (1 - 0.5 * k); }
-      b.halo.material.opacity = 0.2 + 0.25 * k;
+      b.halo.material.opacity = (0.2 + 0.25 * k) * (b.slug ? Math.min(1, b.age * 6) * 0.6 : 1);
       this.drawTrail(b);
     }
     for (const e of this.rings) {
