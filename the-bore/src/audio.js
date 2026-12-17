@@ -6,7 +6,7 @@ export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    master = ctx.createGain(); master.gain.value = audio.muted ? 0 : 0.5; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = audio.muted ? 0 : 0.5 * audio.vol; master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // low mine hum
@@ -16,7 +16,9 @@ export function initAudio() {
     hum = g;
   } catch (e) { ctx = null; }
 }
-export function setMuted(m) { audio.muted = m; if (master) master.gain.value = m ? 0 : 0.5; }
+export function setMuted(m) { audio.muted = m; if (master) master.gain.value = m ? 0 : 0.5 * audio.vol; }
+audio.vol = 1; audio.mus = 1;
+export function setVolume(v, mv) { audio.vol = v; audio.mus = mv; setMuted(audio.muted); if (mus) mus.bus.gain.setTargetAtTime(music.on ? 0.35 * mv + 0.0001 : 0.0001, ctx.currentTime, 0.2); }
 
 function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
 function tone(type, f0, f1, dur, vol, delay = 0) {
@@ -72,10 +74,10 @@ export const music = {
     const dly = ctx.createDelay(); dly.delayTime.value = 0.33; const fb = ctx.createGain(); fb.gain.value = 0.32;
     dly.connect(fb); fb.connect(dly); dly.connect(lp);
     mus = { bus, lp, dly, step: 0, next: ctx.currentTime + 0.1, seed: 1, prog: 0 };
-    bus.gain.exponentialRampToValueAtTime(music.on ? 0.35 : 0.0001, ctx.currentTime + 4);
+    bus.gain.exponentialRampToValueAtTime(music.on ? 0.35 * audio.mus + 0.0001 : 0.0001, ctx.currentTime + 4);
     setInterval(schedule, 60);
   },
-  setOn(on) { music.on = on; if (mus) mus.bus.gain.setTargetAtTime(on ? 0.35 : 0.0001, ctx.currentTime, 0.4); },
+  setOn(on) { music.on = on; if (mus) mus.bus.gain.setTargetAtTime(on ? 0.35 * audio.mus + 0.0001 : 0.0001, ctx.currentTime, 0.4); },
 };
 function rnd() { mus.seed = (mus.seed * 16807) % 2147483647; return mus.seed / 2147483647; }
 function note(type, freq, t, dur, vol, dest, slide) {

@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
-  GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf, valueScale,
+  GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf, valueScale, AFFIXES,
 } from './config.js';
 import { priceOf, sell } from './automation.js';
 import { RELIC_SETS, setsOwned } from './meta.js';
@@ -13,7 +13,7 @@ import { EVENTS } from './events.js';
 import { dailyProgress, dailyMod, dailyReward } from './daily.js';
 import { ASC_UPS, ascCost, ascAvailable, essenceFor, ASC_MIN_LAYER, ascResetsLeft } from './ascend.js';
 import { TRIALS, trialById } from './trials.js';
-import { boonById } from './boons.js';
+import { boonById, BOONS, BOON_RARITY } from './boons.js';
 
 const $ = id => document.getElementById(id);
 export const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.floor(n).toString();
@@ -312,6 +312,10 @@ export class UI {
       const n = st.kinds[k] || 0; const known = n > 0;
       return `<div class="up"><div class="t"><span>${known ? BLOCKS[k].name : '???'}</span><span class="small">${n} broken</span></div><div class="d">${known ? (BLOCK_INFO[k] || 'Plain rock. Drops scrap.') : 'Not found yet'}</div></div>`;
     }).join('') + '</div>';
+    if (S.wardens > 0 || (st.elites || 0) > 0) {
+      html += `<h2 style="font-size:26px;margin:16px 0 6px">ELITE WALLS <span class="small">${st.elites || 0} broken</span></h2><div class="grid">` + Object.values(AFFIXES).map(a => `<div class="up"><div class="t"><span style="color:#${a.color.toString(16).padStart(6, '0')}">${a.name}</span></div><div class="d">${a.desc}</div></div>`).join('') + '</div>';
+      html += `<h2 style="font-size:26px;margin:16px 0 6px">WARDEN BOONS <span class="small">this run: ${Object.values(S.boons || {}).reduce((a, b) => a + b, 0)} stacks</span></h2><div class="grid">` + BOONS.map(b => { const s = (S.boons || {})[b.id] || 0, R = BOON_RARITY[b.rarity]; return `<div class="up ${s ? 'act' : ''}"><div class="t"><span style="color:${R.color}">${b.name}</span><span class="small">${s ? s + '/' + b.max : R.label.toLowerCase()}</span></div><div class="d">${b.desc(Math.max(1, s))}</div></div>`; }).join('') + '</div>';
+    }
     return html;
   }
 

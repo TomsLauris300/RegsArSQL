@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TUN, layerZ, POWERUPS, stratumOf, seedMoney, shardsFor, MODS } from './config.js';
 import { loadState, saveState, wipeSave, freshState } from './state.js';
 import { PS1Pipeline } from './ps1.js';
-import { initAudio, setMuted, sfx, music } from './audio.js';
+import { initAudio, setMuted, setVolume, sfx, music } from './audio.js';
 import { World } from './world.js';
 import { Layers } from './layers.js';
 import { FX } from './fx.js';
@@ -134,7 +134,7 @@ function start(hotData) {
 
   G.save = () => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
   G.hitstop = t => { G.hs = Math.max(G.hs, t); };
-  G.shake = a => { G.shakeAmt = Math.min(1.2, Math.max(G.shakeAmt, a)); };
+  G.shake = a => { a *= S.settings.shake; G.shakeAmt = Math.min(1.2, Math.max(G.shakeAmt, a)); };
   G.comboMul = () => 1 + 0.01 * Math.min(G.comboN, 100) * G.m.comboMul;
   G.combo = () => {
     G.comboN++; G.comboT = G.m.comboWindow;
@@ -269,7 +269,7 @@ function start(hotData) {
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
-      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
+      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
       research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone,
     };
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
@@ -299,7 +299,7 @@ function start(hotData) {
     const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + gain]]);
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
-      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff,
+      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
       ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, wardensEver: S.wardensEver,
     };
@@ -382,6 +382,26 @@ function start(hotData) {
     G.paused = on; $('pause').classList.toggle('on', on); I.fire = false;
     if (on) G.save();
   }
+  // ---------------------------------------------------------------- settings
+  const SET = [
+    ['sens', 'Mouse sensitivity', 0.2, 3, 0.05, v => v.toFixed(2) + 'x'], ['fov', 'Field of view', 55, 100, 1, v => v + '°'],
+    ['vol', 'Sound volume', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'], ['mus', 'Music volume', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'],
+    ['res', 'Render lines (PS1 = 240)', 180, 480, 60, v => v + 'p'], ['shake', 'Screen shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'],
+  ];
+  G.applySettings = () => {
+    const c = S.settings; camera.fov = c.fov; pipeline.lh = c.res; resize(); setVolume(c.vol, c.mus);
+  };
+  $('settings').innerHTML = SET.map(([k, label, lo, hi, st]) => `<label><span>${label}</span><input type="range" data-set="${k}" min="${lo}" max="${hi}" step="${st}"><em id="set_${k}"></em></label>`).join('')
+    + '<label><span>Invert mouse Y</span><input type="checkbox" data-set="invY"><em></em></label>';
+  const syncSettings = () => {
+    for (const [k, , , , , f] of SET) { $('settings').querySelector(`[data-set="${k}"]`).value = S.settings[k]; $('set_' + k).textContent = f(S.settings[k]); }
+    $('settings').querySelector('[data-set="invY"]').checked = !!S.settings.invY;
+  };
+  $('settings').addEventListener('input', e => {
+    const k = e.target.dataset.set; if (!k) return;
+    S.settings[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; syncSettings(); G.applySettings();
+  });
+  syncSettings(); G.applySettings();
   $('bResume').addEventListener('click', () => { pause(false); lock(); initAudio(); music.start(); });
   canvas.addEventListener('click', () => { if (G.started && !G.menuOpen && !document.pointerLockElement) lock(); });
   addEventListener('mousemove', e => {

@@ -40,6 +40,8 @@ button.in{color:#1a1612!important;background:var(--acc)!important;opacity:1!impo
 .bcard{position:relative;width:240px;min-height:190px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:flex-start;padding:22px 14px 14px;border:3px solid;background:#14110d;text-align:center;transition:transform .12s}
 .bcard:hover{transform:translateY(-4px);background:#1e1912}#boonCards .bcard b{font-size:24px;color:#fff2d8;font-weight:400}#boonCards .bcard .d{font-size:16px;color:#e8d9c0;line-height:1.35}
 .bcard .r{font-size:11px;letter-spacing:2px}.bcard .k{position:absolute;left:8px;top:6px;font-size:13px;color:#8a7a62}
+#settings{display:grid;gap:6px;margin:14px 0 4px;text-align:left}#settings label{display:grid;grid-template-columns:1fr 160px 54px;align-items:center;gap:10px;font-size:16px}
+#settings input[type=range]{accent-color:#ffb347;width:100%}#settings em{font-style:normal;color:var(--acc);text-align:right}
 #tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .tag{position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;font-size:13px;letter-spacing:1px;font-size:15px;color:var(--acc);text-shadow:0 0 3px #000,1px 1px 0 #000;transition:opacity .2s}
 .tag i{display:block;font-style:normal;font-size:12px;color:#e8d9c0;letter-spacing:0}
@@ -189,6 +191,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
   <h2>PAUSED</h2>
   <p class="sub">Click resume to keep digging.</p>
   <button class="go" id="bResume">Resume</button>
+  <div id="settings"></div>
   <div class="keys" style="text-align:left">
     <span><b>E</b> use station</span><span><b>Tab</b> workshop</span><span><b>Q</b> cycle slot B</span><span><b>F</b> Barrage</span><span><b>R</b> Shockwave</span><span><b>M</b> mute</span><span><b>N</b> music</span>
   </div>

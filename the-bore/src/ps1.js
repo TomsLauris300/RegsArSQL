@@ -119,7 +119,7 @@ export class PS1Pipeline {
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat));
   }
   setSize(w, h) {
-    const lh = 240; const lw = Math.max(200, Math.round(lh * w / h));
+    const lh = this.lh || 240; const lw = Math.max(200, Math.round(lh * w / h));
     this.rt.setSize(lw, lh);
     this.mat.uniforms.uRes.value.set(lw, lh);
     SNAP.value.set(lw / 2, lh / 2);

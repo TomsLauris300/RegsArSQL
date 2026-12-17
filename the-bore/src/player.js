@@ -37,7 +37,8 @@ export class Player {
   update(dt) {
     const G = this.G, I = G.input, S = G.S;
     if (!G.menuOpen) {
-      this.yaw -= I.dx * 0.0022; this.pitch -= I.dy * 0.0022;
+      const cs = S.settings || {}, sv = 0.0022 * (cs.sens || 1);
+      this.yaw -= I.dx * sv; this.pitch -= I.dy * sv * (cs.invY ? -1 : 1);
       const kl = (I.k.ArrowLeft ? 1 : 0) - (I.k.ArrowRight ? 1 : 0), ku = (I.k.ArrowUp ? 1 : 0) - (I.k.ArrowDown ? 1 : 0);
       this.yaw += kl * dt * 2.2; this.pitch += ku * dt * 1.6;
       this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch));
