@@ -223,7 +223,7 @@ body.touch #boostRow .bz{width:54px;height:54px}body.touch #boostRow .bz img{wid
 body.touch #lootFeed{top:46%;right:auto;left:calc(10px + env(safe-area-inset-left));justify-items:start}body.touch .lf{max-width:210px;padding:3px 8px 3px 4px}body.touch .lf .pxi{width:28px;height:28px}body.touch .lf span{display:none}
 body.touch #boostRow{left:auto;right:10px;top:150px;transform:none;flex-direction:row-reverse}
 body.touch #findCard{top:16%;zoom:.72}
-body.touch .ov .card .lt-afx button{min-height:44px;min-width:64px}body.touch .ov .card .lt-tools button{min-height:48px}body.touch .ov .card .lt-btns button{min-height:56px}
+body.touch .ov .card .lt-afx button{min-height:56px;min-width:64px}body.touch .ov .card .lt-tools button{min-height:56px}body.touch .ov .card .lt-btns button{min-height:56px}
 body.touch .ov .card .lt-it,body.touch .ov .card .lt-slot,body.touch .ov .card .lt-f{min-height:0;min-width:0}body.touch .ov .card .lt-b button{min-height:56px}
 @media(max-width:900px){.lt-gear{grid-template-columns:auto minmax(0,1fr)}.lt-det{grid-column:1/-1;order:-1;position:static}}
 `;

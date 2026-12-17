@@ -157,7 +157,7 @@ export class Drops {
     this.mergeT = (this.mergeT || 0) - dt;
     if (this.mergeT <= 0) { this.mergeT = 0.5; if (this.list.length > 24) this.merge(); }
     if (nearFull) {
-      this.fullWarn -= dt; if (this.fullWarn <= 0) { G.ui.toast('ORE SACK FULL - ride the cart back to camp'); this.fullWarn = 6; }
+      this.fullWarn -= dt; if (this.fullWarn <= 0 && !(G.layers.boss && G.layers.boss())) { G.ui.toast('ORE SACK FULL - ride the cart back to camp'); this.fullWarn = 6; }
     }
   }
 }

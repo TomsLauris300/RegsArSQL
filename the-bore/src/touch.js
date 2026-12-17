@@ -61,6 +61,8 @@ export function initTouch(G, I, api) {
   const hM = hint('tHintM', '<b>MOVE</b><br>drag here', 'left:8%;bottom:16%'), hL = hint('tHintL', '<b>LOOK</b><br>drag anywhere here', 'right:24%;top:30%');
   const teach = bit => { G.S.stats.touchTaught = taught() | bit; (bit === 1 ? hM : hL).style.opacity = 0; };
   if (taught() & 1) hM.style.display = 'none'; if (taught() & 2) hL.style.display = 'none';
+  // button-only players never drag: retire the marks after a few minutes of play anyway
+  const retire = setInterval(() => { if ((G.S.stats.time || 0) > 150) { if (!(taught() & 1)) teach(1); if (!(taught() & 2)) teach(2); clearInterval(retire); } }, 5000);
   // Gestures. Every finger that lands on the canvas or on a tappable HUD element (the prompt, the
   // XP bar, the mod slots) becomes the stick (left 40%) or a look-drag. A tappable element only
   // acts if that finger lifts again without having moved: resting or dragging a thumb never fires it.

@@ -41,6 +41,7 @@ export class UI {
     $('shop').addEventListener('pointerdown', () => { this.press = true; }); const unpress = () => setTimeout(() => { this.press = false; }, 60);
     for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, unpress);
     $('shopBody').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
+    $('wallet').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
     $('shopBody').addEventListener('change', e => { const c = e.target.closest('input[data-act]'); if (c) this.act(c.dataset.act, c.dataset.id); });
   }
   // On touch devices, keyboard hints name the on-screen buttons instead
@@ -68,8 +69,13 @@ export class UI {
     Q.push({ t, n: 1 }); if (Q.length > 5) Q.shift();
     this.toastPump();
   }
+  // drop queued toasts that match (e.g. a stale SACK FULL after unloading)
+  toastDrop(re) { if (this.tq) this.tq = this.tq.filter(x => !re.test(x.t)); for (const d of [...$('toasts').children]) if (re.test(d._t)) { clearTimeout(d._k); this.toastDone(d); } }
+  busyCard() { return $('reveal').classList.contains('on') || !!document.querySelector('#findCard.on'); }
   toastPump() {
     const box = $('toasts'), max = this.G.touch ? 1 : 2, Q = this.tq || [];
+    // phones: one message at a time, and none while a reward card is up
+    if (this.G.touch && this.busyCard() && Q.length) { clearTimeout(this.tpk); this.tpk = setTimeout(() => this.toastPump(), 600); return; }
     while (box.children.length < max && Q.length) {
       const { t, n } = Q.shift(), d = document.createElement('div'); d.className = 'toast p'; d._t = t; d.textContent = t;
       if (n > 1) { const b = document.createElement('b'); b.textContent = 'x' + n; d.appendChild(b); d.classList.add('x'); }
@@ -83,6 +89,8 @@ export class UI {
   }
   revealNext() {
     const u = this.rq && this.rq[0]; if (!u) return;
+    // hold cards while paused, in a menu, or face to face with a Warden; they wait their turn
+    const G = this.G; if (G.paused || G.menuOpen || G.shopOpen || (G.layers && G.layers.boss && G.layers.boss() && G.player.pos.z < -0.5)) { clearTimeout(this.rvk); this.rvk = setTimeout(() => this.revealNext(), 700); return; }
     const el = $('reveal'); el.querySelector('img').src = iconURL(u.icon) || ''; el.querySelector('b').textContent = u.name;
     const where = u.kind === 'station' ? 'New station in camp' : u.kind === 'tab' ? `Workshop > ${u.name}` : '';
     el.querySelector('p').textContent = where && !/Workshop|camp/.test(u.desc) ? `${u.desc} (${where})` : u.desc;
@@ -120,7 +128,7 @@ export class UI {
     };
     const h = hints[q.v], n = S.layer;
     if (isBossLayer(n)) { const W = wardenOf(n); return full + `<span>${W.name.toUpperCase()}</span>: ${W.tip}` + (h && q.v !== 'layer' ? '<br>' + h : ''); }
-    if (h) return full + h;
+    if (h) return full && q.v === 'unloads' ? full.slice(0, -4) : full + h;
     if (full) return full.slice(0, -4);
     const next = Math.ceil(n / 10) * 10;
     if (S.trial) { const t = trialById(S.trial.id); const left = this.G.m.timeLimit ? ` · ${fmtTime(Math.max(0, this.G.m.timeLimit - (S.stats.time - S.trial.start)))} left` : ''; return `<span>TRIAL: ${t.name}</span> · ${t.rule}. Reach <span>layer ${S.trial.goal}</span>${left}`; }
@@ -191,13 +199,15 @@ export class UI {
         const fz = G.fieldZ; G.fieldZ = undefined;   // look through the containment field
         const h = G.balls.sweep(cam.position, dir.multiplyScalar(60), 1, 0.03, null), blk = h && h.blk;   // a hair of radius so the ray cannot slip between blocks
         G.fieldZ = fz;
+        // auto-fire (touch) wants any live block under the crosshair, or at least a look down the tunnel at the wall
+        G.aimHit = !!(blk && !blk.dead) || (G.player.pos.z < -0.5 && dir.z < -0.55 * dir.length() && !!G.layers.front());
         if (blk && !blk.dead && BLOCKS[blk.type] && (blk.type !== 'stone' || blk.hp < blk.max)) {   // plain stone needs no label until it is hurt
           const def = BLOCKS[blk.type], nm = blk.boss ? wardenOf(blk.layer.n).name : def.name, pct = Math.max(0, Math.ceil(100 * blk.hp / blk.max));
           const fresh = (S.stats.kinds[blk.type] || 0) < 15 && blk.type !== 'stone';
           txt = `<b>${nm}</b> <i style="--p:${pct}%"></i> ${pct}%${fresh && BLOCK_INFO[blk.type] ? `<br><span>${BLOCK_INFO[blk.type]}</span>` : ''}`;
         }
       }
-      G.aimBlock = !!txt;
+      G.aimBlock = !!txt || !!G.aimHit; G.aimHit = false;
       if (this.cache.tgt !== txt) { this.cache.tgt = txt; $('tgt').innerHTML = txt; $('tgt').style.display = txt ? '' : 'none'; }
     }
     // crosshair opens with the real spread cone
@@ -336,6 +346,9 @@ export class UI {
   renderShop() {
     const S = this.G.S;
     $('wallet').innerHTML = `<span title="Credits">${ico('cr', 16)}<b>${fmt(S.credits)}</b></span><span title="Iron bars">${ico('bar', 16)}<b>${fmt(S.ware.bar)}</b></span><span title="Lenses">${ico('lens', 16)}<b>${fmt(S.ware.lens)}</b></span><span title="Gold ingots">${ico('ingot', 16)}<b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span title="Core shards">${ico('shards', 16)}<b>${S.shards}</b></span>` : ''}`;
+    // goods waiting: sell them right here instead of walking to the Exchange
+    const goods = S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap;
+    if (goods >= 1 && S.up.autosell <= 0) $('wallet').insertAdjacentHTML('beforeend', `<button class="wsell" data-act="sellall">Sell goods</button>`);
     seen(S, this.tab);
     $('tabs').innerHTML = this.tabs().map(t => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${t}${isNew(S, t) ? '<em class="new">NEW</em>' : ''}</button>`).join('');
     const fn = { 'Ball Lab': this.lab, 'Deep Core': this.core, Codex: this.codex, Market: this.market, Contracts: this.contracts, Talents: this.talents, Relics: this.relics, Milestones: this.milestones, Research: this.research, Companions: this.companions, Ascension: this.ascension, 'Dig Pass': this.passTab, Gear: () => lootTab(this.G, 'Gear'), Collection: () => lootTab(this.G, 'Collection'), Boosts: () => lootTab(this.G, 'Boosts') }[this.tab] || this.upgrades;
@@ -631,7 +644,7 @@ export class UI {
     if (a === 'ascend') { if (!this.confirmAsc) { this.confirmAsc = true; G.sfx.ui(); } else { this.confirmAsc = false; G.ascend(); return; } }
     if (a === 'reset') { if (!this.confirmReset) { this.confirmReset = true; G.sfx.ui(); } else { this.confirmReset = false; G.depthReset(); return; } }
     if (a === 'reserve') { S.keepReserve = S.keepReserve === false; }
-    if (a === 'sell' || a === 'sellall') { const keep = a === 'sellall' && S.keepReserve !== false ? { bar: 20, lens: 10 } : {}; const held = {}; for (const k in keep) { held[k] = Math.min(S.ware[k], keep[k]); S.ware[k] -= held[k]; } const got = sell(G, a === 'sell' ? id : null); for (const k in held) S.ware[k] += held[k]; if (got > 0) { G.sfx.cash(); if (G.juice) G.juice.sell(got, $('shopBody').querySelector(`button[data-act="${a}"]${a === 'sell' ? `[data-id="${id}"]` : ''}`)); else this.toast(`Sold for ${fmt(got)} cr`); if (S.tutorial === 3) S.tutorial = 4; } else G.sfx.deny(); }
+    if (a === 'sell' || a === 'sellall') { const keep = a === 'sellall' && S.keepReserve !== false ? { bar: 20, lens: 10 } : {}; const held = {}; for (const k in keep) { held[k] = Math.min(S.ware[k], keep[k]); S.ware[k] -= held[k]; } const got = sell(G, a === 'sell' ? id : null); for (const k in held) S.ware[k] += held[k]; if (got > 0) { G.sfx.cash(); if (G.juice) G.juice.sell(got, $('shop').querySelector(`button[data-act="${a}"]${a === 'sell' ? `[data-id="${id}"]` : ''}`)); else this.toast(`Sold for ${fmt(got)} cr`); if (S.tutorial === 3) S.tutorial = 4; } else G.sfx.deny(); }
     if (a === 'claim') G.claimContract(+id);
     if (a === 'tal') {
       const t = TALENTS.find(x => x.id === id); const r = S.talents[id] || 0;

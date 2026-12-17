@@ -105,7 +105,7 @@ function start(hotData) {
       for (let L = S.level - up + 1; L <= S.level; L++) if (L % 5 === 0 && !G.manual) {
         const tier = L % 20 === 0 ? 'core' : L % 10 === 0 ? 'silver' : 'iron';
         S.caches[tier] = (S.caches[tier] || 0) + 1;
-        if (G.started) G.ui.reveal({ label: 'LEVEL ' + L, icon: 'xp', name: CACHE_TIERS[tier].name, desc: `Milestone reward. Open it with C or at the camp chest. Next at level ${L + 5}.` });
+        if (G.started) G.ui.reveal({ label: 'LEVEL ' + L, icon: 'xp', name: CACHE_TIERS[tier].name, desc: `Milestone reward. ${G.touch ? 'Tap CACHE' : 'Press C'} to open it. Next at level ${L + 5}.` });
       }
       if (S.level === 1 && !S.stats.talentTaught) { S.stats.talentTaught = true; G.ui.banner?.('LEVEL UP', 'Press T to spend your talent point'); }
       else if (S.level <= 3 || S.level % 5 === 0 || G.talentPoints() <= 1) G.ui.toast(`LEVEL ${S.level}! Talent point ready [T]`);
@@ -450,7 +450,7 @@ function start(hotData) {
         const r = $('reel' + i);
         if (el >= stopAt[i]) {
           done[i] = true; const rw = out[i];
-          r.className = 'reel stop ' + rw.k; r.innerHTML = `<i>${ico(rw.k, 64) || REWARD_ICON[rw.k]}</i><span>${rwText(rw)}</span>`;
+          r.className = 'reel stop ' + (rw.k === 'bar' ? 'bars' : rw.k); r.innerHTML = `<i>${ico(rw.k, 64) || REWARD_ICON[rw.k]}</i><span>${rwText(rw)}</span>`;
           if (rw.k === 'jackpot') { sfx.levelup(); G.buzz([30, 40, 60]); G.fx.screenFlash = 0.4; } else if (rw.k === 'relic' || rw.k === 'shards') { sfx.power(); G.buzz(25); } else { sfx.cash(); G.buzz(8); }
         } else { r.innerHTML = `<i>${icons[Math.floor(el / 60 + i * 3) % icons.length]}</i>`; if (Math.floor(el / 60) !== Math.floor((el - 45) / 60)) sfx.ui(); }
       }
@@ -577,6 +577,7 @@ function start(hotData) {
   G.supply = new Supply(G);
   G.stations = () => { front.copy(G.frontCart.position); const sp = G.supply.stations(); if (G.m.chute) { chuteSt.pos.set(-2.4, 0, front.z); return [...stations, chuteSt, ...sp]; } return sp.length ? [...stations, ...sp] : stations; };
   function unload(how) {
+    if (!G.manual) G.ui.toastDrop(/SACK FULL/);
     if (S.carryN <= 0) return sfx.deny();
     if (how === 'chute') G.fx.sparks(G.player.chest(), 0xffb347, 10, 4);
     S.queue.ore += S.carry.ore; S.queue.crystal += S.carry.crystal; S.queue.gold += S.carry.gold; S.ware.scrap += S.carry.scrap;
