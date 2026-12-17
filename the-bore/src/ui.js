@@ -1,6 +1,7 @@
 // DOM HUD, toasts, goals, the workshop and the exchange.
 import { Vector3, Color } from 'three';
 import { TRAILS, trailsOwned } from './cosmetics.js';
+import { EXPEDITIONS, expById, lootText } from './expeditions.js';
 import { PASS_TIERS, PASS_GAIN, PASS_SRC_TEXT, passReward, weekEndsIn } from './pass.js';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
@@ -466,13 +467,17 @@ export class UI {
 
   companions() {
     const G = this.G, S = G.S;
-    return `<p class="small" style="margin:0 0 8px">Companions stay with you through Depth Resets. ${S.comp.active.length}/${G.m.compSlots} following you.</p><div class="grid">` + Object.keys(COMPANIONS).map(id => {
+    return `<p class="small" style="margin:0 0 8px">Companions stay with you through Depth Resets. ${S.comp.active.length}/${G.m.compSlots} following you. Send idle ones on <b>expeditions</b>: they keep going while the game is closed and come back with caches (Scout 15m: 2 Iron · Survey 1h: 2 Iron + Silver · Delve 4h: 2 Silver + Core).</p><div class="grid">` + Object.keys(COMPANIONS).map(id => {
       const c = COMPANIONS[id], l = S.comp.lv[id] || 0, unlocked = G.m.companions.includes(id), on = S.comp.active.includes(id);
       if (!unlocked) return `<div class="up lockd"><div class="t"><span>???</span><span class="small">locked</span></div><div class="d">Unlock it in the Research tree.</div></div>`;
       const cost = companionCost(l);
       const btn = l >= COMP_MAX ? '<span class="small">MAX LEVEL</span>' : `<button data-act="comp" data-id="${id}" ${this.canPay4(cost) ? '' : 'disabled'}>${l ? 'Train' : 'Adopt'}</button> ${this.costHtml4(cost)}`;
       const sw = `<i class="sw" style="background:#${c.color.toString(16).padStart(6, '0')}"></i>`;
-      return `<div class="up ${on ? 'act' : ''}"><div class="t"><span>${sw}${c.name}</span><span class="small">${c.role} · Lv ${l}/${COMP_MAX}</span></div><div class="d">${c.desc(Math.max(1, l))}${l < COMP_MAX && l ? `<br>Next: ${c.desc(l + 1)}` : ''}</div><div class="c">${btn}</div>${l ? `<div class="c"><button data-act="bring" data-id="${id}">${on ? 'Send home' : 'Bring along'}</button></div>` : ''}</div>`;
+      const ex = (S.comp.exp || {})[id];
+      let exh = '';
+      if (l && ex) { const left = Math.max(0, ex.end - Date.now()) / 1000; exh = `<div class="c exp">On a ${expById(ex.id).name} expedition · back in ${left > 3600 ? Math.floor(left / 3600) + 'h ' : ''}${Math.ceil(left % 3600 / 60)}m</div>`; }
+      else if (l) exh = `<div class="c exp"><span class="small">Expedition</span>${EXPEDITIONS.map(e => `<button data-act="exp" data-id="${id}:${e.id}" title="${e.mins} min: ${lootText(e.loot)} cache(s), +${6 * l}% bonus ${e.bonus}">${e.mins >= 60 ? e.mins / 60 + 'h' : e.mins + 'm'}</button>`).join('')}</div>`;
+      return `<div class="up ${on ? 'act' : ''}"><div class="t"><span>${sw}${c.name}</span><span class="small">${c.role} · Lv ${l}/${COMP_MAX}</span></div><div class="d">${c.desc(Math.max(1, l))}${l < COMP_MAX && l ? `<br>Next: ${c.desc(l + 1)}` : ''}</div><div class="c">${btn}</div>${l && !ex ? `<div class="c"><button data-act="bring" data-id="${id}">${on ? 'Send home' : 'Bring along'}</button></div>` : ''}${exh}</div>`;
     }).join('') + '</div>';
   }
 
@@ -548,6 +553,7 @@ export class UI {
       if (l === 0 && S.comp.active.length < G.m.compSlots) S.comp.active.push(id);
       G.refresh();
     }
+    if (a === 'exp') { const [cid, eid] = id.split(':'); G.sendExpedition(cid, eid); this.renderShop(); return; }
     if (a === 'bring') {
       const i = S.comp.active.indexOf(id);
       if (i >= 0) S.comp.active.splice(i, 1);

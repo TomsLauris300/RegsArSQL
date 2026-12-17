@@ -1,5 +1,6 @@
 // The Bore: boot, game context, input, stations, cart rides, power-ups, combo, prestige and the main loop.
 import { TRAILS } from './cosmetics.js';
+import { expById, expLoot, lootText } from './expeditions.js';
 import { SLUG_LVL } from './player.js';
 import { PASS_TIERS, PASS_XP, PASS_GAIN, passReward, rollPass } from './pass.js';
 import { CACHE_TIERS, REWARD_ICON, rollReward, cacheCount, nextCache } from './caches.js';
@@ -27,7 +28,7 @@ import { JOURNAL } from './journal.js';
 import { BOONS, BOON_RARITY, boonById, rollBoons } from './boons.js';
 import { rollDaily, dailyProgress, dailyReward, dailyMod } from './daily.js';
 import { QUESTS, questAt, questValue, questProgress, rewardText } from './quests.js';
-import { xpNeed, TALENTS, RESEARCH, ACHIEVEMENTS, rollRelic, relicLevel, RARITY } from './meta.js';
+import { xpNeed, TALENTS, RESEARCH, ACHIEVEMENTS, rollRelic, relicLevel, RARITY, COMPANIONS } from './meta.js';
 import { UPGRADES, upgradeCost } from './config.js';
 import * as CFG from './config.js';
 import * as META from './meta.js';
@@ -285,6 +286,26 @@ function start(hotData) {
     if (P.tier >= PASS_TIERS) P.xp = 0;
   };
   let passT = 0, passBlk = S.stats.blocks;
+  // ---------------------------------------------------------------- Expeditions
+  G.sendExpedition = (cid, eid) => {
+    const e = expById(eid); if (!e || !S.comp.lv[cid] || S.comp.exp[cid]) return sfx.deny();
+    S.comp.exp[cid] = { id: eid, end: Date.now() + e.mins * 60000 };
+    const i = S.comp.active.indexOf(cid); if (i >= 0) S.comp.active.splice(i, 1);
+    G.ui.toast(`${COMPANIONS[cid].name} left on a ${e.name} expedition (${e.mins >= 60 ? e.mins / 60 + ' h' : e.mins + ' min'})`); sfx.ui(); G.refresh(); G.save();
+  };
+  G.checkExpeditions = () => {
+    const now = Date.now();
+    for (const [cid, ex] of Object.entries(S.comp.exp)) {
+      if (now < ex.end) continue;
+      delete S.comp.exp[cid];
+      const e = expById(ex.id), loot = expLoot(e, S.comp.lv[cid] || 0);
+      for (const t in loot) S.caches[t] += loot[t];
+      S.stats.expeditions = (S.stats.expeditions || 0) + 1;
+      if (S.comp.active.length < G.m.compSlots) S.comp.active.push(cid);
+      G.ui.toast(`${COMPANIONS[cid].name.toUpperCase()} IS BACK: ${lootText(loot)} cache${Object.values(loot).reduce((a, b) => a + b, 0) > 1 ? 's' : ''} · press C`); sfx.levelup();
+      G.refresh();
+    }
+  };
   // ---------------------------------------------------------------- Core Caches
   G.grantCache = tier => {
     S.caches[tier] = (S.caches[tier] || 0) + 1;
@@ -691,7 +712,7 @@ function start(hotData) {
     foreT += dt;
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
     passT += dt; if (passT >= 60) { passT = 0; if (S.stats.blocks > passBlk) G.passXp('minute'); passBlk = S.stats.blocks; }
-    achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); } }
+    achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); G.checkExpeditions(); } }
     // front cart follows the wall
     // beacon: in camp, mark the station the current order (or a full sack) needs
     let bt = null;

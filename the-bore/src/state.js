@@ -46,7 +46,7 @@ export function freshState() {
     journal: [],                      // permanent: Foreman's Journal pages found
     boons: {}, boonPick: null, boonRerolls: 0, boonFrom: "",   // per run: Warden Boons taken, pending draft, rerolls left
     research: { done: [], cur: null, prog: 0 },   // permanent
-    comp: { lv: {}, active: [] },    // permanent companions
+    comp: { lv: {}, active: [], exp: {} },   // exp: id -> { id: expedition, end: ms }    // permanent companions
     relicN: {},                      // permanent relic copies
     ach: [],                         // permanent achievements
     foreman: { on: false, tab: 'Launcher' },

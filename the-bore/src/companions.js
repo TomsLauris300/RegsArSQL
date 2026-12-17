@@ -12,7 +12,7 @@ export class Companions {
 
   sync() {
     const G = this.G, S = G.S;
-    const want = S.comp.active.filter(id => (S.comp.lv[id] || 0) > 0 && G.m.companions.includes(id));
+    const want = S.comp.active.filter(id => (S.comp.lv[id] || 0) > 0 && G.m.companions.includes(id) && !(S.comp.exp || {})[id]);
     for (const c of this.list.slice()) if (!want.includes(c.id)) { G.scene.remove(c.g); this.list.splice(this.list.indexOf(c), 1); this.release(c); }
     for (const id of want) if (!this.list.find(c => c.id === id)) this.list.push(this.make(id));
   }
