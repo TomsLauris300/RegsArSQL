@@ -2,7 +2,7 @@
 // talents, research, relics, achievements and companions. Everything in the game reads G.m.
 import {
   baseDmg, fireInterval, ballSpeed, ballRadius, spreadDeg, bloomDeg, multiChance, critChance, critMul,
-  carryCap, refineRate, turretInterval, turretDmg, TUN,
+  carryCap, refineRate, turretInterval, turretDmg, TUN, masteryTotal,
 } from './config.js';
 import { TALENTS, RESEARCH, RELICS, ACHIEVEMENTS, relicLevel, setsOwned } from './meta.js';
 import { ASC_UPS } from './ascend.js';
@@ -48,6 +48,8 @@ export function computeMods(S) {
   for (const b of BOONS) { const s = (S.boons || {})[b.id] || 0; if (s) b.eff(m, s); }
   // achievements: +2% damage and value per point
   const ap = achPoints(S); m.dmgMul *= 1 + 0.02 * ap; m.valueMul *= 1 + 0.02 * ap;
+  // block mastery: +1% damage and value per rank
+  const mr = masteryTotal(S); m.dmgMul *= 1 + 0.01 * mr; m.valueMul *= 1 + 0.01 * mr; m.mastery = mr;
   // companions that change stats
   if (S.comp.active.includes('hauler')) m.carryAdd += 20 * (S.comp.lv.hauler || 0);
 

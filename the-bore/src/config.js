@@ -269,3 +269,8 @@ export const AFFIXES = {
   ancient: { name: 'Ancient', color: 0xf0e0c0, desc: 'fossils x4, +1 relic chance on collapse', w: { relic: 4 }, relicRoll: 0.25 },
 };
 export const AFFIX_IDS = Object.keys(AFFIXES);
+
+// Block mastery: every block type ranks up as you break more of it. Each rank: +1% damage and value.
+export const MASTERY_AT = [100, 1000, 10000, 100000];
+export function masteryOf(n) { let r = 0; while (r < MASTERY_AT.length && n >= MASTERY_AT[r]) r++; return r; }
+export function masteryTotal(S) { let t = 0; for (const k in S.stats.kinds) if (k !== 'warden') t += masteryOf(S.stats.kinds[k]); return t; }

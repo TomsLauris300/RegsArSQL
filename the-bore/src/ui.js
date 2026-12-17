@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
-  GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf, valueScale, AFFIXES,
+  GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf, valueScale, AFFIXES, masteryOf, MASTERY_AT,
 } from './config.js';
 import { priceOf, sell } from './automation.js';
 import { RELIC_SETS, setsOwned } from './meta.js';
@@ -316,9 +316,9 @@ export class UI {
     const src = Object.entries(this.G.dmgSrc).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]); const tot = src.reduce((a, e) => a + e[1], 0);
     if (tot > 0) html += `<h2 style="font-size:24px;margin:0 0 6px">DAMAGE SOURCES <span class="small">last minute or so</span></h2><div class="dmeter">` + src.map(([k, v]) => `<span>${k}</span><i><b style="width:${(100 * v / src[0][1]).toFixed(1)}%"></b></i><span>${Math.round(100 * v / tot)}%</span>`).join('') + '</div>';
     html += '<div class="grid">' + rows.map(([a, b]) => `<div class="up"><div class="t"><span>${a}</span><span>${b}</span></div></div>`).join('') + '</div>';
-    html += '<h2 style="font-size:26px;margin:16px 0 6px">BLOCKS</h2><div class="grid">' + Object.keys(BLOCKS).map(k => {
-      const n = st.kinds[k] || 0; const known = n > 0;
-      return `<div class="up"><div class="t"><span>${known ? BLOCKS[k].name : '???'}</span><span class="small">${n} broken</span></div><div class="d">${known ? (BLOCK_INFO[k] || 'Plain rock. Drops scrap.') : 'Not found yet'}</div></div>`;
+    html += `<h2 style="font-size:26px;margin:16px 0 6px">BLOCKS <span class="small">mastery ${this.G.m.mastery} ranks: +${this.G.m.mastery}% damage and value</span></h2><div class="grid">` + Object.keys(BLOCKS).map(k => {
+      const n = st.kinds[k] || 0; const known = n > 0, mr = k === 'warden' ? 0 : masteryOf(n), nx = MASTERY_AT[mr];
+      return `<div class="up"><div class="t"><span>${known ? BLOCKS[k].name : '???'} <span style="color:#ffd25a">${'★'.repeat(mr)}<span style="color:#4a3f30">${k === 'warden' ? '' : '★'.repeat(4 - mr)}</span></span></span><span class="small">${fmt(n)}${nx && k !== 'warden' ? ' / ' + fmt(nx) : ''}</span></div><div class="d">${known ? (BLOCK_INFO[k] || 'Plain rock. Drops scrap.') : 'Not found yet'}</div></div>`;
     }).join('') + '</div>';
     if (S.wardens > 0 || (st.elites || 0) > 0) {
       html += `<h2 style="font-size:26px;margin:16px 0 6px">ELITE WALLS <span class="small">${st.elites || 0} broken</span></h2><div class="grid">` + Object.values(AFFIXES).map(a => `<div class="up"><div class="t"><span style="color:#${a.color.toString(16).padStart(6, '0')}">${a.name}</span></div><div class="d">${a.desc}</div></div>`).join('') + '</div>';

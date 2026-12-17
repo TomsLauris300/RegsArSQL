@@ -92,6 +92,7 @@ function start(hotData) {
     const fresh = META.setsOwned(S).find(z => !setsBefore.includes(z.id)); if (fresh) setTimeout(() => { G.ui.toast(`RELIC SET COMPLETE: ${fresh.name}. ${fresh.desc}`); sfx.levelup(); }, 900);
   };
   G.checkAch = () => {
+    const mt = CFG.masteryTotal(S); if (mt !== G.m.mastery) { if (mt > G.m.mastery && G.started) G.ui.toast(`BLOCK MASTERY RANK ${mt}: +${mt}% damage and value`); G.refresh(); }
     let got = false;
     for (const a of ACHIEVEMENTS) if (!S.ach.includes(a.id) && a.check(S)) { S.ach.push(a.id); got = true; G.ui.toast(`ACHIEVEMENT: ${a.name} (+${a.pts * 2}% damage and value)`); }
     if (got) { sfx.buy(); G.refresh(); }
