@@ -9,7 +9,7 @@ const fs = require('fs');
 const MIN = +(process.argv[2] || 60);
 const STRATS = (process.argv[3] || 'greedy,damage,idle').split(',');
 const CHAOS = process.argv.includes('--chaos');
-const FILE = 'file://' + path.resolve(__dirname, '../dist/index.html');
+const FILE = 'file://' + path.resolve(process.env.BORE_FILE || path.resolve(__dirname, '../dist/index.html'));
 
 // ------------------------------------------------------------------ in-page bot
 function installBot(strategy) {

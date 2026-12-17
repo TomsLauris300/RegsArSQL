@@ -11,7 +11,7 @@ import { achPoints } from './mods.js';
 import { questProgress, rewardText } from './quests.js';
 import { EVENTS } from './events.js';
 import { dailyProgress, dailyMod, dailyReward } from './daily.js';
-import { ASC_UPS, ascCost, ascAvailable, essenceFor, ASC_MIN_LAYER } from './ascend.js';
+import { ASC_UPS, ascCost, ascAvailable, essenceFor, ASC_MIN_LAYER, ascResetsLeft } from './ascend.js';
 import { TRIALS, trialById } from './trials.js';
 import { boonById } from './boons.js';
 
@@ -127,7 +127,8 @@ export class UI {
     if (R.cur) { const n = RESEARCH.find(r => r.id === R.cur); rs = `Researching ${n.name}: ${Math.floor(100 * R.prog / n.time)}% (${fmtTime((n.time - R.prog) / G.m.labSpeed)})`; }
     this.set('resT', rs); this.show('resT', !!rs);
     this.show('frenzy', G.frenzy > 0); if (G.frenzy > 0) this.set('frenzy', `FRENZY ${G.frenzy.toFixed(1)}s`);
-    const rich = F && F.rich; this.show('richT', !!rich);
+    const rich = F && (F.rich || F.ax); this.show('richT', !!rich);
+    if (rich) { this.set('richT', F.ax ? `ELITE · ${F.ax.name.toUpperCase()}: ${F.ax.desc}` : 'RICH VEIN: this wall is loaded'); const col = F.ax ? '#' + F.ax.color.toString(16).padStart(6, '0') : '#ffd700'; if (this.cache.richC !== col) { this.cache.richC = col; $('richT').style.color = col; } }
     const ev = G.events.cur; this.show('evT', !!ev);
     if (ev) {
       const gr = ev.id === 'gremlin' && G.events.gr;
@@ -364,9 +365,9 @@ export class UI {
   ascension() {
     const G = this.G, S = G.S, A = S.asc, gain = essenceFor(S);
     let html = `<div class="up" style="margin-bottom:10px;border-color:#b98aff"><div class="t"><span style="color:#d6b8ff">ASCENSION ${A.n ? '· ' + A.n + ' done' : ''}</span><span class="small">${A.essence} Void Essence</span></div>
-      <div class="d">Break layer ${ASC_MIN_LAYER} in one run, then reforge the Bore. Ascending wipes Core shards and perks on top of a Depth Reset. Research, companions, relics, milestones and orders stay.<br>
+      <div class="d">Do ${2} Depth Resets, then break layer ${ASC_MIN_LAYER} in one run, and reforge the Bore.${ascResetsLeft(S) ? ` <b style="color:var(--acc)">${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''} needed.</b>` : ''} Ascending wipes Core shards and perks on top of a Depth Reset. Research, companions, relics, milestones and orders stay.<br>
       Essence = 3 x ((deepest - 50) / 10)^1.5 + sqrt(all shards ever earned) / 4. Deepest this run: layer ${S.maxLayer}. Ascend now for <b style="color:#d6b8ff">${gain}</b>.</div>
-      <div class="c"><button class="go" data-act="ascend" ${gain > 0 ? '' : 'disabled'}>${this.confirmAsc ? 'Click again: this wipes shards and perks' : gain > 0 ? 'Ascend' : `Reach layer ${ASC_MIN_LAYER}`}</button></div></div>`;
+      <div class="c"><button class="go" data-act="ascend" ${gain > 0 ? '' : 'disabled'}>${this.confirmAsc ? 'Click again: this wipes shards and perks' : gain > 0 ? 'Ascend' : ascResetsLeft(S) ? `${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''}` : `Reach layer ${ASC_MIN_LAYER}`}</button></div></div>`;
     const W = 205, H = 84, SX = 112, SY = 100;
     const w = 6 * SX + W, h = 4 * SY + H + 4;
     const lines = ASC_UPS.flatMap(u => u.req.map(q => { const a = ASC_UPS.find(x => x.id === q); const on = (A.up[q] || 0) > 0; return `<line x1="${a.x * SX + W / 2}" y1="${a.y * SY + H}" x2="${u.x * SX + W / 2}" y2="${u.y * SY}" stroke="${on ? '#b98aff' : '#3a3048'}" stroke-width="3"/>`; })).join('');

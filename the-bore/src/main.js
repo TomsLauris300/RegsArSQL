@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TUN, layerZ, POWERUPS, stratumOf, seedMoney, shardsFor, MODS } from './config.js';
 import { loadState, saveState, wipeSave, freshState } from './state.js';
 import { PS1Pipeline } from './ps1.js';
-import { initAudio, setMuted, sfx } from './audio.js';
+import { initAudio, setMuted, sfx, music } from './audio.js';
 import { World } from './world.js';
 import { Layers } from './layers.js';
 import { FX } from './fx.js';
@@ -175,6 +175,7 @@ function start(hotData) {
     G.layers.ensure(); G.auto.placeTurrets(false);
     const st = stratumOf(S.layer);
     if (G.layers.front()?.rich) setTimeout(() => G.ui.toast('RICH VEIN AHEAD: ore, crystal and gold'), 1200);
+    const fx = G.layers.front()?.ax; if (fx) setTimeout(() => G.ui.toast(`ELITE WALL: ${fx.name.toUpperCase()} (${fx.desc})`), 1200);
     G.ui.toast(S.layer % 10 === 1 && S.layer > 1 ? `NEW STRATUM: ${st.name.toUpperCase()}` : S.layer % 10 === 0 ? `LAYER ${n} BROKEN. THE ${CFG.wardenOf(n + 1).name.toUpperCase()} STIRS AHEAD` : `LAYER ${n} BROKEN`);
     G.save();
   };
@@ -242,6 +243,13 @@ function start(hotData) {
   G.boonOpen = () => boonOpen;
   $('boonCards').addEventListener('click', e => { const c = e.target.closest('.bcard'); if (c) G.pickBoon(+c.dataset.i); });
   $('bBoonRe').addEventListener('click', () => G.rerollBoon());
+  G.onAffixBroken = L => {
+    S.stats.elites = (S.stats.elites || 0) + 1;
+    const ax = L.ax, p = new THREE.Vector3(0, 3, L.z + 0.6);
+    if (ax.bounty) { const c = Math.max(50, Math.floor(Math.max(S.rate || 0, S.rateAll || 0) * ax.bounty)); S.credits += c; S.stats.earned += c; G.ui.toast(`BOUNTY PAID: +${fmt(c)} credits`); sfx.cash(); }
+    if (ax.relicRoll && Math.random() < ax.relicRoll) G.drops.spawn('relic', 1, 1, p);
+    G.fx.sparks(p, ax.color, 30, 8);
+  };
   G.onUpgrade = () => G.refresh();
 
   // ---------------------------------------------------------------- runs & prestige
@@ -261,7 +269,7 @@ function start(hotData) {
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
-      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
+      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
       research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone,
     };
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
@@ -289,9 +297,9 @@ function start(hotData) {
   G.ascend = () => {
     const gain = essenceFor(S); if (gain <= 0) return sfx.deny();
     const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + gain]]);
-    const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0 };
+    const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
-      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted,
+      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
       ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, wardensEver: S.wardensEver,
     };
@@ -374,7 +382,7 @@ function start(hotData) {
     G.paused = on; $('pause').classList.toggle('on', on); I.fire = false;
     if (on) G.save();
   }
-  $('bResume').addEventListener('click', () => { pause(false); lock(); initAudio(); });
+  $('bResume').addEventListener('click', () => { pause(false); lock(); initAudio(); music.start(); });
   canvas.addEventListener('click', () => { if (G.started && !G.menuOpen && !document.pointerLockElement) lock(); });
   addEventListener('mousemove', e => {
     if (document.pointerLockElement === canvas || (G.dragLook && e.buttons)) { I.dx += e.movementX; I.dy += e.movementY; }
@@ -391,6 +399,7 @@ function start(hotData) {
     I.k[e.code] = true;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.code === 'KeyE' && G.player.target) G.player.target.use();
+    if (e.code === 'KeyN') { S.musicOff = !S.musicOff; music.setOn(!S.musicOff); G.ui.toast(S.musicOff ? 'Music off' : 'Music on'); }
     if (e.code === 'KeyM') { S.muted = !S.muted; setMuted(S.muted); G.ui.toast(S.muted ? 'Sound off' : 'Sound on'); }
     if (e.code === 'KeyQ') cycleSlotB();
     if (e.code === 'KeyF') G.player.barrage();
@@ -431,7 +440,7 @@ function start(hotData) {
     newGame(); $('bNew').style.display = 'none'; $('bPlay').textContent = 'Start digging';
   });
   $('bPlay').addEventListener('click', () => {
-    initAudio(); G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
+    initAudio(); music.on = !S.musicOff; music.start(); G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
   });
 
   // ---------------------------------------------------------------- boot world
@@ -495,6 +504,8 @@ function start(hotData) {
     }
     if (!G.noRender) G.world.updateBeacon(bt, S.stats.time);
     const fz = layerZ(S.layer) + 7.5; G.frontCart.position.z += (fz - G.frontCart.position.z) * Math.min(1, dt * 2);
+    // music follows the stratum and how hot the fight is
+    if (!G.noRender) { music.stratum = Math.floor((S.layer - 1) / 10); const want = G.player.pos.z > 0.5 ? 0 : G.layers.boss() ? 0.95 : G.events.cur ? 0.65 : Math.min(0.75, G.comboN / 50); music.intensity += (want - music.intensity) * Math.min(1, dt * 0.6); }
     // income rate for offline earnings
     earnT += dt; if (earnT >= 10) { S.rate = S.rate * 0.7 + 0.3 * earnAcc / earnT; S.rateAll = (S.rateAll || 0) * 0.95 + 0.05 * allAcc / earnT; earnAcc = 0; allAcc = 0; earnT = 0; }
     saveT += dt; if (saveT > 10) { saveT = 0; if (!G.manual) G.save(); }

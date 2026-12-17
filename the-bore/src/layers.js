@@ -1,7 +1,7 @@
 // Block layers inside the Bore: generation, damage and status effects, gravity, chain reactions,
 // Warden boss layers and collapse.
 import * as THREE from 'three';
-import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer, wardenOf } from './config.js';
+import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer, wardenOf, AFFIXES, AFFIX_IDS } from './config.js';
 import { blockXp } from './meta.js';
 import { lambert, blockTex } from './ps1.js';
 
@@ -35,6 +35,10 @@ class Layer {
     // Rich vein event: some layers are loaded with ore, crystal and gold
     this.rich = !isBossLayer(n) && n > 2 && r() < 0.14;
     if (this.rich) { w.ore = (w.ore || 0) * 2.5; w.crystal = (w.crystal || 4) * 2.5; w.gold = (w.gold || 1) * 4; w.stone *= 0.6; }
+    // elite wall affix (never on Warden or rich layers)
+    this.affix = !isBossLayer(n) && !this.rich && n >= 6 && r() < 0.2 * (M.affixMul || 1) ? AFFIX_IDS[Math.floor(r() * AFFIX_IDS.length)] : null;
+    this.ax = this.affix ? AFFIXES[this.affix] : null;
+    if (this.ax && this.ax.w) for (const k in this.ax.w) w[k] = (w[k] || 1) * this.ax.w[k];
     if (isBossLayer(n)) {
       w.armor = (w.armor || 0) * 2.5;
       const WV = wardenOf(n); if (WV.shell !== 'armor') w[WV.shell] = (w[WV.shell] || 0) + 22;
@@ -66,12 +70,13 @@ class Layer {
     if (type === 'bumper') mat.emissive.setHex(0x30081a);
     if (type === 'void') mat.emissive.setHex(0x14082a);
     if (type === 'prism') mat.emissive.setHex(0x102028);
+    if (this.ax && mat.emissive.getHex() === 0) mat.emissive.setHex(this.ax.color).multiplyScalar(0.13);
     const mesh = new THREE.Mesh(GEO, mat);
     const x = -TUN.halfW + 0.5 + c, y = 0.5 + row;
     mesh.position.set(x, fallFrom != null ? fallFrom : y, this.z);
     this.G.scene.add(mesh);
     const def = BLOCKS[type];
-    const hp = def.hp * hpScale(this.n) * this.G.m.hpMul;
+    const hp = def.hp * hpScale(this.n) * this.G.m.hpMul * (this.ax?.hp || 1);
     const b = { type, hp, max: hp, r: row, c, cx: x, half: BLOCK_HALF, mesh, layer: this, flash: 0, dead: false,
       mirror: !!def.mirror, ward: !!def.ward, regrow: !!def.regrow, bumper: !!def.bumper, prism: !!def.prism, void: !!def.void, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(),
       frozen: 0, frostMul: 1, acid: null };
@@ -247,16 +252,17 @@ export class Layers {
     G.fx.debris(p, b.type === 'stone' ? stratumOf(L.n).stone : BASE[b.type], o.quiet ? 4 : b.boss ? 40 : 9, b.boss ? 2 : 1);
     if (!o.quiet) G.sfx.brk();
     let drop = def.drop;
-    if (drop && drop[0] !== 'gold' && drop[0] !== 'relic' && Math.random() < (o.midas || 0) + G.m.goldChance) { drop = ['gold', 1, 2]; G.fx.sparks(p, 0xffd700, 10, 5); }
-    G.gainXp(blockXp(def.hp, L.n) * (b.boss ? 3 : 1));
+    if (drop && drop[0] !== 'gold' && drop[0] !== 'relic' && Math.random() < (o.midas || 0) + G.m.goldChance + (L.ax?.gold || 0)) { drop = ['gold', 1, 2]; G.fx.sparks(p, 0xffd700, 10, 5); }
+    G.gainXp(blockXp(def.hp, L.n) * (b.boss ? 3 : 1) * (L.ax?.xp || 1));
     // Mother Lode: every 30th block is a jackpot
     if (G.m.motherlode && !b.boss && ++S.lodeN % 30 === 0) {
       G.drops.spawn('gold', 6, valueScale(L.n) * 2, p); G.fx.sparks(p, 0xffd700, 24, 8); G.sfx.cash(); G.fx.number(p, 0, true, false, null, 'MOTHER LODE');
     }
+    if (L.ax?.boom && !def.explode && !o.quiet && Math.random() < L.ax.boom) this.pending.push({ t: 0.08, fn: () => this.explode(p, 1.5, 12 * hpScale(L.n), { src: 'Volatile wall' }) });
     if (G.m.explodeChance && !def.explode && !b.boss && Math.random() < G.m.explodeChance) this.pending.push({ t: 0.06, fn: () => this.explode(p, 1.3, 10 * hpScale(L.n), { src: 'Chain Reaction' }) });
     if (drop) {
       const [res, a, z] = drop; let count = a + Math.floor(Math.random() * (z - a + 1));
-      let mul = (1 + (o.drillBonus || 0)) * G.m.dropMul * (o.collapse ? 1 + G.m.collapseLoot : 1);
+      let mul = (1 + (o.drillBonus || 0)) * (L.ax?.loot || 1) * G.m.dropMul * (o.collapse ? 1 + G.m.collapseLoot : 1);
       if (Math.random() < G.m.luckDouble) mul *= 2;
       if (G.events?.is('rush')) mul *= 2;
       if (res !== 'relic') count = Math.max(1, Math.round(count * mul));
@@ -303,6 +309,7 @@ export class Layers {
     G.sfx.collapse(); G.shake(0.8); G.hitstop(0.08);
     let i = 0;
     for (const b of L.blocks.slice()) { const k = b; this.pending.push({ t: 0.25 + (i++) * 0.05, fn: () => this.destroy(k, { quiet: true, collapse: true }) }); }
+    if (L.ax) G.onAffixBroken?.(L);
     G.onLayerCollapsed(L.n);
   }
 

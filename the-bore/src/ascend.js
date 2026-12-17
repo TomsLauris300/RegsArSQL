@@ -2,9 +2,11 @@
 // Ascending wipes Core shards, perks and everything a Depth Reset wipes. It keeps research,
 // companions, relics, milestones and orders, and pays Void Essence for the Reforge grid.
 export const ASC_MIN_LAYER = 60;
+export const ASC_MIN_RESETS = 2;   // Depth Resets needed since the last ascension
+export const ascResetsLeft = S => Math.max(0, ASC_MIN_RESETS - ((S.resets || 0) - (S.asc.resetsAt || 0)));
 
 export function essenceFor(S) {
-  if (S.maxLayer < ASC_MIN_LAYER) return 0;
+  if (S.maxLayer < ASC_MIN_LAYER || ascResetsLeft(S) > 0) return 0;
   const shards = Math.max(0, (S.stats.shardsEarned || 0) - (S.asc.shardsAt || 0));  // only shards earned since the last ascension
   return Math.floor(3 * Math.pow((S.maxLayer - 50) / 10, 1.5) + Math.sqrt(shards) / 4);
 }

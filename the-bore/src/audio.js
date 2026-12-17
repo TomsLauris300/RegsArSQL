@@ -57,3 +57,60 @@ export const sfx = {
   cart() { noise(1.2, 0.2, 400, 2, 'bandpass', 900); },
   step() { noise(0.05, 0.03, 500, 1); },
 };
+
+// ---------------------------------------------------------------- music
+// A tiny procedural sequencer: each stratum gets its own mode, root and tempo. A bass pulse and a
+// drifting arpeggio play always; drums come in with intensity (combos, Wardens, events).
+const MODES = [[0, 2, 3, 5, 7, 8, 10], [0, 2, 4, 7, 9], [0, 1, 3, 5, 7, 8, 10], [0, 3, 5, 6, 7, 10], [0, 2, 3, 5, 7, 9, 10], [0, 2, 4, 6, 7, 9, 11]];
+let mus = null;
+export const music = {
+  on: true, stratum: 0, intensity: 0,
+  start() {
+    if (!ctx || mus) return;
+    const bus = ctx.createGain(); bus.gain.value = 0.0001; bus.connect(master);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.connect(bus);
+    const dly = ctx.createDelay(); dly.delayTime.value = 0.33; const fb = ctx.createGain(); fb.gain.value = 0.32;
+    dly.connect(fb); fb.connect(dly); dly.connect(lp);
+    mus = { bus, lp, dly, step: 0, next: ctx.currentTime + 0.1, seed: 1, prog: 0 };
+    bus.gain.exponentialRampToValueAtTime(music.on ? 0.35 : 0.0001, ctx.currentTime + 4);
+    setInterval(schedule, 60);
+  },
+  setOn(on) { music.on = on; if (mus) mus.bus.gain.setTargetAtTime(on ? 0.35 : 0.0001, ctx.currentTime, 0.4); },
+};
+function rnd() { mus.seed = (mus.seed * 16807) % 2147483647; return mus.seed / 2147483647; }
+function note(type, freq, t, dur, vol, dest, slide) {
+  const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
+}
+function drum(t, kind, vol) {
+  if (kind === 'k') { note('sine', 110, t, 0.18, vol, mus.bus, 0.35); return; }
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; const f = ctx.createBiquadFilter();
+  f.type = kind === 'h' ? 'highpass' : 'bandpass'; f.frequency.value = kind === 'h' ? 7000 : 1800;
+  const g = ctx.createGain(); const d = kind === 'h' ? 0.04 : 0.12; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f); f.connect(g); g.connect(mus.bus); s.start(t, Math.random() * 0.5); s.stop(t + d + 0.02);
+}
+function schedule() {
+  if (!mus || !ctx || ctx.state !== 'running') return;
+  const si = music.stratum, mode = MODES[si % MODES.length], root = 55 * Math.pow(2, ((si * 5) % 12) / 12);
+  const bpm = 84 + 6 * Math.min(6, si) + 18 * music.intensity, sixteenth = 60 / bpm / 4;
+  const I = music.intensity;
+  mus.lp.frequency.setTargetAtTime(900 + 2600 * I, ctx.currentTime, 0.5);
+  while (mus.next < ctx.currentTime + 0.25) {
+    const t = mus.next, st = mus.step % 16, bar = Math.floor(mus.step / 16);
+    // chord root walks i - VI - iv - v style, per 2 bars
+    const prog = [0, 5, 3, 4][Math.floor(bar / 2) % 4], deg = d => mode[(prog + d) % mode.length] + 12 * Math.floor((prog + d) / mode.length);
+    const hz = d => root * Math.pow(2, deg(d) / 12);
+    if (st % 4 === 0) note('triangle', hz(0), t, sixteenth * 3.6, 0.16, mus.bus);
+    if (st === 10 && rnd() < 0.6) note('triangle', hz(0) * 1.5, t, sixteenth * 1.8, 0.1, mus.bus);
+    // arpeggio: square, through the delay
+    if (rnd() < 0.55 + 0.35 * I) { const d = [0, 2, 4, 7, 4, 2][Math.floor(rnd() * 6)]; note('square', hz(d) * 4, t, sixteenth * 1.6, 0.025 + 0.02 * I, mus.dly); }
+    // pad every 2 bars
+    if (st === 0 && bar % 2 === 0) for (const d of [0, 2, 4]) note('sawtooth', hz(d) * 2, t, sixteenth * 30, 0.012, mus.lp);
+    if (I > 0.25 && st % 4 === 0) drum(t, 'k', 0.22 * I);
+    if (I > 0.5 && (st === 4 || st === 12)) drum(t, 's', 0.12 * I);
+    if (I > 0.15 && st % 2 === 1) drum(t, 'h', 0.04 * I);
+    mus.next += sixteenth; mus.step++;
+  }
+}

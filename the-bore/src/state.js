@@ -31,7 +31,7 @@ export function freshState() {
     fusionsSeen: [],
     contracts: [],
     contractSeed: 1,
-    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0, unloads: 0, sold: 0, contracts: 0, events: 0, gremlins: 0, shardsEarned: 0, bestComboToday: 0, bestComboQ: 0 },
+    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0, unloads: 0, sold: 0, contracts: 0, events: 0, gremlins: 0, shardsEarned: 0, bestComboToday: 0, bestComboQ: 0, elites: 0 },
     asc: { n: 0, essence: 0, up: {}, shardsAt: 0 },    // permanent: Ascension
     runStart: { time: 0, blocks: 0, earned: 0, events: 0, gremlins: 0, shots: 0 },  // stats at the start of this run
     records: {},
@@ -52,7 +52,7 @@ export function freshState() {
     rate: 0, rateAll: 0,          // smoothed credits per second, for offline earnings
     savedAt: 0,
     pos: null,         // last player position {x,y,z,yaw}
-    muted: false,
+    muted: false, musicOff: false,
     keepReserve: true,
     carryC: { scrap: 0, ore: 0, crystal: 0, gold: 0 },   // items in the sack, by kind (carry holds their value)
     tutorial: 0,

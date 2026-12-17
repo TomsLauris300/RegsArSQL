@@ -42,7 +42,11 @@ Collision is continuous (swept), not overlap-based (`src/balls.js`):
 | Tunnel events | About every 1.5–2.5 minutes while you dig: Gold Rush, Vault Gremlin, Tremor, Power Surge or Crystal Rain. The Vault Gremlin is a moving target that balls collide with properly; hit it 8 times to catch it |
 | Wardens | Each stratum has its own boss: Stone (armor shell), Molten (fast regen, magma shell), Prism (mirrors and wards), Ancient (immune shield every 9 s), Glacier (blizzards slow balls), Spore Mother (heals from pods) and Void (shell swallows balls) |
 | Abilities | **F** Barrage (from level 5) fires a fan of 12+ balls. **R** Shockwave (from level 15) hits the whole wall. Research can shorten both cooldowns |
-| Ascension | The second prestige layer. Break layer 60 in one run to earn Void Essence, then spend it on an 11-node Reforge chart: x2 damage per level, x2 value per level, head starts, automation that survives resets, a higher mod cap, companion slots, and The Singular Bore capstone. Ascending wipes shards and perks |
+| Ascension | The second prestige layer. After two Depth Resets, break layer 60 in one run to earn Void Essence (paid for progress and for shards earned since the last ascension). Spend it on a 12-node Reforge chart: x2 damage per level, x2 value per level, head starts, automation that survives resets, a higher mod cap, companion slots, and The Singular Bore capstone. Ascending wipes shards and perks |
+| Warden Boons | Every Warden kill opens a draft: pick 1 of 3 run-only boons (keys 1–3, X to reroll). There are 21 boons across common, rare and epic, such as Whetstone, Twin Barrel, Arc Coil, Glass Cannon, Hydra and Blood Frenzy. They stack and reset with a Depth Reset. The Oracle Core ascension node adds choices and rerolls |
+| Elite walls | 20% of layers from layer 6 on roll an affix: Reinforced (2.5x HP, double loot), Gilded, Volatile (blocks blow up), Bounty (pays 90 s of income), Charged (capsules) or Ancient (fossils, relic roll). The blocks glow and the HUD names the affix |
+| Camp labels | Each station floats a label with its live state: the refinery queue and ETA, how many upgrades you can afford, and research progress |
+| Music | A procedural chiptune sequencer. Each stratum has its own mode and root. Intensity follows Wardens, events and combos: drums come in, the tempo rises and the filter opens. **N** toggles it |
 | Daily Dig | Each calendar day brings one world modifier (Golden Hour, Glass Cannon, Gremlin Season, …) and one daily goal. A streak of finished days pays lenses and shards, plus an epic relic every 7th day |
 | Run report | After every Depth Reset or Ascension, a summary card shows the run's numbers plus speed records to each 10th layer |
 | Damage meter | The Codex shows each damage source's share over roughly the last minute (direct, chain, blast, TNT, acid, turrets, companions and more) |
@@ -78,13 +82,15 @@ What the bots found:
 Later runs also caught:
 - A crash in the new boss code.
 - A Shockwave crash when it cleared the whole wall.
+- Lone Ball trial bypassed by Multiball and Barrage, ascension double-counting lifetime shards, and an instant endless combo order (found by an independent review agent).
 - A refinery queue that grew to tens of thousands of items, because refining didn't scale with depth.
 
 The tuning in `config.js` came out of these runs: `hpScale = 1.24^n × 1.9^stratum`, `valueScale = 1.09^n`, additive ricochet, and a 2× combo cap. Current bot pacing (humans will be slower):
 - First Warden at about 6–9 min.
 - Layer 20 at about 8–11 min.
 - First Depth Reset at about 20–28 min.
-- First Ascension at about 40–70 min.
+- Second Depth Reset at about 35–42 min.
+- First Ascension at about 58–62 min (it now needs two Depth Resets first).
 
 Design references:
 - Idle Breakout: ball archetypes, and skill points from first boss kills.

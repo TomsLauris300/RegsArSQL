@@ -155,6 +155,8 @@ export const ACHIEVEMENTS = [
   ...steps('cmb', 'Combo Artist', 'combo', [25, 50, 100, 200, 400], v => `Reach a x${v} combo`, S => S.stats.bestCombo),
   ...steps('ern', 'Tycoon', 'earned', [1e3, 1e5, 1e7, 1e9, 1e11], v => `Earn ${v >= 1e9 ? v / 1e9 + 'B' : v >= 1e6 ? v / 1e6 + 'M' : v >= 1e3 ? v / 1e3 + 'k' : v} credits in total`, S => S.stats.earned),
   ...steps('wdn', 'Warden Slayer', 'wardens', [1, 3, 6, 10], v => `Kill ${v} different Wardens`, S => S.wardensEver.length),
+  ...steps('eli', 'Elite Hunter', 'elites', [3, 15, 60, 200], v => `Break ${v} elite walls`, S => S.stats.elites || 0),
+  ...steps('bon', 'Boon Collector', 'boons', [3, 8, 15], v => `Hold ${v} boon stacks in one run`, S => Object.values(S.boons || {}).reduce((a, b) => a + b, 0)),
   ...steps('fus', 'Alchemist', 'fusions', [1, 4, 8, 14, 19], v => `Discover ${v} fusions`, S => S.fusionsSeen.length),
   ...steps('rel', 'Curator', 'relics', [3, 10, 25, 60], v => `Find ${v} relics`, S => S.relics),
   ...steps('rst', 'Reborn', 'resets', [1, 3, 10], v => `Depth Reset ${v} time${v > 1 ? 's' : ''}`, S => S.resets),

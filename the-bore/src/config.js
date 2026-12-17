@@ -243,3 +243,14 @@ export const CONTRACT_KINDS = [
   { k: 'depth', make: (n) => ({ need: n + 3, text: `Break through layer ${'{need}'}` }) },
   { k: 'bank', make: (n) => ({ need: 3 + Math.floor(n / 6), text: `Kill ${'{need}'} blocks with one ball after a wall bounce` }) },
 ];
+
+// Elite walls: some layers roll an affix that changes how they fight back and what they pay.
+export const AFFIXES = {
+  reinforced: { name: 'Reinforced', color: 0x9aa8b8, desc: 'blocks have 2.5x HP, loot x2', hp: 2.5, loot: 2 },
+  gilded: { name: 'Gilded', color: 0xffd700, desc: '12% of blocks drop gold', gold: 0.12 },
+  volatile: { name: 'Volatile', color: 0xff7a1a, desc: 'blocks can blow up when broken, +50% XP', boom: 0.14, xp: 1.5 },
+  bounty: { name: 'Bounty', color: 0x8fe07a, desc: 'breaking it pays a 90 second income bounty', bounty: 90 },
+  charged: { name: 'Charged', color: 0x6ab0ff, desc: 'power capsules x5', w: { capsule: 5 } },
+  ancient: { name: 'Ancient', color: 0xf0e0c0, desc: 'fossils x4, +1 relic chance on collapse', w: { relic: 4 }, relicRoll: 0.25 },
+};
+export const AFFIX_IDS = Object.keys(AFFIXES);
