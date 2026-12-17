@@ -781,6 +781,7 @@ function start(hotData) {
     const opts = UPGRADES.filter(u => (tab === 'All' || u.cat === tab) && S.up[u.id] < G.ui.maxFor(u) && (!u.req || u.req(S))).map(u => [upgradeCost(u, S.up[u.id], G.m.discount), u]).sort((a, b) => a[0] - b[0]);
     if (opts.length && S.credits >= opts[0][0]) { S.credits -= opts[0][0]; S.up[opts[0][1].id]++; G.refresh(); }
   };
+  let last0 = performance.now(), fpsEma = 1 / 60, slowT = 0;
   G.api = { unload, ride, openShop, closeShop, resetWorld, newGame, pause, cycleSlotB };
   if (isTouch()) { G.renderer = renderer; initTouch(G, I, G.api); }
   window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC; window.__boreTrials = TRIALS_MOD; window.__boreBoons = { BOONS, rollBoons };
@@ -789,6 +790,13 @@ function start(hotData) {
     requestAnimationFrame(frame);
     if (S.settings.fps <= 30 && !G.manual && now - last < 30) return;   // 30 fps cap: skip every other display frame
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    // adaptive quality on phones: a sustained slide under ~22 fps drops the render lines one step
+    if (G.touch && G.started && !G.paused && !G.menuOpen) {
+      const raw = (now - last0) / 1000; fpsEma = fpsEma * 0.95 + 0.05 * Math.min(raw, 0.2);
+      slowT = fpsEma > 0.045 ? slowT + raw : 0;
+      if (slowT > 4 && S.settings.res > 180) { S.settings.res -= 60; syncSettings(); G.applySettings(); slowT = 0; fpsEma = 1 / 40; G.ui.toast(`Render lines lowered to ${S.settings.res}p to keep it smooth (Pause > settings)`); }
+    }
+    last0 = now;
     if (G.manual) { if (!G.noRender) { pipeline.render(scene, camera); G.ui.update(); } return; }
     pollPad(dt); G.touchSync?.();
     if (G.started && !G.paused && !G.shopOpen && S.boonPick && !boonOpen && !cacheOpen && !$('report').classList.contains('on')) openBoon();
