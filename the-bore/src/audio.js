@@ -45,6 +45,7 @@ export const sfx = {
   levelup() { [0, 0.06, 0.12, 0.2].forEach((d, i) => tone('square', 523 * Math.pow(1.335, i), 523 * Math.pow(1.335, i) * 1.01, i === 3 ? 0.25 : 0.07, 0.07, d)); },
   charge(c) { tone('square', 220 + 660 * c, 230 + 680 * c, 0.05, 0.035); },
   slug(c) { tone('sawtooth', 180 - 80 * c, 40, 0.25 + 0.2 * c, 0.1 + 0.08 * c); noise(0.15 + 0.15 * c, 0.15 + 0.15 * c, 1200, 0.8, 'lowpass', 80); },
+  clack(v = 10) { if (!ctx) return; const now = ctx.currentTime; if (now - lastBounce < 0.015) return; lastBounce = now; tone('triangle', 1800 + Math.min(v, 40) * 20, 1500, 0.035, Math.min(0.07, 0.02 + v * 0.002)); noise(0.02, 0.04, 5000, 4, 'bandpass'); },
   fizzle() { noise(0.08, 0.03, 3000, 1, 'highpass'); },
   crit() { tone('square', 900, 1400, 0.08, 0.06); },
   wall() { tone('triangle', 160, 90, 0.05, 0.04); },

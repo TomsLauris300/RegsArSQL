@@ -17,6 +17,7 @@ export const BOONS = [
   B('rhythm', 'common', 'Rhythm', 3, s => `+${25 * s}% combo window`, (m, s) => { m.comboTime *= 1 + 0.25 * s; }),
   B('scholar', 'common', 'Field Study', 3, s => `+${20 * s}% XP`, (m, s) => { m.xpMul *= 1 + 0.2 * s; }),
   B('twin', 'rare', 'Twin Barrel', 2, s => `+${s} extra ball per shot`, (m, s) => { m.extraShots += s; }),
+  B('cue', 'rare', 'Cue Master', 3, s => `Caroms (ball-on-ball hits) charge +${Math.round(25 * (1 + s))}% damage each`, (m, s) => { m.caromMul = (m.caromMul || 1) + s; }),
   B('bank', 'rare', 'Bank Shot', 3, s => `+${15 * s}% ricochet damage`, (m, s) => { m.ricoAdd += 0.15 * s; }),
   B('arc', 'rare', 'Arc Coil', 3, s => `+${20 * s}% chain and blast damage, +${10 * s}% blast radius`, (m, s) => { m.chainDmgMul *= 1 + 0.2 * s; m.blastRadMul *= 1 + 0.1 * s; }),
   B('crew', 'rare', 'Overtime Crew', 3, s => `+${20 * s}% turret rate and drone speed`, (m, s) => { m.turretRateMul *= 1 + 0.2 * s; m.droneSpeedMul *= 1 + 0.2 * s; }),

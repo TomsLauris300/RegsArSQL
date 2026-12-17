@@ -84,7 +84,7 @@ export class Balls {
     b.rail = !!fus.railgun;
     b.split = !o.mini && !!mods.split;
     b.seek = !!o.seek || (o.mini && !!fus.swarm);
-    b.slug = false; b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1; b.deadeyeAt = -1;
+    b.slug = false; b.carom = 0; b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1; b.deadeyeAt = -1;
     b.age = 0; b.sq = 0; b.sqAxis = 0; b.ignore.clear();
     b.pos.copy(origin); b.vel.copy(dir).normalize().multiplyScalar(b.baseSpeed);
     b.col.setHex(o.color || this.colorFor(mods, fus));
@@ -221,9 +221,10 @@ export class Balls {
       const k = b.sq, r = b.r;
       b.m.scale.set(r, r, r);
       if (k > 0) { b.m.scale.multiplyScalar(1 + 0.25 * k); b.m.scale[AX[b.sqAxis]] = r * (1 - 0.5 * k); }
-      b.halo.material.opacity = (0.2 + 0.25 * k) * (b.slug ? Math.min(1, b.age * 6) * 0.6 : 1);
+      b.halo.material.opacity = (0.2 + 0.25 * k) * (b.slug ? Math.min(1, b.age * 6) * 0.6 : 1) + 0.12 * (b.carom || 0);
       this.drawTrail(b);
     }
+    this.caroms();
     for (const e of this.rings) {
       if (e.life <= 0) continue;
       e.life -= dt; const k = 1 - e.life / e.max;
@@ -366,6 +367,38 @@ export class Balls {
     G.fx.sparks(b.pos, 0xff6ad5, 3, 2);
   }
 
+  // ------------------------------------------------------------ ball-ball caroms
+  // Elastic collisions between live balls (mass ~ r^3). Speeds are exchanged along the contact normal,
+  // so energy is conserved. Each carom charges both balls: +25% damage per carom (up to 4) on their next block.
+  caroms() {
+    const G = this.G, A = this.live || (this.live = []); A.length = 0;
+    if (G.m.noCarom) return;
+    for (const b of this.pool) if (b.alive && b.age > 0.12) A.push(b);
+    const n = A.length; if (n < 2) return;
+    const d = this.cv || (this.cv = new THREE.Vector3());
+    for (let i = 0; i < n; i++) {
+      const a = A[i];
+      for (let j = i + 1; j < n; j++) {
+        const b = A[j], rr = a.r + b.r;
+        const dx = b.pos.x - a.pos.x; if (dx > rr || dx < -rr) continue;
+        const dz = b.pos.z - a.pos.z; if (dz > rr || dz < -rr) continue;
+        const dy = b.pos.y - a.pos.y; const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= rr * rr || d2 < 1e-10) continue;
+        const dist = Math.sqrt(d2); d.set(dx / dist, dy / dist, dz / dist);
+        const rel = (a.vel.x - b.vel.x) * d.x + (a.vel.y - b.vel.y) * d.y + (a.vel.z - b.vel.z) * d.z;
+        if (rel <= 0) continue;   // already separating
+        const ma = a.r * a.r * a.r, mb = b.r * b.r * b.r, J = 2 * rel / (ma + mb);
+        a.vel.addScaledVector(d, -J * mb); b.vel.addScaledVector(d, J * ma);
+        const push = (rr - dist) / 2 + 1e-4; a.pos.addScaledVector(d, -push); b.pos.addScaledVector(d, push);
+        a.carom = Math.min(4, (a.carom || 0) + 1); b.carom = Math.min(4, (b.carom || 0) + 1);
+        a.sq = b.sq = 1; a.sqAxis = b.sqAxis = Math.abs(d.x) > Math.abs(d.z) ? 0 : 2;
+        G.S.stats.caroms = (G.S.stats.caroms || 0) + 1;
+        if (G.S.stats.caroms === 3 && G.started) G.ui.toast('CAROM! Balls that hit each other charge +25% damage for their next block');
+        if (!G.noRender) { const p = this.tmpC || (this.tmpC = new THREE.Vector3()); p.copy(a.pos).addScaledVector(d, a.r); G.fx.sparks(p, 0xffffff, 4, 3); G.sfx.clack?.(rel); }
+      }
+    }
+  }
+
   // ------------------------------------------------------------ damage & mod effects
   hit(b, blk, h) {
     const G = this.G, S = G.S, L = G.layers, M = G.m;
@@ -377,6 +410,7 @@ export class Balls {
     const rich = blk.type === 'ore' || blk.type === 'gold' || blk.type === 'keystone';
     const drillL = m.drill || 0;
     let dmg = b.dmg * b.ricoMul * G.comboMul() * (G.power.over > 0 ? 2 : 1) * (crit ? M.critMul : 1) * (rich ? 1 + 0.2 * drillL : 1) * (armored ? M.armorMul : 1) * (G.frenzy > 0 ? 1.25 : 1);
+    if (b.carom) { dmg *= 1 + 0.25 * b.carom * (M.caromMul || 1); b.carom = 0; }
     if (f.meteor) b.dmg *= 1.08;
     let drillBonus = 0.25 * drillL; if (b.mini && f.prospector) drillBonus = drillBonus * 2 + 0.5;
     const midas = (m.midas || 0) * 0.04 * (f.goldrush ? 3 : 1);

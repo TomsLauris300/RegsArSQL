@@ -355,7 +355,7 @@ export class UI {
   codex() {
     const S = this.G.S, st = S.stats;
     const rows = [['Blocks broken', fmt(st.blocks)], ['Credits earned', fmt(st.earned)], ['Shots fired', fmt(st.shots)], ['Best combo', 'x' + st.bestCombo],
-      ['Deepest layer ever', S.deepest], ['Depth resets', S.resets], ['Relics', S.relics], ['Time played', Math.floor(st.time / 60) + ' min']];
+      ['Deepest layer ever', S.deepest], ['Depth resets', S.resets], ['Relics', S.relics], ['Time played', Math.floor(st.time / 60) + ' min'], ['Caroms', fmt(st.caroms || 0)], ['Slugs fired', fmt(st.slugs || 0)], ['Caches opened', fmt(st.caches || 0)], ['Expeditions', fmt(st.expeditions || 0)]];
     let html = '';
     if (S.journal && S.journal.length) html += `<h2 style="font-size:26px;margin:0 0 6px">FOREMAN'S JOURNAL <span class="small">${S.journal.length}/${JOURNAL.length} pages</span></h2><div class="grid" style="margin-bottom:14px">` + JOURNAL.map(j => S.journal.includes(j.id) ? `<div class="up"><div class="t"><span>${j.title}</span></div><div class="d">${j.text}</div></div>` : `<div class="up"><div class="t"><span>???</span></div><div class="d small">${j.at === 'warden' ? `Kill the Warden at layer ${j.n}` : j.at === 'ascend' ? 'Ascend' : `Reach layer ${j.n}`}</div></div>`).join('') + '</div>';
     const src = Object.entries(this.G.dmgSrc).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]); const tot = src.reduce((a, e) => a + e[1], 0);

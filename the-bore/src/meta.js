@@ -163,6 +163,7 @@ export const ACHIEVEMENTS = [
   ...steps('rst', 'Reborn', 'resets', [1, 3, 10], v => `Depth Reset ${v} time${v > 1 ? 's' : ''}`, S => S.resets),
   ...steps('lvl', 'Veteran', 'level', [10, 25, 50, 80], v => `Reach level ${v} in a run`, S => S.stats.bestLevel || 0),
   ...steps('res', 'Scientist', 'research', [3, 10, 25], v => `Finish ${v} research projects`, S => S.research.done.length),
+  ...steps('crm', 'Carom', 'caroms', [100, 2000, 25000], v => `Make ${v.toLocaleString('en')} caroms (balls hitting balls)`, S => S.stats.caroms || 0),
   A('bank5', 'Billiards', 'Break 5 blocks with one ball after a wall bounce', 2, S => (S.stats.bestBank || 0) >= 5),
   A('tnt', 'Pyromaniac', 'Break 200 TNT blocks', 2, S => (S.stats.kinds.tnt || 0) >= 200),
   A('mirror', 'Hall of Mirrors', 'Break 100 mirror blocks', 2, S => (S.stats.kinds.mirror || 0) >= 100),
