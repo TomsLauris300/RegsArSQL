@@ -159,11 +159,14 @@ function start(hotData) {
 
   G.save = () => { if (G.loadingSave || G.cacheSpinning) return; /* mid-spin: keep the last save */ const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
   G.hitstop = t => { G.hs = Math.max(G.hs, t); };
+  // big moments: a short slow-motion and a field-of-view punch (scaled by the screen shake setting)
+  G.slowmo = t => { if (!G.manual) G.slow = Math.max(G.slow || 0, t); };
+  G.fovKick = k => { G.fk = Math.max(G.fk || 0, k * (S.settings.shake ?? 1)); };
   G.shake = a => { a *= S.settings.shake; G.shakeAmt = Math.min(1.2, Math.max(G.shakeAmt, a)); };
   G.comboMul = () => 1 + 0.01 * Math.min(G.comboN, 100) * G.m.comboMul;
   G.combo = () => {
     G.comboN++; G.comboT = G.m.comboWindow;
-    if (G.comboN % 50 === 0 && G.frenzyCd <= 0) { G.frenzy = 6; G.frenzyCd = 20; G.ui.toast(`FRENZY! x${G.comboN} combo: faster fire, +25% damage`); sfx.power(); G.fx.screenFlash = 0.3; }
+    if (G.comboN % 50 === 0 && G.frenzyCd <= 0) { G.frenzy = 6; G.frenzyCd = 20; G.ui.toast(`FRENZY! x${G.comboN} combo: faster fire, +25% damage`); sfx.power(); G.fx.screenFlash = 0.3; G.fovKick(5); }
     if (G.comboN > S.stats.bestCombo) S.stats.bestCombo = G.comboN;
     if (G.comboN > (S.stats.bestComboToday || 0)) S.stats.bestComboToday = G.comboN;
     if (G.comboN > (S.stats.bestComboQ || 0)) S.stats.bestComboQ = G.comboN;
@@ -244,7 +247,7 @@ function start(hotData) {
   G.onWardenKilled = (n, p) => {
     const firstKill = !S.wardensEver.includes(n);
     S.wardens++; G.journal('warden', n); G.passXp('warden');
-    sfx.warden(); G.shake(1.2); G.hitstop(0.15); G.fx.screenFlash = 0.5;
+    sfx.warden(); G.shake(1.2); G.hitstop(0.15); G.fx.screenFlash = 0.5; G.slowmo(0.9); G.fovKick(9);
     if (!S.wardensEver.includes(n)) { S.wardensEver.push(n); S.shards += 1; G.ui.toast(`WARDEN ${n / 10} DESTROYED. First kill: +1 Core shard`); }
     else G.ui.toast('WARDEN DESTROYED');
     G.drops.spawn('relic', 1, 2, p);
@@ -693,7 +696,8 @@ function start(hotData) {
   let achT = 0, achN = 0, foreT = 0;
   G.tick = dt => {
     // hit-stop slows the world, not the camera
-    const gdt = G.hs > 0 ? dt * 0.06 : dt; G.hs -= dt;
+    const gdt = G.hs > 0 ? dt * 0.06 : G.slow > 0 ? dt * 0.35 : dt; G.hs -= dt; G.slow = Math.max(0, (G.slow || 0) - dt);
+    if (G.fk > 0.01 || G.fkOn) { G.fk = (G.fk || 0) * Math.exp(-dt * 5); G.fkOn = G.fk > 0.01; camera.fov = S.settings.fov + G.fk; camera.updateProjectionMatrix(); }
     S.stats.time += dt;
     G.player.update(dt);
     G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt); G.events.update(gdt);

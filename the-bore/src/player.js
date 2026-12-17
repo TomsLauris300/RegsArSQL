@@ -178,7 +178,7 @@ export class Player {
     if (b) { b.r *= 1 + 0.9 * c; b.m.scale.setScalar(b.r); b.slug = true; }
     S.stats.shots++; S.stats.slugs = (S.stats.slugs || 0) + 1;
     this.recoil = 1.5 + 1.5 * c; this.cool = Math.max(this.cool, M.fireInterval); this.muzzleT = 0.08;
-    G.shake(0.15 + 0.35 * c); G.sfx.slug(c); if (full) G.fx.screenFlash = Math.max(G.fx.screenFlash, 0.12);
+    G.shake(0.15 + 0.35 * c); G.sfx.slug(c); if (full) G.fovKick(3); if (full) G.fx.screenFlash = Math.max(G.fx.screenFlash, 0.12);
   }
 
   // ---- active abilities: F Barrage (level 5), R Shockwave (level 15)
