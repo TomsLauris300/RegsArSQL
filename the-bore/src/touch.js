@@ -1,5 +1,7 @@
 // Touch controls for phones and tablets: a floating stick on the left, drag-to-look on the right,
 // and big buttons for fire, charge, use, jump, the workshop, caches, abilities and pause.
+import { ico } from './art/ui-icons.js';
+
 export function isTouch() {
   return (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
 }
@@ -44,7 +46,7 @@ export function initTouch(G, I, api) {
   }
   // first-play coach marks: where to drag to move and to look; each fades once used
   const hint = (id, txt, css) => { const d = document.createElement('div'); d.id = id; d.className = 'thint'; d.innerHTML = txt; d.style.cssText = css; root.appendChild(d); return d; };
-  const taught = () => G.S.stats.touchTaught || 0;   // bit 1 = moved, bit 2 = looked
+  const taught = () => G.S.stats.touchTaught || ((G.S.stats.time || 0) > 900 ? 3 : 0);   // veterans skip the coach marks   // bit 1 = moved, bit 2 = looked
   const hM = hint('tHintM', '<b>MOVE</b><br>drag here', 'left:8%;bottom:22%'), hL = hint('tHintL', '<b>LOOK</b><br>drag anywhere here', 'right:24%;top:30%');
   const teach = bit => { G.S.stats.touchTaught = taught() | bit; (bit === 1 ? hM : hL).style.opacity = 0; };
   if (taught() & 1) hM.style.display = 'none'; if (taught() & 2) hL.style.display = 'none';
@@ -105,7 +107,8 @@ export function initTouch(G, I, api) {
   addEventListener('touchend', end); addEventListener('touchcancel', end);
   // hide the overlay while menus are up
   const btn = t => root.querySelector(`[data-t="${t}"]`), st = {};
-  const put = (t, show, label) => { const k = t + show + label; if (st[t] === k) return; st[t] = k; const b = btn(t); b.style.display = show ? '' : 'none'; b.textContent = label; };
+  const ICON_OF = { shop: 'shop', cache: 'cache_core', bar: 'barrage', shock: 'shockwave', pause: 'pause', alt: 'charge' };
+  const put = (t, show, label) => { const k = t + show + label; if (st[t] === k) return; st[t] = k; const b = btn(t); b.style.display = show ? '' : 'none'; b.innerHTML = (ICON_OF[t] ? ico(ICON_OF[t], 16) : '') + label; };
   G.touchSync = () => {
     const on = G.started && !G.menuOpen && !(G.boonOpen && G.boonOpen()) && !(G.cacheOpen && G.cacheOpen());
     if (root.classList.contains('on') !== on) root.classList.toggle('on', on);
@@ -116,6 +119,6 @@ export function initTouch(G, I, api) {
     put('cache', cn > 0, `CACHE ${cn}`);
     put('alt', S.level >= 8, 'CHARGE');
     put('use', !!P.target, 'USE');
-    put('fire', true, 'FIRE'); btn('fire').classList.toggle('auto', !!S.settings.autofire);
+    put('fire', true, 'FIRE'); put('shop', true, 'SHOP'); put('pause', true, ''); btn('fire').classList.toggle('auto', !!S.settings.autofire);
   };
 }

@@ -1,10 +1,10 @@
 // Visual effects: debris chunks, sparks, explosions, lightning arcs, floating damage numbers.
 import * as THREE from 'three';
-import { TUN } from './config.js';
+import { TUN, fmtBig } from './config.js';
 import { lambert, basic } from './ps1.js';
 
 const CUBE = new THREE.BoxGeometry(1, 1, 1);
-function fmtDmg(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : n >= 100 ? Math.round(n) + '' : n.toFixed(n < 10 ? 1 : 0); }
+function fmtDmg(n) { return n < 100 ? n.toFixed(n < 10 ? 1 : 0) : fmtBig(n); }
 
 export class FX {
   constructor(G) {
@@ -65,7 +65,9 @@ export class FX {
   }
   number(p, amount, crit, bank, key, label) {
     // rapid hits on the same block add up into one number instead of stacking
-    if (key && !crit) for (const n of this.nums) if (n.key === key && n.life > 0.45 && !n.crit) { n.sum += amount; n.life = 0.7; n.d.textContent = fmtDmg(n.sum); return; }
+    // (crits merge with crits the same way); and past a cap only labels and new crits get a fresh number
+    if (key && !label) for (const n of this.nums) if (n.key === key && n.life > 0.45 && n.crit === crit) { n.sum += amount; n.life = 0.7; n.d.textContent = (crit ? 'CRIT ' : '') + fmtDmg(n.sum); return; }
+    if (!label) { let live = 0; for (const n of this.nums) if (n.life > 0) live++; if (live >= (this.G?.touch ? 12 : 22) && !(crit && live < 30)) return; }
     const e = this.nums[this.ni++ % this.nums.length];
     e.key = key; e.sum = amount; e.crit = crit;
     e.p.copy(p).add(this.v.set((Math.random() - 0.5) * 0.4, 0.3, 0.6)); e.life = 0.7;

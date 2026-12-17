@@ -4,6 +4,8 @@ import { isTouch, initTouch, goFullscreen } from './touch.js';
 import { expById, expLoot, lootText } from './expeditions.js';
 import { SLUG_LVL } from './player.js';
 import { PASS_TIERS, PASS_XP, PASS_GAIN, passReward, rollPass } from './pass.js';
+import { ico } from './art/ui-icons.js';
+import { logoCanvas } from './art/world.js';
 import { CACHE_TIERS, REWARD_ICON, rollReward, cacheCount, nextCache } from './caches.js';
 import * as THREE from 'three';
 import { TUN, layerZ, POWERUPS, stratumOf, seedMoney, shardsFor, MODS } from './config.js';
@@ -296,8 +298,10 @@ function start(hotData) {
   $('bBoonRe').addEventListener('click', () => G.rerollBoon());
   // ---------------------------------------------------------------- Dig Pass
   G.passXp = (kind, mul = 1) => {
-    rollPass(S); const P = S.pass; if (P.tier >= PASS_TIERS) return;
+    rollPass(S); const P = S.pass;
     P.xp += PASS_GAIN[kind] * mul * (G.m.passMul || 1);
+    // past tier 30 the pass keeps paying: a Silver Cache every 3 tiers' worth of XP
+    if (P.tier >= PASS_TIERS) { while (P.xp >= PASS_XP * 3) { P.xp -= PASS_XP * 3; P.bonus = (P.bonus || 0) + 1; S.caches.silver++; if (!G.manual) { G.ui.toast(`DIG PASS BONUS ${P.bonus}: Silver Cache · press C`); sfx.levelup(); } } return; }
     while (P.xp >= PASS_XP && P.tier < PASS_TIERS) {
       P.xp -= PASS_XP; P.tier++;
       const r = passReward(P.tier);
@@ -305,7 +309,6 @@ function start(hotData) {
       if (r.shards) S.shards += r.shards;
       if (!G.manual) { G.ui.toast(`DIG PASS TIER ${P.tier}: ${r.text} · press C`); sfx.levelup(); }
     }
-    if (P.tier >= PASS_TIERS) P.xp = 0;
   };
   let passT = 0, passBlk = S.stats.blocks;
   // ---------------------------------------------------------------- Expeditions
@@ -363,7 +366,7 @@ function start(hotData) {
     const t = nextCache(S); if (!t) { closeCache(); return; }
     S.caches[t]--; S.stats.caches = (S.stats.caches || 0) + 1;
     const out = [0, 1, 2].map(() => rollReward(t, S, cacheIncome()));
-    const icons = Object.values(REWARD_ICON), stopAt = [700, 1100, 1550], t0 = performance.now();
+    const icons = Object.keys(REWARD_ICON).map(k => ico(k, 48) || REWARD_ICON[k]), stopAt = [700, 1100, 1550], t0 = performance.now();
     G.cacheSpinning = true; $('bCacheGo').disabled = true; $('bCacheAll').style.display = 'none'; renderCacheIdle(); $('bCacheGo').disabled = true; $('bCacheAll').style.display = 'none'; $('cacheH').textContent = CACHE_TIERS[t].name.toUpperCase(); $('cacheH').style.color = CACHE_TIERS[t].color;
     const done = [false, false, false];
     cacheSpin = setInterval(() => {
@@ -373,7 +376,7 @@ function start(hotData) {
         const r = $('reel' + i);
         if (el >= stopAt[i]) {
           done[i] = true; const rw = out[i];
-          r.className = 'reel stop ' + rw.k; r.innerHTML = `<i>${REWARD_ICON[rw.k]}</i><span>${rwText(rw)}</span>`;
+          r.className = 'reel stop ' + rw.k; r.innerHTML = `<i>${ico(rw.k, 64) || REWARD_ICON[rw.k]}</i><span>${rwText(rw)}</span>`;
           if (rw.k === 'jackpot') { sfx.levelup(); G.buzz([30, 40, 60]); G.fx.screenFlash = 0.4; } else if (rw.k === 'relic' || rw.k === 'shards') { sfx.power(); G.buzz(25); } else { sfx.cash(); G.buzz(8); }
         } else { r.innerHTML = `<i>${icons[Math.floor(el / 60 + i * 3) % icons.length]}</i>`; if (Math.floor(el / 60) !== Math.floor((el - 45) / 60)) sfx.ui(); }
       }
@@ -656,6 +659,7 @@ function start(hotData) {
   }
 
   // ---------------------------------------------------------------- start screen & offline earnings
+  try { const lc = logoCanvas(), h1 = document.querySelector('#start h1'); if (lc && h1) { h1.innerHTML = `<img class="logo" src="${lc.toDataURL()}" alt="THE BORE" width="${lc.width * 3}" height="${lc.height * 3}">`; } } catch (e) { /* keep the text title */ }
   if (S.stats.shots > 0) {
     $('bPlay').textContent = 'Continue digging'; $('bNew').style.display = '';
     const p = document.createElement('p'); p.className = 'sub';
@@ -767,7 +771,7 @@ function start(hotData) {
       else if (['research', 'researchDone', 'comp1', 'comp3'].includes(q.v)) bt = st.lab;
       else if (S.stats.time < 3600 && !G.shopOpen) bt = st.campCart;
     }
-    if (!G.noRender) G.world.updateBeacon(bt, S.stats.time, G.player.pos);
+    if (!G.noRender) G.world.updateBeacon(bt, S.stats.time, G.player.pos); if (!G.noRender && G.player.pos.z > -2) G.world.tickProps(performance.now() / 1000);
     const fz = layerZ(S.layer) + 7.5; G.frontCart.position.z += (fz - G.frontCart.position.z) * Math.min(1, dt * 2);
     // music follows the stratum and how hot the fight is
     if (!G.noRender) { music.stratum = Math.floor((S.layer - 1) / 10); const want = G.player.pos.z > 0.5 ? 0 : G.layers.boss() ? 0.95 : G.events.cur ? 0.65 : Math.min(0.75, G.comboN / 50); music.intensity += (want - music.intensity) * Math.min(1, dt * 0.6); }
@@ -778,8 +782,15 @@ function start(hotData) {
   };
   G.foremanBuy = () => {
     const tab = S.foreman.tab;
-    const opts = UPGRADES.filter(u => (tab === 'All' || u.cat === tab) && S.up[u.id] < G.ui.maxFor(u) && (!u.req || u.req(S))).map(u => [upgradeCost(u, S.up[u.id], G.m.discount), u]).sort((a, b) => a[0] - b[0]);
-    if (opts.length && S.credits >= opts[0][0]) { S.credits -= opts[0][0]; S.up[opts[0][1].id]++; G.refresh(); }
+    // up to 25 cheapest-first buys per round, so a whole run's re-buying takes minutes, not half an hour
+    let bought = 0;
+    for (let k = 0; k < 25; k++) {
+      let best = null, bc = Infinity;
+      for (const u of UPGRADES) { if (!(tab === 'All' || u.cat === tab) || S.up[u.id] >= G.ui.maxFor(u) || (u.req && !u.req(S))) continue; const c = upgradeCost(u, S.up[u.id], G.m.discount); if (c < bc) { bc = c; best = u; } }
+      if (!best || S.credits < bc) break;
+      S.credits -= bc; S.up[best.id]++; bought++;
+    }
+    if (bought) G.refresh();
   };
   let last0 = performance.now(), fpsEma = 1 / 60, slowT = 0;
   G.api = { unload, ride, openShop, closeShop, resetWorld, newGame, pause, cycleSlotB };

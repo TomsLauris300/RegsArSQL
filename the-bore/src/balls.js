@@ -7,10 +7,16 @@
 // A ball can bounce many times in one frame and can never tunnel through a block, however fast.
 import * as THREE from 'three';
 import { TUN, ARENA, BLOCK_HALF, MODS, fusionsOf } from './config.js';
-import { basic } from './ps1.js';
+import { basic, canvasTex } from './ps1.js';
+import { ballCanvas, glowCanvas } from './art/props.js';
 import { TRAIL_MAX, trailById, TRAILS } from './cosmetics.js';
 
-const GEO = new THREE.IcosahedronGeometry(1, 1);
+// balls are camera-facing pixel sprites (a shaded 16px ball tinted per mod) with a dithered additive glow;
+// the sprite quad is doubled so scale == radius, exactly like the old unit sphere
+const SPR = (() => { const g = new THREE.Sprite().geometry.clone(); g.scale(2, 2, 2); return g; })();
+let BALL_T = null, GLOW_T = null;
+const ballTex = () => BALL_T || (BALL_T = canvasTex(ballCanvas(), false));
+const glowTex = () => GLOW_T || (GLOW_T = canvasTex(glowCanvas(), false));
 const RING = new THREE.RingGeometry(0.55, 1, 12);
 const TRAIL_N = TRAIL_MAX;
 const TC = new THREE.Color();
@@ -30,24 +36,30 @@ export class Balls {
     this.G = G; this.pool = [];
     this.hit0 = { t: 0, axis: 0, sign: 0, blk: null, kind: '' };
     this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3();
-    for (let i = 0; i < 110; i++) {
-      const m = new THREE.Mesh(GEO, basic({ color: 0xffffff })); m.visible = false; G.scene.add(m);
-      const halo = new THREE.Mesh(GEO, basic({ color: 0xffffff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
-      m.add(halo); halo.scale.setScalar(1.7);
+    for (let i = 0; i < 110; i++) this.addSlot();
+    this.rings = [];
+    for (let i = 0; i < 40; i++) {
+      const m = new THREE.Mesh(RING, basic({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      m.visible = false; this.G.scene.add(m); this.rings.push({ m, life: 0, size: 1 });
+    }
+    this.ri = 0;
+  }
+  // the pool starts at 110 balls and grows on demand up to 240 (late-game volleys, splits, echoes)
+  addSlot() {
+    const G = this.G;
+    {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: ballTex(), color: 0xffffff, alphaTest: 0.5 })); m.geometry = SPR; m.visible = false; G.scene.add(m);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffffff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.geometry = SPR; m.add(halo); halo.scale.setScalar(2.4);
       const tg = new THREE.BufferGeometry();
       tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
       tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
       const trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
       trail.frustumCulled = false; trail.visible = false; G.scene.add(trail);
       const hist = []; for (let k = 0; k < TRAIL_N; k++) hist.push(new THREE.Vector3());
-      this.pool.push({ m, halo, trail, hist, hn: 0, alive: false, pos: m.position, vel: new THREE.Vector3(), col: new THREE.Color(), ignore: new Set() });
+      const slot = { m, halo, trail, hist, hn: 0, alive: false, pos: m.position, vel: new THREE.Vector3(), col: new THREE.Color(), ignore: new Set() };
+      this.pool.push(slot); return slot;
     }
-    this.rings = [];
-    for (let i = 0; i < 40; i++) {
-      const m = new THREE.Mesh(RING, basic({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      m.visible = false; G.scene.add(m); this.rings.push({ m, life: 0, size: 1 });
-    }
-    this.ri = 0;
   }
 
   // ------------------------------------------------------------ recipe & stats
@@ -71,7 +83,7 @@ export class Balls {
 
   spawn(origin, dir, o = {}) {
     const G = this.G, m = G.m;
-    const b = this.pool.find(x => !x.alive); if (!b) return null;
+    const b = this.pool.find(x => !x.alive) || (this.pool.length < 240 ? this.addSlot() : null); if (!b) return null;
     const { mods, fus } = o.recipe || this.recipe();
     const heavy = mods.heavy || 0;
     b.alive = true; b.owner = o.owner || 'player'; b.mini = !!o.mini;

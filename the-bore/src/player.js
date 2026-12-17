@@ -1,7 +1,9 @@
 // First-person controller, launcher viewmodel, firing and station interaction.
 import * as THREE from 'three';
 import { TUN, ARENA } from './config.js';
-import { lambert, basic } from './ps1.js';
+import { lambert, basic, canvasTex } from './ps1.js';
+import { metalTile, plankTile } from './art/world.js';
+import { ballCanvas } from './art/props.js';
 export const SLUG_LVL = 8;
 
 const R = 0.35, EYE = 1.6;
@@ -16,14 +18,17 @@ export class Player {
     // launcher viewmodel
     const gun = this.gun = new THREE.Group(); cam.add(gun);
     gun.position.set(0.34, -0.3, -0.62); gun.scale.setScalar(0.45);
-    const dark = lambert({ color: 0x4a4a46 }), wood = lambert({ color: 0x5a3a22 }), brass = lambert({ color: 0x8a6a30 });
+    // riveted gunmetal, a worn wooden grip and brass fittings, all pixel-art textured
+    const tx = c => { const t = canvasTex(c, false); return t; };
+    const dark = lambert({ map: tx(metalTile(0x4a4a46)) }), wood = lambert({ map: tx(plankTile(0x5a3a22)) }), brass = lambert({ map: tx(metalTile(0x9a7a36)) });
     const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; gun.add(o); return o; };
     add(new THREE.BoxGeometry(0.22, 0.2, 0.7), dark, 0, 0, 0);
     add(new THREE.BoxGeometry(0.13, 0.13, 0.55), brass, 0, 0.04, -0.55);
     add(new THREE.BoxGeometry(0.17, 0.17, 0.06), dark, 0, 0.04, -0.82);
     add(new THREE.BoxGeometry(0.14, 0.28, 0.16), wood, 0, -0.2, 0.18, 0.35);
     add(new THREE.BoxGeometry(0.26, 0.05, 0.3), brass, 0, 0.11, -0.05);
-    this.orb = add(new THREE.BoxGeometry(0.17, 0.17, 0.17), basic({ color: 0xffe08a }), 0, 0.2, -0.05);
+    { const sm = new THREE.SpriteMaterial({ map: canvasTex(ballCanvas(), false), color: 0xffe08a, alphaTest: 0.5 });
+      this.orb = new THREE.Sprite(sm); this.orb.position.set(0, 0.2, -0.05); gun.add(this.orb); this.orbBase = 0.22; this.orb.scale.setScalar(0.22); }
     this.lamp = add(new THREE.BoxGeometry(0.05, 0.1, 0.4), basic({ color: 0xffb347 }), 0.12, 0, -0.1);
     // helmet flashlight
     this.flash = new THREE.SpotLight(0xffe0b0, 22, 26, 0.5, 0.55, 1.3);
@@ -83,7 +88,7 @@ export class Player {
     } else if ((this.charge || 0) > 0) { if (this.charge >= 0.15 && !G.menuOpen) this.slug(this.charge); this.charge = 0; }
     else if (I.alt && G.S.level < SLUG_LVL && !G.menuOpen && !this.slugHint) { this.slugHint = true; G.ui.toast(`Charge shot unlocks at level ${SLUG_LVL}`); }
     if (!I.alt) this.slugHint = false;
-    this.orb.scale.setScalar(1 + 1.6 * (this.charge || 0));
+    this.orb.scale.setScalar(this.orbBase * (1 + 1.6 * (this.charge || 0)));
     const auto = G.touch && G.S.settings.autofire && G.aimBlock && this.pos.z < 0.5;   // touch: fire while the crosshair is on a block
     if ((I.fire || auto) && !G.menuOpen && this.cool <= 0 && !(this.charge > 0)) this.fire();
     // firing from camp rarely reaches the wall: tell new players once

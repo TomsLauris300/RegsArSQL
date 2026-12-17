@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TUN, ARENA } from './config.js';
 import { basic } from './ps1.js';
 import { DROP_COLOR } from './layers.js';
+import { iconCanvas } from './art/icons.js';
 
 const GEO = new THREE.OctahedronGeometry(0.13, 0);
 const MAX = 260;
@@ -10,13 +11,18 @@ const MAX = 260;
 export class Drops {
   constructor(G) {
     this.G = G; this.list = []; this.mats = {};
-    for (const k in DROP_COLOR) this.mats[k] = basic({ color: DROP_COLOR[k] });
+    // drops are billboard sprites of their pixel-art icons (the PS1 way), with the old gem as fallback
+    for (const k in DROP_COLOR) {
+      const c = iconCanvas(k);
+      if (c) { const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; this.mats[k] = new THREE.SpriteMaterial({ map: t, alphaTest: 0.5, fog: true }); }
+      else this.mats[k] = basic({ color: DROP_COLOR[k] });
+    }
     this.tmp = new THREE.Vector3(); this.fullWarn = 0; this.pickT = 0;
   }
   spawn(res, count, amt, p) {
     for (let i = 0; i < count; i++) {
       if (this.list.length >= MAX) { const same = this.list.find(d => d.res === res && !d.claimed); if (same) { same.amt += amt; continue; } }
-      const m = new THREE.Mesh(GEO, this.mats[res]); m.position.copy(p).add(this.tmp.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0.6));
+      const mat = this.mats[res], m = mat.isSpriteMaterial ? new THREE.Sprite(mat) : new THREE.Mesh(GEO, mat); if (m.isSprite) m.scale.setScalar(res === 'relic' ? 0.42 : 0.3); m.position.copy(p).add(this.tmp.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0.6));
       this.G.scene.add(m);
       this.list.push({ res, amt, m, v: new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 3 + 1, Math.random() * 3 + 1.5), claimed: null, magnet: false, age: 0 });
     }
@@ -42,7 +48,7 @@ export class Drops {
     const full = this.carryFull();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const d = this.list[i]; const p = d.m.position; d.age += dt;
-      d.m.rotation.y += dt * 3;
+      if (!d.m.isSprite) d.m.rotation.y += dt * 3;
       if (d.claimed) continue; // a drone is moving it
       const dist = p.distanceTo(pp);
       const relic = d.res === 'relic';

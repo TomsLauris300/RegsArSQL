@@ -8,7 +8,7 @@ export const ascResetsLeft = S => Math.max(0, ASC_MIN_RESETS - ((S.resets || 0) 
 export function essenceFor(S) {
   if (S.maxLayer < ASC_MIN_LAYER || ascResetsLeft(S) > 0) return 0;
   const shards = Math.max(0, (S.stats.shardsEarned || 0) - (S.asc.shardsAt || 0));  // only shards earned since the last ascension
-  return Math.floor(5 * Math.pow((S.maxLayer - 50) / 10, 1.5) + Math.sqrt(shards) / 2);
+  return Math.floor((5 * Math.pow((S.maxLayer - 50) / 10, 1.5) + Math.sqrt(shards) / 2) * Math.pow(1.3, S.asc.n || 0));   // each Ascension pays 30% more than the last
 }
 
 // x/y place each node on the reforge star chart; req is the node(s) it hangs off.

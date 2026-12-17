@@ -18,8 +18,10 @@ export const BLOCK_HALF = 0.49;
 
 export function layerZ(n) { return TUN.firstZ - (n - 1) * TUN.gap; }
 // each stratum past the first is a wall: +90% hp on top of the per-layer curve
+export function overdriveMul(l) { return Math.pow(1.06, l) * Math.pow(2, Math.floor(l / 25)); }
 export function hpScale(n) { return Math.pow(1.24, n - 1) * Math.pow(1.9, Math.floor((n - 1) / 10)); }
-export function valueScale(n) { return Math.pow(1.09, n - 1); }
+// sale value keeps pace a little better in the deep cycles (past layer 70)
+export function valueScale(n) { return Math.pow(1.09, n - 1) * (n > 70 ? Math.pow(1.03, n - 70) : 1); }
 export function isBossLayer(n) { return n % 10 === 0; }
 
 // ---------------------------------------------------------------- blocks
@@ -190,7 +192,7 @@ export const UPGRADES = [
   { id: 'crit',   cat: 'Launcher', name: 'Crit chance',     base: 80,  growth: 1.6,  max: 20, desc: l => `${critChance(l)}% chance to crit` },
   { id: 'critd',  cat: 'Launcher', name: 'Crit damage',     base: 120, growth: 1.65, max: 20, desc: l => `Crits deal x${critMul(l).toFixed(1)}` },
   { id: 'slug',   cat: 'Launcher', name: 'Slug chamber',    base: 300, growth: 1.7,  max: 20, desc: l => `Charge shot (hold right mouse): x${(1 + 0.25 * l).toFixed(2)} damage, ${(1.1 * Math.pow(0.95, l)).toFixed(2)} s to full${l >= 10 ? ', +1 pierce' : ''}${l >= 20 ? ', +2 pierce' : ''}` },
-  { id: 'overdrive', cat: 'Launcher', name: 'Overdrive', base: 50000, growth: 1.35, max: 400, req: S => S.deepest >= 25 || S.resets > 0, desc: l => `x${Math.pow(1.06, l).toFixed(2)} damage (+6% per level, compounding, no real cap)` },
+  { id: 'overdrive', cat: 'Launcher', name: 'Overdrive', base: 50000, growth: 1.25, max: 1000, req: S => S.deepest >= 25 || S.resets > 0, desc: l => `x${fmtBig(overdriveMul(l))} damage (+6% per level, x2 every 25 levels; next x2 at ${(Math.floor(l / 25) + 1) * 25})` },
   { id: 'size',   cat: 'Ballistics', name: 'Ball caliber',  base: 90,  growth: 1.8,  max: 10, desc: l => `${(ballRadius(l) * 200).toFixed(0)} cm balls` },
   { id: 'rubber', cat: 'Ballistics', name: 'Rubber core',   base: 40,  growth: 1.55, max: 20, desc: l => `${6 + l} base bounces before a ball fizzles` },
   { id: 'mom',    cat: 'Ballistics', name: 'Momentum',      base: 100, growth: 1.7,  max: 15, desc: l => `+${(3 * l)}% speed per bounce (max x2.5)` },
@@ -213,7 +215,18 @@ export const UPGRADES = [
 ];
 export const UPGRADE_TABS = ['Launcher', 'Ballistics', 'Suit', 'Automation'];
 
-function fmtN(n) { return n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Number.isInteger(n) || n >= 100 ? Math.round(n).toString() : n.toFixed(1); }
+// One number style for the whole game: 12.3k, 4.56M, 7.89B, 1.23T ... up to No (1e30), then 1.23e45.
+const SUFFIX = ['', 'k', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No'];
+export function fmtBig(n, small = 0) {
+  if (!isFinite(n)) return n > 0 ? '∞' : '-∞';
+  if (n < 0) return '-' + fmtBig(-n, small);
+  if (n < 1e4) return n >= 100 || Number.isInteger(n) ? Math.floor(n).toString() : n.toFixed(small);
+  const e = Math.floor(Math.log10(n) / 3);
+  if (e >= SUFFIX.length) { const x = n.toExponential(2); return x.replace('e+', 'e'); }
+  const v = n / Math.pow(1000, e);
+  return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + SUFFIX[e];
+}
+function fmtN(n) { return fmtBig(n, 1); }
 export function baseDmg(l) { return 4 * (1 + 0.35 * l) * Math.pow(2, Math.floor(l / 10)); }
 export function fireInterval(l) { return 0.34 * Math.pow(0.91, l); }
 export function ballSpeed(l) { return 24 * (1 + 0.07 * l); }

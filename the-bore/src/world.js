@@ -1,8 +1,12 @@
 // Static world: the camp pit, its stations, and the endless tunnel built segment by segment.
 import * as THREE from 'three';
 import { TUN, ARENA, stratumOf } from './config.js';
-import { lambert, basic, rockTex, stripeTex, textTex } from './ps1.js';
+import { lambert, basic, rockTex, stripeTex, textTex, canvasTex } from './ps1.js';
+import * as ART from './art/world.js';
+import * as PROP from './art/props.js';
+const AT = (c, rep = true) => canvasTex(c, rep);   // pixel-art canvas -> nearest-filtered texture
 
+let railM0 = null; const RAIL = () => railM0 || (railM0 = lambert({ map: canvasTex(ART.metalTile(0x5a5a55)) }));
 function rep(tex, rx, ry) { const t = tex.clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return t; }
 
 export class World {
@@ -13,6 +17,7 @@ export class World {
     this.colliders = [];      // camp AABBs on xz: [minX, maxX, minZ, maxZ]
     this.stations = {};       // named world positions for interaction
     this.group = new THREE.Group(); scene.add(this.group);
+    this.anims = [];          // animated pixel-art canvases {c, t}
     this.buildCamp();
     this.lights = [];
     for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffb347, 0, 12, 1.6); scene.add(l); this.lights.push(l); }
@@ -25,15 +30,21 @@ export class World {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); parent.add(m); return m;
   }
   sign(text, w, h, x, y, z, ry, fg = '#d9a21e', bg = '#1a1612') {
-    const t = textTex(text, Math.round(64 * w / h), 64, bg, fg, 40);
+    const t = AT(ART.signCanvas(text, Math.max(24, Math.round(24 * w / h)), 24, bg === '#1a1612' ? undefined : bg, fg), false);
     return this.plane(w, h, basic({ map: t }), x, y, z, 0, ry);
+  }
+  // animated pixel screen: material whose canvas redraws a few times a second
+  animMat(c) { const t = AT(c, false); this.anims.push({ c, t }); return basic({ map: t }); }
+  tickProps(time) {
+    if ((this._pt = (this._pt || 0) + 1) % 6) return;   // ~10 fps at 60
+    for (const a of this.anims) { a.c.draw(time); a.t.needsUpdate = true; }
   }
   collide(cx, cz, w, d) { this.colliders.push([cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2]); }
 
   buildCamp() {
     const S0 = stratumOf(1);
-    const floorT = rockTex(0x4e4236, 3);
-    const wallT = rockTex(0x3d342c, 5);
+    const floorT = AT(ART.floorTile(0x4e4236, 3));
+    const wallT = AT(ART.rockTile(0x3d342c, 5));
     const W = ARENA.maxX - ARENA.minX, D = ARENA.maxZ - ARENA.minZ;
     this.plane(W, D, lambert({ map: rep(floorT, W / 2, D / 2) }), 0, 0, D / 2, -Math.PI / 2);
     // pit walls
@@ -46,7 +57,7 @@ export class World {
     this.plane(sideW, ARENA.h, wm(sideW, ARENA.h), TUN.halfW + sideW / 2, ARENA.h / 2, 0);
     this.plane(TUN.halfW * 2, ARENA.h - TUN.h, wm(8, 6), 0, TUN.h + (ARENA.h - TUN.h) / 2, 0);
     // mouth frame with hazard stripes
-    const hz = (w, h, x, y) => this.box(w, h, 0.5, x, y, 0.2, lambert({ map: rep(stripeTex('#d9a21e', '#1a1612'), w / 0.6, h / 0.6) }));
+    const hz = (w, h, x, y) => this.box(w, h, 0.5, x, y, 0.2, lambert({ map: rep(AT(ART.hazardTile('#d9a21e', '#1a1612')), w / 0.6, h / 0.6) }));
     hz(9.2, 0.6, 0, 6.3); hz(0.6, 6.6, -4.3, 3.3); hz(0.6, 6.6, 4.3, 3.3);
     this.sign('THE BORE', 6, 1.1, 0, 7.45, 0.06, 0);
     // play-area border (amber glow strips)
@@ -54,56 +65,56 @@ export class World {
     for (const [w, d, x, z] of [[24, 0.1, 0, 1.4], [24, 0.1, 0, 18.6], [0.1, 17.2, -12, 10], [0.1, 17.2, 12, 10]]) this.box(w, 0.02, d, x, 0.01, z, glow);
 
     // workshop hut (left)
-    const hutM = lambert({ map: rep(rockTex(0x5e5245, 9), 2, 2) });
-    const roofM = lambert({ map: rep(rockTex(0x3a2f26, 4), 3, 1) });
+    const hutM = lambert({ map: rep(AT(ART.plankTile(0x6a5038)), 2, 2) });
+    const roofM = lambert({ map: rep(AT(ART.roofTile(0x3a2f26)), 3, 1) });
     this.box(4.4, 3.2, 3.4, -8.2, 1.6, 5.2, hutM); this.box(5.2, 0.35, 4.2, -8.2, 3.35, 5.2, roofM);
-    this.box(2.4, 1.6, 0.1, -7.8, 1.6, 6.95, basic({ color: 0x111111 }));
-    this.screen = this.box(2.0, 1.2, 0.05, -7.8, 1.6, 7.02, basic({ color: 0x5fd06a }));
+    this.box(2.4, 1.6, 0.1, -7.8, 1.6, 6.95, lambert({ map: AT(ART.metalTile(0x2a2a28), false) }));
+    this.screen = this.box(2.0, 1.2, 0.05, -7.8, 1.6, 7.02, this.animMat(PROP.workshopScreen()));
     this.sign('WORKSHOP', 3.6, 0.7, -8.2, 4.0, 7.35, 0);
-    this.box(1.4, 0.9, 0.8, -5.0, 0.45, 7.5, lambert({ color: 0x4a4a46 }));
+    this.box(1.4, 0.9, 0.8, -5.0, 0.45, 7.5, lambert({ map: AT(ART.crateTile(0x4a4a46), false) }));
     this.collide(-8.2, 5.2, 4.6, 3.6); this.collide(-5.0, 7.5, 1.6, 1.0);
     this.stations.workshop = new THREE.Vector3(-7.8, 1.6, 8.3);
     this.lamps.push({ pos: new THREE.Vector3(-7.8, 2.4, 8.2), color: 0x5fd06a, seg: -1 });
 
     // refinery tank + furnace hopper (right)
-    const metal = lambert({ map: rep(rockTex(0x6a6a62, 11), 2, 2) });
+    const metal = lambert({ map: rep(AT(ART.metalTile(0x6a6a62)), 2, 2) });
     const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 4.5, 10), metal); tank.position.set(8.6, 2.25, 3.4); this.group.add(tank);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.3, 10), lambert({ color: 0x4a4a46 })); cap.position.set(8.6, 4.6, 3.4); this.group.add(cap);
-    this.tankGauge = this.box(0.36, 1.6, 0.06, 8.6, 1.5, 4.95, basic({ color: 0xff9a2e }));
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.3, 10), lambert({ map: AT(ART.metalTile(0x4a4a46)) })); cap.position.set(8.6, 4.6, 3.4); this.group.add(cap);
+    this.tankGauge = this.box(0.36, 1.6, 0.06, 8.6, 1.5, 4.95, this.animMat(PROP.gaugeCanvas()));
     this.sign('REFINERY', 2.6, 0.6, 8.6, 5.3, 4.95, 0);
-    this.box(2.6, 1.6, 2.2, 6.0, 0.8, 6.4, lambert({ color: 0x4a4a46 }));
-    this.furnace = this.box(1.4, 0.3, 0.06, 6.0, 0.9, 7.53, basic({ color: 0xff7a1a }));
-    this.box(1.6, 0.5, 1.2, 6.0, 1.85, 6.4, lambert({ color: 0x2b2620 })); // hopper
+    this.box(2.6, 1.6, 2.2, 6.0, 0.8, 6.4, metal);
+    this.furnace = this.box(1.4, 0.3, 0.06, 6.0, 0.9, 7.53, this.animMat(PROP.furnaceCanvas()));
+    this.box(1.6, 0.5, 1.2, 6.0, 1.85, 6.4, lambert({ map: AT(ART.metalTile(0x2b2620), false) })); // hopper
     this.collide(8.6, 3.4, 3.2, 3.2); this.collide(6.0, 6.4, 2.8, 2.4);
     this.stations.refinery = new THREE.Vector3(6.0, 1.2, 8.1);
     this.lamps.push({ pos: new THREE.Vector3(6.0, 1.4, 8.4), color: 0xff7a1a, seg: -1 });
     // pipe from tunnel side
     const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(4.2, 5.2, -0.3), new THREE.Vector3(6.0, 5.6, 0.9), new THREE.Vector3(7.6, 5.0, 2.2), new THREE.Vector3(8.2, 4.6, 2.7)]);
-    this.group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.22, 6), lambert({ color: 0x4a4a46 })));
+    this.group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.22, 6), lambert({ map: rep(AT(ART.metalTile(0x4a4a46)), 6, 1) })));
 
     // exchange kiosk (right, back)
     this.box(2.4, 2.6, 3.0, 12.2, 1.3, 12.5, hutM); this.box(2.8, 0.3, 3.6, 12.2, 2.75, 12.5, roofM);
-    this.box(0.06, 1.0, 1.8, 10.97, 1.4, 12.5, basic({ color: 0xd9a21e }));
+    this.box(0.06, 1.0, 1.8, 10.97, 1.4, 12.5, this.animMat(PROP.exchangeScreen()));
     this.sign('EXCHANGE', 2.8, 0.6, 10.9, 3.35, 12.5, -Math.PI / 2);
-    for (let i = 0; i < 4; i++) this.box(0.9, 0.9, 0.9, 12.6 - (i % 2) * 1.0, 0.45 + Math.floor(i / 2) * 0.9, 15.2, lambert({ map: rep(rockTex(0x6a5038, 13 + i), 1, 1) }));
+    for (let i = 0; i < 4; i++) this.box(0.9, 0.9, 0.9, 12.6 - (i % 2) * 1.0, 0.45 + Math.floor(i / 2) * 0.9, 15.2, lambert({ map: AT(ART.crateTile(0x6a5038), false) }));
     this.collide(12.2, 12.5, 2.6, 3.2); this.collide(12.1, 15.2, 2.2, 1.0);
     this.stations.exchange = new THREE.Vector3(10.2, 1.4, 12.5);
     this.lamps.push({ pos: new THREE.Vector3(10.4, 2.6, 12.5), color: 0xd9a21e, seg: -1 });
 
     // research lab (left, back): a domed hut with a radar dish
     this.box(3.6, 2.8, 3.4, -11.6, 1.4, 13.6, hutM); this.box(4.2, 0.3, 4.0, -11.6, 2.95, 13.6, roofM);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), lambert({ color: 0x6a6a62 })); dome.position.set(-11.6, 3.1, 13.6); this.group.add(dome);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), lambert({ map: rep(AT(ART.metalTile(0x6a6a62)), 3, 1) })); dome.position.set(-11.6, 3.1, 13.6); this.group.add(dome);
     this.dish = new THREE.Group(); this.dish.position.set(-11.6, 4.6, 13.6); this.group.add(this.dish);
     this.box(0.12, 0.9, 0.12, 0, -0.3, 0, lambert({ color: 0x3a3a36 }), this.dish);
     this.box(1.4, 1.0, 0.1, 0, 0.3, 0.1, lambert({ color: 0xc8c0b0 }), this.dish);
-    this.labScreen = this.box(0.06, 1.0, 1.6, -9.78, 1.5, 13.6, basic({ color: 0x9f7aff }));
+    this.labScreen = this.box(0.06, 1.0, 1.6, -9.78, 1.5, 13.6, this.animMat(PROP.labScreen()));
     this.sign('LAB', 1.6, 0.6, -9.74, 3.4, 13.6, Math.PI / 2);
     this.collide(-11.6, 13.6, 3.8, 3.6);
     this.stations.lab = new THREE.Vector3(-9.0, 1.4, 13.6);
     this.lamps.push({ pos: new THREE.Vector3(-9.2, 2.6, 13.6), color: 0x9f7aff, seg: -1 });
 
     // rails out of the mouth + camp cart
-    const railM = lambert({ color: 0x5a5a55 });
+    const railM = RAIL();
     for (const rx of [-0.7, 0.7]) this.box(0.1, 0.1, 6, rx, 0.06, 3, railM);
     this.campCart = this.makeCart(0, 4.2);
     this.stations.campCart = new THREE.Vector3(0, 1, 4.2);
@@ -112,16 +123,16 @@ export class World {
     // floodlights on the rim
     for (const x of [-11, 11]) {
       const sl = new THREE.SpotLight(0xffb347, 260, 36, 0.75, 0.6, 1.4); sl.position.set(x, 11, 17); sl.target.position.set(x * 0.4, 0, 5); this.scene.add(sl, sl.target);
-      this.box(1.2, 0.5, 0.5, x, 11, 17.5, basic({ color: 0xffd9a0 }));
+      this.box(1.2, 0.5, 0.5, x, 11, 17.5, basic({ map: AT(PROP.floodCanvas(), false) }));
     }
   }
 
   makeCart(x, z) {
     const g = new THREE.Group();
-    const m = lambert({ map: rep(rockTex(0x4a4a46, 21), 1, 1) });
+    const m = lambert({ map: AT(ART.metalTile(0x4a4a46), false) });
     this.box(1.6, 0.8, 1.2, 0, 0.62, 0, m, g);
     for (const [dx, dz] of [[-0.6, -0.45], [0.6, -0.45], [-0.6, 0.45], [0.6, 0.45]]) this.box(0.1, 0.3, 0.3, dx * 1.15, 0.18, dz, lambert({ color: 0x2b2620 }), g);
-    this.box(1.3, 0.2, 0.9, 0, 1.05, 0, lambert({ color: 0x6e6155 }), g);
+    this.box(1.3, 0.2, 0.9, 0, 1.05, 0, lambert({ map: AT(ART.plankTile(0x6e6155), false) }), g);
     g.position.set(x, 0, z); this.group.add(g); return g;
   }
 
@@ -175,19 +186,19 @@ export class World {
     const n = k + 1; const st = stratumOf(n);
     const g = new THREE.Group(); this.group.add(g);
     const z0 = -k * TUN.gap, len = TUN.gap, zc = z0 - len / 2;
-    const wallT = rockTex(st.rock, 30 + (k % 4));
+    const wallT = AT(ART.rockTile(st.rock, 30 + (k % 4)));
     const wall = lambert({ map: rep(wallT, len / 2, TUN.h / 2) });
-    const roof = lambert({ map: rep(rockTex(st.rock2, 40 + (k % 3)), len / 2, TUN.halfW) });
+    const roof = lambert({ map: rep(AT(ART.rockTile(st.rock2, 40 + (k % 3))), len / 2, TUN.halfW) });
     this.plane(len, TUN.h, wall, -TUN.halfW, TUN.h / 2, zc, 0, Math.PI / 2, g);
     this.plane(len, TUN.h, wall, TUN.halfW, TUN.h / 2, zc, 0, -Math.PI / 2, g);
     this.plane(TUN.halfW * 2, len, roof, 0, TUN.h, zc, Math.PI / 2, 0, g);
-    this.plane(TUN.halfW * 2, len, lambert({ map: rep(rockTex(st.rock2, 50 + (k % 3)), TUN.halfW, len / 2) }), 0, 0.001, zc, -Math.PI / 2, 0, g);
+    this.plane(TUN.halfW * 2, len, lambert({ map: rep(AT(ART.floorTile(st.rock2, 50 + (k % 3))), TUN.halfW, len / 2) }), 0, 0.001, zc, -Math.PI / 2, 0, g);
     // rails and sleepers
-    const railM = lambert({ color: 0x5a5a55 }); const slM = lambert({ color: st.rib });
+    const railM = RAIL(); const slM = lambert({ map: rep(AT(ART.plankTile(st.rib)), 2, 0.3) });
     for (const rx of [-0.7, 0.7]) this.box(0.1, 0.1, len, rx, 0.06, zc, railM, g);
     for (let s = 0; s < 7; s++) this.box(2, 0.06, 0.3, 0, 0.03, z0 - 0.6 - s * 1.3, slM, g);
     // support rib + lamp
-    const ribM = lambert({ map: rep(rockTex(st.rib, 60), 1, 3) });
+    const ribM = lambert({ map: rep(AT(ART.ribTile(st.rib)), 1, 3) });
     const rz = z0 - 2.5;
     this.box(0.4, TUN.h, 0.4, -TUN.halfW + 0.2, TUN.h / 2, rz, ribM, g);
     this.box(0.4, TUN.h, 0.4, TUN.halfW - 0.2, TUN.h / 2, rz, ribM, g);

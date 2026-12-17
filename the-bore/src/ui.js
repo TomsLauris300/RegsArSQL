@@ -2,10 +2,12 @@
 import { Vector3, Color } from 'three';
 import { TRAILS, trailsOwned } from './cosmetics.js';
 import { EXPEDITIONS, expById, lootText } from './expeditions.js';
+import { ico } from './art/ui-icons.js';
 import { PASS_XP, PASS_TIERS, PASS_GAIN, PASS_SRC_TEXT, passReward, weekEndsIn } from './pass.js';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
   GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf, valueScale, AFFIXES, masteryOf, MASTERY_AT,
+  fmtBig,
 } from './config.js';
 import { priceOf, sell } from './automation.js';
 import { RELIC_SETS, setsOwned } from './meta.js';
@@ -21,12 +23,14 @@ import { PRESSURES, PRESSURE_UNLOCK, pressureBonus } from './pressure.js';
 import { JOURNAL } from './journal.js';
 
 const $ = id => document.getElementById(id);
-export const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.floor(n).toString();
+export const fmt = n => fmtBig(n);
 const SLOTS = ['A', 'B', 'C'];
 export const fmtTime = s => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s` : `${Math.ceil(s)}s`;
 
 export class UI {
   constructor(G) {
+    // HUD labels become pixel-art icons (the word stays as a tooltip)
+    for (const el of document.querySelectorAll('[data-ico]')) { const h = ico(el.dataset.ico, 16); if (h) { el.title = el.textContent; el.innerHTML = h; } }
     this.G = G; this.cache = {}; this.tab = 'Launcher'; this.mode = 'workshop'; this.confirmReset = false;
     $('tabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.tab = t.dataset.tab; this.confirmReset = false; G.sfx.ui(); this.renderShop(); } });
     // never re-render the panel between mousedown and click, or the click lands on a dead node
@@ -116,7 +120,7 @@ export class UI {
     const C = S.carryC; this.set('cScrap', fmt(C.scrap)); this.set('cOre', fmt(C.ore)); this.set('cCrys', fmt(C.crystal)); this.set('cGold', fmt(C.gold));
     const q = S.queue.ore + S.queue.crystal + S.queue.gold;
     if (G.touch) { const has = S.ware.scrap + S.ware.bar + S.ware.lens + S.ware.ingot + q >= 1; if (this.cache.wareOn !== has) { this.cache.wareOn = has; $('ware').parentElement.style.display = has ? '' : 'none'; } }
-    this.set('ware', `${fmt(S.ware.scrap)} scrap · ${fmt(S.ware.bar)} bar · ${fmt(S.ware.lens)} lens · ${fmt(S.ware.ingot)} ingot${q >= 1 ? ` · ${fmt(q)} refining` : ''}`);
+    this.set('ware', `${ico('scrap')}${fmt(S.ware.scrap)} ${ico('bar')}${fmt(S.ware.bar)} ${ico('lens')}${fmt(S.ware.lens)} ${ico('ingot')}${fmt(S.ware.ingot)}${q >= 1 ? ` · ${fmt(q)} refining` : ''}`, 'innerHTML');
     this.set('goal', this.tt(this.goal()), 'innerHTML');
     this.tags();
     const rec = G.balls.recipe();
@@ -124,7 +128,7 @@ export class UI {
       const id = S.recipe[i], el = 'slot' + SLOTS[i];
       if (i === 2 && !S.slotC) { this.show(el, false); continue; }
       this.show(el, true);
-      this.set(el, id ? `${MODS[id].name}<br>Lv ${S.mods[id]}` : `empty<br><span class="small">Ball Lab</span>`, 'innerHTML');
+      this.set(el, id ? `${ico(id, 32, 'big')}<br>${MODS[id].name} ${S.mods[id]}` : `empty<br><span class="small">Ball Lab</span>`, 'innerHTML');
     }
     const bk = Object.keys(S.boons || {}); this.show('boonT', bk.length > 0);
     if (bk.length) this.set('boonT', `BOONS x${Object.values(S.boons).reduce((a, b) => a + b, 0)}`);
@@ -202,7 +206,7 @@ export class UI {
     if (D.goal) {
       const dm = dailyMod(D.day);
       this.set('dayT', D.done ? `DAILY DONE · streak ${D.streak} · ${dm.name}: ${dm.desc}` : `DAILY · ${D.goal.text}: ${D.goal.need < 1e6 ? Math.floor(dailyProgress(S)).toLocaleString('en') + ' / ' + D.goal.need.toLocaleString('en') : fmt(dailyProgress(S)) + ' / ' + fmt(D.goal.need)} · ${dm.name}`);
-      const P = S.pass; if (P && P.week) this.set('passT', P.tier >= PASS_TIERS ? 'DIG PASS COMPLETE' : `DIG PASS T${P.tier} · ${Math.floor(P.xp)}/${PASS_XP} XP`);
+      const P = S.pass; if (P && P.week) this.set('passT', P.tier >= PASS_TIERS ? `DIG PASS BONUS · ${Math.floor(P.xp)}/${PASS_XP * 3} XP` : `DIG PASS T${P.tier} · ${Math.floor(P.xp)}/${PASS_XP} XP`);
       if (this.cache.dayDone !== D.done) { this.cache.dayDone = D.done; $('dayT').classList.toggle('done', D.done); }
     }
     if (this.questFlash > 0) { $('quest').classList.remove('flash'); void $('quest').offsetWidth; $('quest').classList.add('flash'); this.questFlash = 0; }
@@ -258,10 +262,10 @@ export class UI {
   pay(c) { const S = this.G.S; S.credits -= c[0]; S.ware.bar -= c[1] || 0; S.ware.lens -= c[2] || 0; }
   costHtml(c) {
     const S = this.G.S; const parts = [];
-    parts.push(`<span class="cost ${S.credits >= c[0] ? '' : 'no'}">${fmt(c[0])} cr</span>`);
-    if (c[1]) parts.push(`<span class="cost ${S.ware.bar >= c[1] ? '' : 'no'}">${c[1]} bar</span>`);
-    if (c[2]) parts.push(`<span class="cost ${S.ware.lens >= c[2] ? '' : 'no'}">${c[2]} lens</span>`);
-    return parts.join(' + ');
+    parts.push(`<span class="cost ${S.credits >= c[0] ? '' : 'no'}">${ico('cr')}${fmt(c[0])}</span>`);
+    if (c[1]) parts.push(`<span class="cost ${S.ware.bar >= c[1] ? '' : 'no'}">${ico('bar')}${c[1]}</span>`);
+    if (c[2]) parts.push(`<span class="cost ${S.ware.lens >= c[2] ? '' : 'no'}">${ico('lens')}${c[2]}</span>`);
+    return parts.join(' ');
   }
   maxFor(u) { const m = this.G.m; return u.max + (u.id === 'drone' ? m.droneMaxAdd : u.id === 'turret' ? m.turretMaxAdd : 0); }
   tabs() {
@@ -289,7 +293,7 @@ export class UI {
 
   renderShop() {
     const S = this.G.S;
-    $('wallet').innerHTML = `<span>Credits <b>${fmt(S.credits)}</b></span><span>Bars <b>${fmt(S.ware.bar)}</b></span><span>Lenses <b>${fmt(S.ware.lens)}</b></span><span>Ingots <b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span>Core shards <b>${S.shards}</b></span>` : ''}`;
+    $('wallet').innerHTML = `<span title="Credits">${ico('cr', 16)}<b>${fmt(S.credits)}</b></span><span title="Iron bars">${ico('bar', 16)}<b>${fmt(S.ware.bar)}</b></span><span title="Lenses">${ico('lens', 16)}<b>${fmt(S.ware.lens)}</b></span><span title="Gold ingots">${ico('ingot', 16)}<b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span title="Core shards">${ico('shards', 16)}<b>${S.shards}</b></span>` : ''}`;
     $('tabs').innerHTML = this.tabs().map(t => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('');
     const fn = { 'Ball Lab': this.lab, 'Deep Core': this.core, Codex: this.codex, Market: this.market, Contracts: this.contracts, Talents: this.talents, Relics: this.relics, Milestones: this.milestones, Research: this.research, Companions: this.companions, Ascension: this.ascension, 'Dig Pass': this.passTab }[this.tab] || this.upgrades;
     const body = $('shopBody'), sc = body.scrollTop; body.innerHTML = fn.call(this); body.scrollTop = sc;
@@ -301,13 +305,13 @@ export class UI {
     const S = this.G.S; const disc = this.G.m.discount;
     let pre = '';
     if (this.tab === 'Automation' && this.G.m.foreman) {
-      pre = `<div class="up" style="margin-bottom:10px"><div class="t"><span>FOREMAN</span><span class="small">${S.foreman.on ? 'working' : 'idle'}</span></div><div class="d">Buys the cheapest upgrade in the chosen tab every 3 seconds.</div><div class="c"><button data-act="foreman">${S.foreman.on ? 'Stop' : 'Start'}</button>${['Launcher', 'Ballistics', 'Suit', 'Automation', 'All'].map(t => `<button data-act="ftab" data-id="${t}" ${S.foreman.tab === t ? 'disabled' : ''}>${t}</button>`).join('')}</div></div>`;
+      pre = `<div class="up" style="margin-bottom:10px"><div class="t"><span>FOREMAN</span><span class="small">${S.foreman.on ? 'working' : 'idle'}</span></div><div class="d">Every 3 seconds, buys the cheapest upgrades in the chosen tab (up to 25 at a time).</div><div class="c"><button data-act="foreman">${S.foreman.on ? 'Stop' : 'Start'}</button>${['Launcher', 'Ballistics', 'Suit', 'Automation', 'All'].map(t => `<button data-act="ftab" data-id="${t}" ${S.foreman.tab === t ? 'disabled' : ''}>${t}</button>`).join('')}</div></div>`;
     }
-    return pre + '<div class="grid">' + UPGRADES.filter(u => u.cat === this.tab && (!u.req || u.req(S))).map(u => {
+    return pre + '<div class="grid">' + UPGRADES.filter(u => u.cat === this.tab && (!u.req || u.req(S))).sort((a, b) => (S.up[a.id] >= this.maxFor(a)) - (S.up[b.id] >= this.maxFor(b))).map(u => {
       const l = S.up[u.id];
       const max = l >= this.maxFor(u); const c = [upgradeCost(u, l, disc)];
-      const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button data-act="up" data-id="${u.id}" ${this.canPay(c) ? '' : 'disabled'}>Buy</button> ${this.costHtml(c)}`;
-      return `<div class="up"><div class="t"><span>${u.name}</span><span class="small">Lv ${l}/${this.maxFor(u)}</span></div><div class="d">${this.tt(`Now: ${u.desc(l)}${max ? '' : `<br>Next: ${u.desc(l + 1)}`}`)}</div><div class="c">${btn}</div></div>`;
+      const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button data-act="up" data-id="${u.id}" ${this.canPay(c) ? '' : 'disabled'}>Buy</button><button data-act="upmax" data-id="${u.id}" ${this.canPay(c) ? '' : 'disabled'} title="Buy as many levels as you can afford">Max</button> ${this.costHtml(c)}`;
+      return `<div class="up"><div class="t"><span>${u.name}</span><span class="small">Lv ${l}/${this.maxFor(u)}</span></div><div class="d">${this.tt(`Now: ${u.desc(l)}${max ? '' : `<br>Next: ${u.desc(l + 1)}`}`)}${u.id === 'dmg' ? `<br><span class="small">Real hit with every bonus: <b>${fmt(this.G.m.dmg)}</b></span>` : ''}</div><div class="c">${btn}</div></div>`;
     }).join('') + '</div>';
   }
 
@@ -327,7 +331,7 @@ export class UI {
       else { const c = modCost(id, l); btn = `<button data-act="mod" data-id="${id}" ${this.canPay(c) ? '' : 'disabled'}>Upgrade</button><div class="cl">${this.costHtml(c)}</div>`; }
       const eq = l > 0 ? '<span class="small">Slot</span>' + SLOTS.slice(0, slots).map((s, i) => `<button data-act="slot${i}" data-id="${id}" ${S.recipe[i] === id ? 'disabled class="in"' : ''}>${S.recipe[i] === id ? 'in ' + s : s}</button>`).join('') : '';
       const sw = `<i class="sw" style="background:#${m.color.toString(16).padStart(6, '0')}"></i>`;
-      return `<div class="up ${S.recipe.slice(0, slots).includes(id) ? 'act' : ''}"><div class="t"><span>${sw}${m.name}</span><span class="small">${l ? 'Lv ' + l + '/' + (MOD_MAX + this.G.m.modMaxAdd) : 'locked'}</span></div><div class="d">${m.desc(Math.max(1, l))}</div><div class="c">${btn}</div><div class="c">${eq}</div></div>`;
+      return `<div class="up ${S.recipe.slice(0, slots).includes(id) ? 'act' : ''}"><div class="t"><span>${ico(id, 32) || sw}${m.name}</span><span class="small">${l ? 'Lv ' + l + '/' + (MOD_MAX + this.G.m.modMaxAdd) : 'locked'}</span></div><div class="d">${m.desc(Math.max(1, l))}</div><div class="c">${btn}</div><div class="c">${eq}</div></div>`;
     }).join('') + '</div>';
     const FL = this.G.m.fusionLvl; const active = fusionsOf(S.slotC ? S.recipe : S.recipe.slice(0, 2), S.mods, FL).map(f => f.id);
     html += `<h2 style="font-size:26px;margin:16px 0 6px">FUSIONS ${S.fusionsSeen.length}/${FUSIONS.length}</h2><div class="grid">` + FUSIONS.map(f => {
@@ -390,7 +394,7 @@ export class UI {
     const G = this.G, S = G.S, P = S.pass, now = Math.min(PASS_TIERS, P.tier + 1);
     const left = weekEndsIn(), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600);
     let html = `<p class="small" style="margin:0 0 8px">A new 30-tier pass every Monday. Every tier pays Iron, Silver or Core Caches (every 5th tier a Core), and tier 30 adds shards: ${G.touch ? 'tap <b>CACHE</b>' : 'press <b>C</b>'} to open caches. Resets in ${d}d ${h}h.</p>`;
-    html += `<div class="pbar"><b>TIER ${P.tier}/${PASS_TIERS}</b><i><u style="width:${P.tier >= PASS_TIERS ? 100 : P.xp / 1.5}%"></u></i><span>${P.tier >= PASS_TIERS ? 'complete' : Math.floor(P.xp) + '/150 XP'}</span></div>`;
+    html += `<div class="pbar"><b>TIER ${P.tier}/${PASS_TIERS}</b><i><u style="width:${P.tier >= PASS_TIERS ? P.xp / 4.5 : P.xp / 1.5}%"></u></i><span>${P.tier >= PASS_TIERS ? `bonus ${P.bonus || 0} · ${Math.floor(P.xp)}/${PASS_XP * 3} XP to the next Silver Cache` : Math.floor(P.xp) + '/150 XP'}</span></div>`;
     html += `<p class="small" style="margin:6px 0 10px">Pass XP: ${PASS_SRC_TEXT.map(([t, k]) => `${t} +${PASS_GAIN[k]}`).join(' · ')}</p><div class="ptrack">`;
     for (let t = 1; t <= PASS_TIERS; t++) { const r = passReward(t), got = t <= P.tier, big = r.core; html += `<div class="pt ${got ? 'got' : ''} ${t === now && !got ? 'now' : ''} ${big ? 'big' : ''}"><b>${t}</b><span>${r.text}</span>${got ? '<em>✓</em>' : ''}</div>`; }
     return html + '</div>';
@@ -440,14 +444,14 @@ export class UI {
   // costs as [credits, bars, lenses, ingots]
   canPay4(c) { const S = this.G.S; return S.credits >= c[0] && S.ware.bar >= c[1] && S.ware.lens >= c[2] && S.ware.ingot >= (c[3] || 0); }
   pay4(c) { const S = this.G.S; S.credits -= c[0]; S.ware.bar -= c[1]; S.ware.lens -= c[2]; S.ware.ingot -= c[3] || 0; }
-  // compact cost for small tree nodes: 4k·70▮·18◆·2●, each part red when you can't cover it
+  // compact cost for small tree nodes: credits, bars, lenses, ingots, each part red when you can't cover it
   miniCost(c) {
-    const S = this.G.S, have = [S.credits, S.ware.bar, S.ware.lens, S.ware.ingot], sym = ['', '▮', '◆', '●'];
-    return c.map((v, i) => v ? `<span style="color:${have[i] >= v ? '#8fe07a' : '#d06a5a'}">${fmt(v)}${sym[i]}</span>` : '').filter(Boolean).join('·');
+    const S = this.G.S, have = [S.credits, S.ware.bar, S.ware.lens, S.ware.ingot], sym = ['cr', 'bar', 'lens', 'ingot'];
+    return c.map((v, i) => v ? `<span style="color:${have[i] >= v ? '#8fe07a' : '#d06a5a'}">${ico(sym[i], 16)}${fmt(v)}</span>` : '').filter(Boolean).join(' ');
   }
   costHtml4(c) {
     const S = this.G.S, have = [S.credits, S.ware.bar, S.ware.lens, S.ware.ingot], name = ['cr', 'bar', 'lens', 'ingot'];
-    return c.map((v, i) => v ? `<span class="cost ${have[i] >= v ? '' : 'no'}">${fmt(v)} ${name[i]}</span>` : '').filter(Boolean).join(' + ');
+    return c.map((v, i) => v ? `<span class="cost ${have[i] >= v ? '' : 'no'}">${ico(name[i])}${fmt(v)}</span>` : '').filter(Boolean).join(' ');
   }
 
   talents() {
@@ -472,7 +476,7 @@ export class UI {
     const G = this.G, S = G.S, A = S.asc, gain = essenceFor(S);
     let html = `<div class="up" style="margin-bottom:10px;border-color:#b98aff"><div class="t"><span style="color:#d6b8ff">ASCENSION ${A.n ? '· ' + A.n + ' done' : ''}</span><span class="small">${A.essence} Void Essence</span></div>
       <div class="d">Do ${2} Depth Resets, then break layer ${ASC_MIN_LAYER} in one run, and reforge the Bore.${ascResetsLeft(S) ? ` <b style="color:var(--acc)">${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''} needed.</b>` : ''} Ascending wipes Core shards and perks on top of a Depth Reset. Research, companions, relics, milestones and orders stay.<br>
-      Essence = 5 x ((deepest - 50) / 10)^1.5 + sqrt(shards earned since your last Ascension) / 2. Deepest this run: layer ${S.maxLayer}. Ascend now for <b style="color:#d6b8ff">${gain}</b>.</div>
+      Essence = 5 x ((deepest - 50) / 10)^1.5 + sqrt(shards earned since your last Ascension) / 2, x1.3 for every Ascension already done. Deepest this run: layer ${S.maxLayer}. Ascend now for <b style="color:#d6b8ff">${gain}</b>.</div>
       <div class="c"><button class="go" data-act="ascend" ${gain > 0 ? '' : 'disabled'}>${this.confirmAsc ? (this.G.touch ? 'Tap' : 'Click') + ' again: this wipes shards and perks' : gain > 0 ? 'Ascend' : ascResetsLeft(S) ? `${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''}` : `Reach layer ${ASC_MIN_LAYER}`}</button></div></div>`;
     const W = 205, H = 84, SX = 112, SY = 100;
     const w = 6 * SX + W, h = 4 * SY + H + 4;
@@ -505,7 +509,7 @@ export class UI {
     else if (R.cur) btn = '<span class="small">The lab is busy. One project at a time.</span>';
     else if (!av) btn = `<span class="small">Needs ${sel.req.map(q => RESEARCH.find(x => x.id === q).name).join(', ')}</span>`;
     else btn = `<button class="go" data-act="research" data-id="${sel.id}" ${this.canPay4(sel.cost) ? '' : 'disabled'}>Research</button> ${this.costHtml4(sel.cost)} · ${fmtTime(sel.time / G.m.labSpeed)}`;
-    return `<div class="up" style="margin-bottom:10px"><div class="t"><span>${sel.name}</span><span class="small">${R.done.length}/${RESEARCH.length} researched · ▮ bar ◆ lens ● ingot · runs while you're away</span></div><div class="d">${sel.desc}</div><div class="c">${btn}</div></div>
+    return `<div class="up" style="margin-bottom:10px"><div class="t"><span>${sel.name}</span><span class="small">${R.done.length}/${RESEARCH.length} researched · ${ico('bar')} bar ${ico('lens')} lens ${ico('ingot')} ingot · runs while you're away</span></div><div class="d">${sel.desc}</div><div class="c">${btn}</div></div>
       <div class="scroll"><div class="rtree" style="width:${w}px;height:${h}px"><svg width="${w}" height="${h}">${lines}</svg>${nodes}</div></div>`;
   }
 
@@ -561,6 +565,7 @@ export class UI {
     if (a === 'pload') { const p = S.presets[+id]; if (!p) return; for (let i = 0; i < 3; i++) S.recipe[i] = p[i] && S.mods[p[i]] > 0 && (i < 2 || S.slotC) ? p[i] : null; G.sfx.ui(); G.refresh(); this.renderShop(); return; }
     if (a === 'trail') { if (trailsOwned(S).includes(id)) { S.trail = id; G.sfx.buy(); G.save(); this.renderShop(); } return; }
     if (a === 'pup' || a === 'pdn') { const p = PRESSURES.find(x => x.id === id), r = S.pressureNext[id] || 0; S.pressureNext[id] = Math.max(0, Math.min(p.max, r + (a === 'pup' ? 1 : -1))); G.sfx.ui(); this.renderShop(); return; }
+    if (a === 'upmax') { const u = UPGRADES.find(x => x.id === id); let n = 0; while (n < 1000 && S.up[id] < this.maxFor(u)) { const c = [upgradeCost(u, S.up[id], G.m.discount)]; if (!this.canPay(c)) break; this.pay(c); S.up[id]++; n++; G.onUpgrade(id); } if (!n) return G.sfx.deny(); G.sfx.buy(); this.toast(`${u.name} +${n} level${n > 1 ? 's' : ''}`); this.renderShop(); return; }
     if (a === 'up') { const u = UPGRADES.find(x => x.id === id); const c = [upgradeCost(u, S.up[id], G.m.discount)]; if (S.up[id] >= this.maxFor(u) || !this.canPay(c)) return G.sfx.deny(); this.pay(c); S.up[id]++; G.sfx.buy(); G.onUpgrade(id); }
     if (a === 'unlock') { const c = MODS[id].unlock; if (!this.canPay(c)) return G.sfx.deny(); this.pay(c); S.mods[id] = 1; G.sfx.buy(); const free = S.recipe.findIndex((x, i) => !x && (i < 2 || S.slotC)); if (free >= 0) S.recipe[free] = id; this.toast(`${MODS[id].name} unlocked`); }
     if (a === 'mod') { const c = modCost(id, S.mods[id]); if (!this.canPay(c) || S.mods[id] >= MOD_MAX + G.m.modMaxAdd) return G.sfx.deny(); this.pay(c); S.mods[id]++; G.sfx.buy(); }

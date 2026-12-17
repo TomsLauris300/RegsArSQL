@@ -3,6 +3,7 @@
 import {
   baseDmg, fireInterval, ballSpeed, ballRadius, spreadDeg, bloomDeg, multiChance, critChance, critMul,
   carryCap, refineRate, turretInterval, turretDmg, TUN, masteryTotal,
+  overdriveMul,
 } from './config.js';
 import { TALENTS, RESEARCH, RELICS, ACHIEVEMENTS, relicLevel, setsOwned } from './meta.js';
 import { ASC_UPS } from './ascend.js';
@@ -54,7 +55,7 @@ export function computeMods(S) {
   if (S.comp.active.includes('hauler')) m.carryAdd += 20 * (S.comp.lv.hauler || 0);
 
   // derived values
-  m.dmg = baseDmg(U.dmg) * m.dmgMul * Math.pow(1.06, U.overdrive || 0);
+  m.dmg = baseDmg(U.dmg) * m.dmgMul * overdriveMul(U.overdrive || 0);
   m.fireInterval = fireInterval(U.rate) / m.rateMul;
   m.speed = ballSpeed(U.speed) * m.speedMul;
   m.radius = ballRadius(U.size);

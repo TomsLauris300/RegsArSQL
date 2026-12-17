@@ -1,6 +1,7 @@
 // PS1-style rendering: low resolution target, vertex snapping, 15-bit colour with Bayer dithering,
 // nearest-filtered procedural textures.
 import * as THREE from 'three';
+import { blockFaceCanvas, wardenCanvas, blockEmissiveCanvas, wardenEmissiveCanvas } from './art/blocks.js';
 
 export const SNAP = { value: new THREE.Vector2(160, 120) };
 
@@ -16,6 +17,28 @@ export function ps1ify(mat) {
   return mat;
 }
 
+// Self-lit pixels (magma cracks, Warden eyes, runes): a glow map added on top of the material's own
+// emissive, so hit flashes and status tints still light the whole block.
+export function addGlow(mat, glowTex, k) {
+  if (!glowTex) return mat;
+  const prev = mat.onBeforeCompile;
+  mat.userData.glow = { value: glowTex }; mat.userData.glowK = { value: k };
+  mat.onBeforeCompile = (sh, r) => {
+    prev && prev(sh, r);
+    sh.uniforms.uGlow = mat.userData.glow; sh.uniforms.uGlowK = mat.userData.glowK;
+    sh.fragmentShader = 'uniform sampler2D uGlow;\nuniform float uGlowK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += texture2D(uGlow, vMapUv).rgb * uGlowK;');
+  };
+  mat.customProgramCacheKey = () => 'ps1-glow-' + mat.type;
+  return mat;
+}
+const GLOW_K = { magma: 0.8, capsule: 0.8, void: 0.8, well: 0.8, warden: 0.8, ward: 0.8, crystal: 0.4, mirror: 0.4, prism: 0.4, bumper: 0.4, ore: 0.2, gold: 0.25, keystone: 0.5 };
+export function blockGlow(type, hex, accent, variant = 0) {
+  const key = 'glow' + type + hex + accent + ':' + variant; if (cache.has(key)) return cache.get(key);
+  let t = null;
+  try { const c = type === 'warden' ? wardenEmissiveCanvas(hex, accent, 64, 64) : blockEmissiveCanvas(type, hex, accent, 32, variant); if (c) t = texFromCanvas(c, false); } catch (e) { t = null; }
+  cache.set(key, t); return t;
+}
+export const glowK = type => GLOW_K[type] || 0;
 const cache = new Map();
 export function lambert(opts) { return ps1ify(new THREE.MeshLambertMaterial(opts)); }
 export function basic(opts) { return ps1ify(new THREE.MeshBasicMaterial(opts)); }
@@ -23,6 +46,7 @@ export function cachedLambert(key, make) { if (!cache.has(key)) cache.set(key, m
 
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
+export function canvasTex(c, repeat = true) { return texFromCanvas(c, repeat); }
 function texFromCanvas(c, repeat) {
   const t = new THREE.CanvasTexture(c);
   t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
@@ -44,8 +68,10 @@ export function rockTex(hex, seed = 1, size = 32) {
 }
 
 // Block faces, 16x16, with a bevel and a type motif.
-export function blockTex(type, hex, accent) {
-  const key = 'blk' + type + hex + accent; if (cache.has(key)) return cache.get(key);
+export function blockTex(type, hex, accent, variant = 0) {
+  const key = 'blk' + type + hex + accent + ':' + variant; if (cache.has(key)) return cache.get(key);
+  // hand-made pixel art (src/art/blocks.js); the old procedural face below is the fallback
+  try { const art = type === 'warden' ? wardenCanvas(hex, accent, 64, 64) : blockFaceCanvas(type, hex, accent, 32, variant); if (art) { const t = texFromCanvas(art, false); cache.set(key, t); return t; } } catch (e) { /* fall through */ }
   const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); const r = rng(type.length * 31 + hex);
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { g.fillStyle = rgb(hex, 0.8 + r() * 0.35); g.fillRect(x, y, 1, 1); }
   g.fillStyle = rgb(hex, 1.35); g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16);

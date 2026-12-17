@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer, wardenOf, AFFIXES, AFFIX_IDS, deepCycle } from './config.js';
 import { blockXp } from './meta.js';
-import { lambert, blockTex } from './ps1.js';
+import { lambert, blockTex, addGlow, blockGlow, glowK } from './ps1.js';
 
 const GEO = new THREE.BoxGeometry(0.98, 0.98, 0.98);
 const BOSS_GEO = new THREE.BoxGeometry(1.98, 1.98, 1.98);
@@ -44,7 +44,7 @@ class Layer {
       w.armor = (w.armor || 0) * 2.5;
       const WV = wardenOf(n); if (WV.shell !== 'armor') w[WV.shell] = (w[WV.shell] || 0) + 22;
       const def = BLOCKS.warden;
-      const mesh = new THREE.Mesh(BOSS_GEO, lambert({ map: blockTex('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), emissive: 0x000000 }));
+      const mesh = new THREE.Mesh(BOSS_GEO, addGlow(lambert({ map: blockTex('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), emissive: 0x000000 }), blockGlow('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), 0.9));
       const cx = -TUN.halfW + 4, cy = 2.5;
       mesh.position.set(cx, cy, this.z); G.scene.add(mesh);
       const hp = def.hp * hpScale(n) * G.m.hpMul * (WV.hpMul || 1);
@@ -66,7 +66,8 @@ class Layer {
   add(type, row, c, fallFrom) {
     const st = stratumOf(this.n);
     const base = type === 'stone' ? st.stone : BASE[type];
-    const mat = lambert({ map: blockTex(type, base, ACCENT[type]), emissive: 0x000000 });
+    const vr = (row * 7 + c * 3 + this.n) & 7;   // rock pattern variant so a wall never visibly repeats
+    const mat = addGlow(lambert({ map: blockTex(type, base, ACCENT[type], vr), emissive: 0x000000 }), glowK(type) ? blockGlow(type, base, ACCENT[type], vr) : null, glowK(type));
     if (type === 'mirror') { mat.emissive.setHex(0x101820); }
     if (type === 'bumper') mat.emissive.setHex(0x30081a);
     if (type === 'well') mat.emissive.setHex(0x1a0a3a);
