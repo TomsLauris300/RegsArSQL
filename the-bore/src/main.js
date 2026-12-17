@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { TUN, layerZ, POWERUPS, stratumOf, seedMoney, shardsFor, MODS } from './config.js';
 import { loadState, saveState, wipeSave, freshState, exportSave, importSave } from './state.js';
 import { PS1Pipeline } from './ps1.js';
-import { initAudio, setMuted, setVolume, sfx, music } from './audio.js';
+import { initAudio, setMuted, setVolume, sfx, music, suspendAudio } from './audio.js';
 import { World } from './world.js';
 import { Layers } from './layers.js';
 import { FX } from './fx.js';
@@ -682,7 +682,7 @@ function start(hotData) {
   }
   let confirmNew = false;
   $('bNew').addEventListener('click', () => {
-    if (!confirmNew) { confirmNew = true; $('bNew').textContent = 'Click again to wipe your save'; return; }
+    if (!confirmNew) { confirmNew = true; $('bNew').textContent = (G.touch ? 'Tap' : 'Click') + ' again to wipe your save'; return; }
     newGame(); $('bNew').style.display = 'none'; $('bPlay').textContent = 'Start digging';
   });
   $('bPlay').addEventListener('click', () => {
@@ -698,7 +698,23 @@ function start(hotData) {
 
   // hot reload: keep state across republishes
   window.claude?.hot?.snapshot?.(() => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; return JSON.parse(JSON.stringify(S)); });
-  addEventListener('visibilitychange', () => { if (document.hidden) G.save(); });
+  addEventListener('visibilitychange', () => {
+    // Phones: going to the home screen or taking a call pauses the run and silences audio
+    if (document.hidden) { G.hiddenAt = Date.now(); G.save(); suspendAudio(true); if (G.touch && G.started && !G.paused && !G.menuOpen) pause(true); }
+    else {
+      suspendAudio(false);
+      // Back from the home screen: the night shift and the lab kept working (the frame loop did not)
+      const away = G.hiddenAt ? (Date.now() - G.hiddenAt) / 1000 : 0; G.hiddenAt = 0;
+      if (away > 60 && G.started && !G.manual) {
+        if (S.research.cur) S.research.prog += away * G.m.labSpeed;
+        if (S.rate > 0 && (S.up.drone > 0 || S.up.turret > 0 || S.up.autosell > 0)) {
+          const cap = (2 + 2 * S.perks.offline) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
+          const got = Math.floor(S.rate * Math.min(away, cap) * frac);
+          if (got > 0) { S.credits += got; S.stats.earned += got; G.ui.toast(`Welcome back. The night shift earned ${fmt(got)} credits`); sfx.cash(); }
+        }
+      }
+    }
+  });
   addEventListener('pagehide', () => { if (!G.loadingSave) G.save(); });
 
   // ---------------------------------------------------------------- loop
@@ -765,7 +781,7 @@ function start(hotData) {
     const opts = UPGRADES.filter(u => (tab === 'All' || u.cat === tab) && S.up[u.id] < G.ui.maxFor(u)).map(u => [upgradeCost(u, S.up[u.id], G.m.discount), u]).sort((a, b) => a[0] - b[0]);
     if (opts.length && S.credits >= opts[0][0]) { S.credits -= opts[0][0]; S.up[opts[0][1].id]++; G.refresh(); }
   };
-  G.api = { unload, ride, openShop, closeShop, resetWorld, newGame, pause };
+  G.api = { unload, ride, openShop, closeShop, resetWorld, newGame, pause, cycleSlotB };
   if (isTouch()) { G.renderer = renderer; initTouch(G, I, G.api); }
   window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC; window.__boreTrials = TRIALS_MOD; window.__boreBoons = { BOONS, rollBoons };
 

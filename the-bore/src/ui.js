@@ -38,8 +38,8 @@ export class UI {
   // On touch devices, keyboard hints name the on-screen buttons instead
   tt(s) {
     if (!this.G.touch || typeof s !== 'string') return s;
-    return s.replace(/\[E\]/g, '[USE]').replace(/\[Tab\]/g, '[SHOP]').replace(/\[C\]/g, '[CACHE]').replace(/press C\b/gi, 'tap CACHE')
-      .replace(/Press T\b/g, 'Tap SHOP > Talents').replace(/\[T\]/g, '[SHOP > Talents]').replace(/Hold <span>left click<\/span> to fire/g, 'Aim at the wall: <span>auto-fire</span> shoots for you')
+    return s.replace(/Press <span>\[T\]<\/span>/g, 'Tap the <span>XP bar</span>').replace(/\[E\]/g, '[USE]').replace(/\[Tab\]/g, '[SHOP]').replace(/\[C\]/g, '[CACHE]').replace(/press C\b/gi, 'tap CACHE')
+      .replace(/Press T\b/g, 'Tap the XP bar').replace(/\[T\]/g, '[tap XP bar]').replace(/Hold <span>left click<\/span> to fire/g, 'Aim at the wall: <span>auto-fire</span> shoots for you')
       .replace(/hold right mouse \(LT\)/gi, 'hold CHARGE').replace(/Hold right mouse \(LT\)/g, 'Hold CHARGE').replace(/Press F \(LB\)/g, 'Tap F').replace(/Press R \(RB\)/g, 'Tap R').replace(/press E\b/gi, 'tap USE');
   }
   set(id, v, prop = 'textContent') { if (this.cache[id + prop] === v) return; this.cache[id + prop] = v; $(id)[prop] = v; }
@@ -170,7 +170,7 @@ export class UI {
     const need = xpNeed(S.level), pct = Math.min(100, Math.floor(S.xp / need * 100));
     if (this.cache.xpW !== pct) { this.cache.xpW = pct; $('xpFill').style.width = pct + '%'; }
     const tp = G.talentPoints();
-    this.set('xpT', `LV ${S.level}${tp > 0 ? `  ·  ${tp} talent point${tp > 1 ? 's' : ''} [T]` : ''}`);
+    this.set('xpT', `LV ${S.level}${tp > 0 ? `  ·  ${tp} talent point${tp > 1 ? 's' : ''} ${G.touch ? '(tap)' : '[T]'}` : ''}`);
     $('xpT').classList.toggle('hot', tp > 0);
     const R = S.research; let rs = '';
     if (R.cur) { const n = RESEARCH.find(r => r.id === R.cur); rs = `Researching ${n.name}: ${Math.floor(100 * R.prog / n.time)}% (${fmtTime((n.time - R.prog) / G.m.labSpeed)})`; }

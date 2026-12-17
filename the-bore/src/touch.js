@@ -25,6 +25,14 @@ export function initTouch(G, I, api) {
   // the interaction prompt doubles as a button
   const pr = document.getElementById('prompt');
   if (pr) { pr.style.pointerEvents = 'auto'; pr.addEventListener('touchstart', e => { e.preventDefault(); if (!G.menuOpen) G.player.target?.use(); }, { passive: false }); }
+  // the XP bar opens Talents (there is no T key on a phone)
+  const xp = document.getElementById('xp');
+  if (xp) xp.addEventListener('touchstart', e => { e.preventDefault(); if (!G.menuOpen && G.started) { G.ui.tab = 'Talents'; api.openShop('workshop'); } }, { passive: false });
+  // tap a mod slot: slot B cycles mods (Q), the others open the Ball Lab
+  for (const id of ['slotA', 'slotB', 'slotC']) {
+    const el = document.getElementById(id); if (!el) continue; el.style.pointerEvents = 'auto';
+    el.addEventListener('touchstart', e => { e.preventDefault(); if (G.menuOpen || !G.started) return; if (id === 'slotB' && api.cycleSlotB) api.cycleSlotB(); else { G.ui.tab = 'Ball Lab'; api.openShop('workshop'); } }, { passive: false });
+  }
   const stick = root.querySelector('#tStick'), knob = stick.querySelector('i');
   let stickId = null, sx = 0, sy = 0; const look = new Map();
   const R = 60;

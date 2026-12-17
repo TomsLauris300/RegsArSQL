@@ -16,22 +16,27 @@ export function initAudio() {
     hum = g;
   } catch (e) { ctx = null; }
 }
+export function suspendAudio(on) { if (!ctx) return; if (on) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {}); }
 export function setMuted(m) { audio.muted = m; if (master) master.gain.value = m ? 0 : 0.5 * audio.vol; }
 audio.vol = 1; audio.mus = 1;
 export function setVolume(v, mv) { audio.vol = v; audio.mus = mv; setMuted(audio.muted); if (mus) mus.bus.gain.setTargetAtTime(music.on ? 0.35 * mv + 0.0001 : 0.0001, ctx.currentTime, 0.2); }
 
 function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
+// Voice budget: dozens of balls can ask for a sound in the same frame. Cap live one-shot voices so
+// phones never choke on audio nodes (the loudest, most recent ones still play).
+let live = 0; const MAXV = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) ? 18 : 40;
+const done = () => { live--; };
 function tone(type, f0, f1, dur, vol, delay = 0) {
-  if (!ctx) return; const t = ctx.currentTime + delay;
+  if (!ctx || live >= MAXV) return; live++; const t = ctx.currentTime + delay;
   const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-  const g = ctx.createGain(); env(g, t, 0.005, vol, dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  const g = ctx.createGain(); env(g, t, 0.005, vol, dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05); o.onended = done;
 }
 function noise(dur, vol, freq, q = 1, type = 'lowpass', sweepTo = null) {
-  if (!ctx) return; const t = ctx.currentTime;
+  if (!ctx || live >= MAXV) return; live++; const t = ctx.currentTime;
   const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = 0.8 + Math.random() * 0.4;
   const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
   if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
-  const g = ctx.createGain(); env(g, t, 0.003, vol, dur); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+  const g = ctx.createGain(); env(g, t, 0.003, vol, dur); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05); s.onended = done;
 }
 
 let lastHit = 0, lastBounce = 0;
