@@ -4,6 +4,7 @@ import {
   GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf,
 } from './config.js';
 import { priceOf, sell } from './automation.js';
+import { RELIC_SETS, setsOwned } from './meta.js';
 import { TREES, TALENTS, tierNeed, treeSpent, respecCost, RESEARCH, researchAvailable, COMPANIONS, companionCost, COMP_MAX, RELICS, RARITY, relicLevel, ACHIEVEMENTS, xpNeed } from './meta.js';
 import { achPoints } from './mods.js';
 import { questProgress, rewardText } from './quests.js';
@@ -22,26 +23,38 @@ export class UI {
     this.G = G; this.cache = {}; this.tab = 'Launcher'; this.mode = 'workshop'; this.confirmReset = false;
     $('tabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.tab = t.dataset.tab; this.confirmReset = false; G.sfx.ui(); this.renderShop(); } });
     $('shopBody').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
+    $('shopBody').addEventListener('change', e => { const c = e.target.closest('input[data-act]'); if (c) this.act(c.dataset.act, c.dataset.id); });
   }
   set(id, v, prop = 'textContent') { if (this.cache[id + prop] === v) return; this.cache[id + prop] = v; $(id)[prop] = v; }
   show(id, on) { const k = id + 'disp'; if (this.cache[k] === on) return; this.cache[k] = on; $(id).style.display = on ? '' : 'none'; }
 
   toast(text) {
     const box = $('toasts'); const d = document.createElement('div'); d.className = 'toast p'; d.textContent = text; box.appendChild(d);
-    while (box.children.length > 4) box.firstChild.remove();
+    while (box.children.length > 3) box.firstChild.remove();
     setTimeout(() => d.remove(), 3400);
   }
 
   goal() {
-    const S = this.G.S, t = S.tutorial;
-    const steps = [
-      'Walk into <span>THE BORE</span> and hold <span>left click</span> to fire. Balls bounce at a perfect mirror angle: bank them off walls for <span>Ricochet</span> damage',
-      'Walk over the glowing drops to <span>collect</span> them',
-      'Ride the <span>cart [E]</span> back to camp, then unload at the <span>REFINERY [E]</span>',
-      'Refined goods wait in the warehouse. Sell them at the <span>EXCHANGE [E]</span> when prices are good',
-      'Spend credits in the <span>WORKSHOP [Tab]</span>. Accuracy tightens your aim',
-    ];
-    if (t < steps.length) return steps[t];
+    const G = this.G, S = G.S, q = G.quest(), inCamp = G.player.pos.z > 0.5;
+    // the hint always follows the active order, so tip and objective never disagree
+    if (S.carryN >= G.m.carry) return `<span>SACK FULL.</span> ${inCamp ? 'Unload at the <span>REFINERY [E]</span> (glowing beacon)' : 'Ride the <span>cart [E]</span> back to camp'}`;
+    const hints = {
+      blocks: S.stats.blocks < 25 ? 'Walk into <span>THE BORE</span> and hold <span>left click</span> to fire. Balls bounce at a perfect mirror angle' : null,
+      unloads: S.carryN > 0 ? (inCamp ? 'Unload at the <span>REFINERY [E]</span>: follow the beacon' : 'Ride the <span>cart [E]</span> back to camp to unload') : 'Walk over the glowing drops to <span>collect</span> them',
+      sold: S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap >= 1 ? 'Sell refined goods at the <span>EXCHANGE [E]</span>: follow the beacon' : 'The refinery is working. Goods appear in the warehouse (top right)',
+      ups: 'Open the <span>WORKSHOP [Tab]</span> and buy upgrades. Accuracy tightens your aim',
+      bank: 'Aim at a <span>side wall</span>: a ball that bounces into a block deals <span>Ricochet</span> damage',
+      mods: '<span>Workshop [Tab] > Ball Lab</span>: unlock a second mod. Mods cost bars from the refinery',
+      research: 'Walk to the <span>RESEARCH LAB [E]</span> at the back left of camp',
+      contracts: '<span>EXCHANGE [E] > Contracts</span>: finish one and claim it',
+      talents: 'Press <span>[T]</span> to spend talent points',
+      fusions: 'Load two mods at <span>Lv ' + G.m.fusionLvl + '</span> into slots A and B to fuse them (Ball Lab)',
+      drones: '<span>Workshop [Tab] > Automation</span>: build a collector drone',
+      turrets: '<span>Workshop [Tab] > Automation</span>: mount a Bore turret',
+      comp1: '<span>RESEARCH LAB [E] > Companions</span>: unlock one in the tree first',
+      resets: '<span>Workshop [Tab] > Deep Core</span>: Depth Reset for Core shards',
+    };
+    const h = hints[q.v]; if (h && !isBossLayer(S.layer)) return h;
     const n = S.layer;
     if (isBossLayer(n)) { const W = wardenOf(n); return `<span>${W.name.toUpperCase()}</span> guards layer ${n}. ${W.tip}`; }
     const next = Math.ceil(n / 10) * 10;
@@ -54,6 +67,8 @@ export class UI {
 
   update() {
     const G = this.G, S = G.S;
+    // keep an open panel honest: re-render when the wallet or research moved (at most 2x a second)
+    if (G.shopOpen && performance.now() - (this.lastRender || 0) > 500 && (this.dirty || this.wallet() !== this.walletSig)) this.renderShop();
     const st = stratumOf(S.layer); const F = G.layers.front();
     this.set('stratum', st.name.toUpperCase());
     this.set('layer', 'LAYER ' + S.layer);
@@ -64,10 +79,12 @@ export class UI {
     this.set('integT', boss ? `${wardenOf(S.layer).name.toUpperCase()}${boss.shield > 0 ? ' · SHIELDED' : ''} ${fmt(boss.hp)} / ${fmt(boss.max)}` : `Integrity ${integ}% · breaks at 20%`);
     if (this.cache.boss !== !!boss) { this.cache.boss = !!boss; $('integ').classList.toggle('boss', !!boss); }
     this.set('cr', fmt(S.credits));
-    this.set('sack', `${S.carryN}/${G.m.carry}`);
-    this.set('cScrap', fmt(S.carry.scrap)); this.set('cOre', fmt(S.carry.ore)); this.set('cCrys', fmt(S.carry.crystal)); this.set('cGold', fmt(S.carry.gold));
+    const full = S.carryN >= G.m.carry;
+    this.set('sack', full ? `FULL ${S.carryN}/${G.m.carry}` : `${S.carryN}/${G.m.carry}`);
+    if (this.cache.full !== full) { this.cache.full = full; $('sack').parentElement.classList.toggle('full', full); }
+    const C = S.carryC; this.set('cScrap', fmt(C.scrap)); this.set('cOre', fmt(C.ore)); this.set('cCrys', fmt(C.crystal)); this.set('cGold', fmt(C.gold));
     const q = S.queue.ore + S.queue.crystal + S.queue.gold;
-    this.set('ware', `${fmt(S.ware.bar)} bar · ${fmt(S.ware.lens)} lens · ${fmt(S.ware.ingot)} ingot${q >= 1 ? ` · ${fmt(q)} refining` : ''}`);
+    this.set('ware', `${fmt(S.ware.scrap)} scrap · ${fmt(S.ware.bar)} bar · ${fmt(S.ware.lens)} lens · ${fmt(S.ware.ingot)} ingot${q >= 1 ? ` · ${fmt(q)} refining` : ''}`);
     this.set('goal', this.goal(), 'innerHTML');
     const rec = G.balls.recipe();
     for (let i = 0; i < 3; i++) {
@@ -77,6 +94,7 @@ export class UI {
       this.set(el, id ? `${MODS[id].name}<br>Lv ${S.mods[id]}` : `empty<br><span class="small">Ball Lab</span>`, 'innerHTML');
     }
     const fl = Object.values(rec.fus);
+    this.show('fusion', fl.length > 0 || Object.values(S.mods).filter(v => v > 0).length >= 2);
     this.set('fusion', fl.length ? 'FUSION: ' + fl.map(f => f.name).join(' + ') : `No fusion · two mods at Lv ${FUSION_LVL}`);
     const c = G.comboN;
     this.show('combo', c >= 3); this.set('comboN', 'x' + c + (c >= 10 ? `  +${Math.round((G.comboMul() - 1) * 100)}% dmg` : ''));
@@ -147,7 +165,9 @@ export class UI {
     const S = this.G.S;
     if (this.mode === 'exchange') return ['Market', 'Contracts'];
     if (this.mode === 'lab') return ['Research', 'Companions'];
-    const t = [...UPGRADE_TABS.slice(0, 2), 'Ball Lab', ...UPGRADE_TABS.slice(2), 'Talents', 'Relics', 'Milestones'];
+    const t = [...UPGRADE_TABS.slice(0, 2), 'Ball Lab', ...UPGRADE_TABS.slice(2), 'Talents'];
+    if (S.relics > 0) t.push('Relics');
+    t.push('Milestones');
     if (S.deepest >= PRESTIGE_MIN_LAYER || S.resets > 0) t.push('Deep Core');
     if (S.deepest >= 40 || S.asc.n > 0) t.push('Ascension');
     t.push('Codex');
@@ -166,8 +186,10 @@ export class UI {
     $('wallet').innerHTML = `<span>Credits <b>${fmt(S.credits)}</b></span><span>Bars <b>${fmt(S.ware.bar)}</b></span><span>Lenses <b>${fmt(S.ware.lens)}</b></span><span>Ingots <b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span>Core shards <b>${S.shards}</b></span>` : ''}`;
     $('tabs').innerHTML = this.tabs().map(t => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('');
     const fn = { 'Ball Lab': this.lab, 'Deep Core': this.core, Codex: this.codex, Market: this.market, Contracts: this.contracts, Talents: this.talents, Relics: this.relics, Milestones: this.milestones, Research: this.research, Companions: this.companions, Ascension: this.ascension }[this.tab] || this.upgrades;
-    $('shopBody').innerHTML = fn.call(this);
+    const body = $('shopBody'), sc = body.scrollTop; body.innerHTML = fn.call(this); body.scrollTop = sc;
+    this.dirty = false; this.walletSig = this.wallet(); this.lastRender = performance.now();
   }
+  wallet() { const S = this.G.S; return [Math.floor(S.credits), Math.floor(S.ware.bar), Math.floor(S.ware.lens), Math.floor(S.ware.ingot), S.shards, S.research.cur, Math.floor(S.research.prog)].join('|'); }
 
   upgrades() {
     const S = this.G.S; const disc = this.G.m.discount;
@@ -187,7 +209,7 @@ export class UI {
     const S = this.G.S;
     const slots = S.slotC ? 3 : 2;
     let html = `<p class="small" style="margin:0 0 8px">Load mods into slots. Two matching mods at Lv ${this.G.m.fusionLvl}+ fuse into a named ball.${S.slotC ? ' Three slots can run up to three fusions at once.' : ''}</p>`;
-    if (!S.slotC) html += `<div class="up" style="margin-bottom:10px"><div class="t"><span>Slot C</span><span class="small">locked</span></div><div class="d">A third mod slot. Three mods can make up to three fusions.</div><div class="c"><button data-act="slotC" ${this.canPay(SLOT_C_COST) ? '' : 'disabled'}>Unlock</button> ${this.costHtml(SLOT_C_COST)}</div></div>`;
+    if (!S.slotC && Object.values(S.mods).filter(v => v > 0).length >= 3) html += `<div class="up" style="margin-bottom:10px"><div class="t"><span>Slot C</span><span class="small">locked</span></div><div class="d">A third mod slot. Three mods can make up to three fusions.</div><div class="c"><button data-act="slotC" ${this.canPay(SLOT_C_COST) ? '' : 'disabled'}>Unlock</button> ${this.costHtml(SLOT_C_COST)}</div></div>`;
     html += '<div class="grid">' + Object.keys(MODS).map(id => {
       const m = MODS[id], l = S.mods[id];
       let btn;
@@ -251,7 +273,7 @@ export class UI {
       const arrow = tr > 0.01 ? 'rising' : tr < -0.01 ? 'falling' : 'steady';
       return `<div class="up"><div class="t"><span>${GOOD_NAME[g]}</span><span class="${m >= 1 ? 'up1' : 'dn1'}">${arrow} x${m.toFixed(2)}</span></div><div class="d">${fmt(n)} in stock · ${p.toFixed(1)} cr each<br>Worth ${fmt(n * p)} cr now</div><div class="c"><button data-act="sell" data-id="${g}" ${n > 0 ? '' : 'disabled'}>Sell all</button></div></div>`;
     }).join('') + '</div>';
-    html += `<div class="c" style="margin-top:12px"><button class="go" data-act="sellall">Sell everything</button></div>`;
+    html += `<div class="c" style="margin-top:12px"><button class="go" data-act="sellall">Sell everything</button> <label class="small"><input type="checkbox" data-act="reserve" ${S.keepReserve !== false ? 'checked' : ''}> keep 20 bars and 10 lenses for crafting</label></div>`;
     return html;
   }
 
@@ -346,10 +368,19 @@ export class UI {
   relics() {
     const S = this.G.S;
     const found = RELICS.filter(r => S.relicN[r.id]).length;
-    return `<p class="small" style="margin:0 0 8px">${found}/${RELICS.length} relics discovered · ${S.relics} found in total. Fossil blocks drop relics; Wardens drop epic or better. Duplicates level a relic up (1, 3, 6, 10... copies).</p><div class="grid">` + RELICS.map(r => {
+    return `<p class="small" style="margin:0 0 8px">${found}/${RELICS.length} relics discovered · ${S.relics} found in total. Fossil blocks drop relics; Wardens drop epic or better. Duplicates level a relic up (1, 3, 6, 10... copies).</p>` + this.relicSets() + `<div class="grid">` + RELICS.map(r => {
       const n = S.relicN[r.id] || 0, l = relicLevel(n), col = RARITY[r.rarity].color;
       if (!n) return `<div class="up lockd"><div class="t"><span style="color:${col}">???</span><span class="small">${r.rarity}</span></div><div class="d">Not found yet</div></div>`;
       return `<div class="up" style="border-color:${col}55"><div class="t"><span style="color:${col}">${r.name}</span><span class="small">${r.rarity} · Lv ${l} · x${n}</span></div><div class="d">${r.desc(l)}</div></div>`;
+    }).join('') + '</div>';
+  }
+
+  relicSets() {
+    const S = this.G.S, own = setsOwned(S).map(z => z.id);
+    return `<h2 style="font-size:22px;margin:0 0 6px">SETS ${own.length}/${RELIC_SETS.length}</h2><div class="grid" style="margin-bottom:12px">` + RELIC_SETS.map(z => {
+      const on = own.includes(z.id);
+      const parts = z.of.map(id => { const r = RELICS.find(x => x.id === id); const has = (S.relicN[id] || 0) > 0; return `<span style="color:${has ? RARITY[r.rarity].color : '#5a5048'}">${has ? r.name : '???'}</span>`; }).join(' + ');
+      return `<div class="up ${on ? 'act' : ''}"><div class="t"><span>${z.name}</span><span class="small">${on ? 'ACTIVE' : z.of.filter(id => S.relicN[id]).length + '/' + z.of.length}</span></div><div class="d">${parts}<br>${z.desc}</div></div>`;
     }).join('') + '</div>';
   }
 
@@ -380,7 +411,8 @@ export class UI {
     if (a === 'asc') { const u = ASC_UPS.find(x => x.id === id), l = S.asc.up[id] || 0, c = ascCost(u, l); if (!ascAvailable(S, u) || l >= u.max || S.asc.essence < c) return G.sfx.deny(); S.asc.essence -= c; S.asc.up[id] = l + 1; G.sfx.levelup(); G.refresh(); }
     if (a === 'ascend') { if (!this.confirmAsc) { this.confirmAsc = true; G.sfx.ui(); } else { this.confirmAsc = false; G.ascend(); return; } }
     if (a === 'reset') { if (!this.confirmReset) { this.confirmReset = true; G.sfx.ui(); } else { this.confirmReset = false; G.depthReset(); return; } }
-    if (a === 'sell' || a === 'sellall') { const got = sell(G, a === 'sell' ? id : null); if (got > 0) { G.sfx.cash(); this.toast(`Sold for ${fmt(got)} cr`); if (S.tutorial === 3) S.tutorial = 4; } else G.sfx.deny(); }
+    if (a === 'reserve') { S.keepReserve = S.keepReserve === false; }
+    if (a === 'sell' || a === 'sellall') { const keep = a === 'sellall' && S.keepReserve !== false ? { bar: 20, lens: 10 } : {}; const held = {}; for (const k in keep) { held[k] = Math.min(S.ware[k], keep[k]); S.ware[k] -= held[k]; } const got = sell(G, a === 'sell' ? id : null); for (const k in held) S.ware[k] += held[k]; if (got > 0) { G.sfx.cash(); this.toast(`Sold for ${fmt(got)} cr`); if (S.tutorial === 3) S.tutorial = 4; } else G.sfx.deny(); }
     if (a === 'claim') G.claimContract(+id);
     if (a === 'tal') {
       const t = TALENTS.find(x => x.id === id); const r = S.talents[id] || 0;

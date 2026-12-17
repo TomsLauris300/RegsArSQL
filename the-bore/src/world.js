@@ -127,6 +127,20 @@ export class World {
 
   // Containment field: an energy membrane 1.6 m behind the front wall. Balls that slip through
   // holes rattle around behind the bricks instead of flying off into deeper walls.
+  // A beacon over the station the player needs next: a light column with a bobbing arrow.
+  makeBeacon() {
+    const g = new THREE.Group();
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), basic({ color: 0xffb347, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending }));
+    col.position.y = 3.5; g.add(col);
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.7, 4), basic({ color: 0xffd060 })); arrow.rotation.x = Math.PI; g.add(arrow);
+    g.visible = false; this.scene.add(g); this.beacon = { g, arrow };
+  }
+  updateBeacon(pos, t) {
+    if (!this.beacon) this.makeBeacon();
+    const B = this.beacon; B.g.visible = !!pos; if (!pos) return;
+    B.g.position.set(pos.x, 0, pos.z); B.arrow.position.y = 3.6 + Math.sin(t * 3) * 0.3; B.arrow.rotation.y = t * 2;
+  }
+
   makeField() {
     const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
     g.fillStyle = '#000'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#ffb347';

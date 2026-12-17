@@ -45,6 +45,9 @@ export const BLOCKS = {
   warden:   { name: 'WARDEN',    hp: 900, drop: ['gold', 10, 14], boss: true, armor: true },
 };
 export const BLOCK_INFO = {
+  stone: 'Plain rock. Drops scrap.',
+  ore: 'Iron ore. Refines into bars',
+  crystal: 'Geode. Refines into lenses',
   armor: 'Takes 25% damage unless pierced or blasted',
   mirror: 'Ball keeps its bounce and gains +25% damage',
   magma: 'Regrows health when left alone',

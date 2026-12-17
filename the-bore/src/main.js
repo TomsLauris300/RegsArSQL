@@ -41,7 +41,7 @@ function start(hotData) {
   document.body.prepend(renderer.domElement);
   const pipeline = new PS1Pipeline(renderer);
   const scene = new THREE.Scene();
-  const camp = new THREE.Color(0x15110d);
+  const camp = new THREE.Color(0x261d15);
   scene.background = camp.clone();
   scene.fog = new THREE.Fog(camp.clone(), 10, 48);
   scene.add(new THREE.HemisphereLight(0xffe0c0, 0x201810, 1.1));
@@ -68,7 +68,7 @@ function start(hotData) {
   G.auto = new Automation(G);
   G.comps = new Companions(G);
   G.events = new Events(G);
-  G.refresh = () => { G.m = computeMods(S); if (S.comp.active.length > G.m.compSlots) { S.comp.active = S.comp.active.slice(-G.m.compSlots); G.m = computeMods(S); } G.auto.sync(); G.comps.sync(); };
+  G.refresh = () => { if (G.shopOpen) G.ui.dirty = true; G.m = computeMods(S); if (S.comp.active.length > G.m.compSlots) { S.comp.active = S.comp.active.slice(-G.m.compSlots); G.m = computeMods(S); } G.auto.sync(); G.comps.sync(); };
 
   // ---------------------------------------------------------------- XP, talents, relics, achievements
   G.talentPoints = () => S.level + (G.m.talentBonus ? Math.floor(S.level / 5) : 0) - TALENTS.reduce((n, t) => n + (S.talents[t.id] || 0), 0);
@@ -82,11 +82,12 @@ function start(hotData) {
     }
   };
   G.findRelic = min => {
-    const r = rollRelic(min); const before = relicLevel(S.relicN[r.id] || 0);
+    const r = rollRelic(min); const before = relicLevel(S.relicN[r.id] || 0); const setsBefore = META.setsOwned(S).map(z => z.id);
     S.relicN[r.id] = (S.relicN[r.id] || 0) + (G.m.relicDouble ? 2 : 1); S.relics++;
     const after = relicLevel(S.relicN[r.id]);
     G.ui.toast(`${r.rarity.toUpperCase()} RELIC: ${r.name}${after > before ? ` reaches Lv ${after}` : ''}`);
     sfx.power(); G.fx.screenFlash = 0.25; G.refresh();
+    const fresh = META.setsOwned(S).find(z => !setsBefore.includes(z.id)); if (fresh) setTimeout(() => { G.ui.toast(`RELIC SET COMPLETE: ${fresh.name}. ${fresh.desc}`); sfx.levelup(); }, 900);
   };
   G.checkAch = () => {
     let got = false;
@@ -293,7 +294,7 @@ function start(hotData) {
     if (how === 'chute') G.fx.sparks(G.player.chest(), 0xffb347, 10, 4);
     S.queue.ore += S.carry.ore; S.queue.crystal += S.carry.crystal; S.queue.gold += S.carry.gold; S.ware.scrap += S.carry.scrap;
     G.ui.toast(how === 'auto' ? `Pneumatic line: ${S.carryN} items sent to the refinery` : how === 'chute' ? `Chute: ${S.carryN} items sent to the refinery` : `Unloaded ${S.carryN} items`);
-    S.carry = { scrap: 0, ore: 0, crystal: 0, gold: 0 }; S.carryN = 0; S.stats.unloads++;
+    S.carry = { scrap: 0, ore: 0, crystal: 0, gold: 0 }; S.carryC = { scrap: 0, ore: 0, crystal: 0, gold: 0 }; S.carryN = 0; S.stats.unloads++;
     if (S.tutorial === 2) S.tutorial = 3;
     sfx.cash(); G.save();
   }
@@ -350,7 +351,7 @@ function start(hotData) {
   addEventListener('blur', () => { I.fire = false; for (const k in I.k) I.k[k] = false; });
   addEventListener('keydown', e => {
     if (e.code === 'Tab') { e.preventDefault(); if (!G.started || G.paused) return; if (G.shopOpen) closeShop(); else openShop('workshop'); return; }
-    if (e.code === 'KeyE' && G.shopOpen && G.ui.mode === 'exchange') { closeShop(); return; }
+    if (e.code === 'KeyE' && G.shopOpen && G.ui.mode !== 'workshop') { closeShop(); return; }
     if (e.code === 'Escape' && G.shopOpen) { closeShop(); return; }
     if (G.menuOpen) return;
     I.k[e.code] = true;
@@ -447,6 +448,17 @@ function start(hotData) {
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
     achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); } }
     // front cart follows the wall
+    // beacon: in camp, mark the station the current order (or a full sack) needs
+    let bt = null;
+    if (G.player.pos.z > 0.5) {
+      const q = G.quest(), st = G.world.stations;
+      if (S.carryN > 0) bt = st.refinery;
+      else if ((q.v === 'sold' || q.v === 'contracts') && S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap >= 1) bt = st.exchange;
+      else if (['ups', 'mods', 'drones', 'turrets', 'fusions'].includes(q.v)) bt = st.workshop;
+      else if (['research', 'researchDone', 'comp1', 'comp3'].includes(q.v)) bt = st.lab;
+      else if (S.stats.time < 3600 && !G.shopOpen) bt = st.campCart;
+    }
+    if (!G.noRender) G.world.updateBeacon(bt, S.stats.time);
     const fz = layerZ(S.layer) + 7.5; G.frontCart.position.z += (fz - G.frontCart.position.z) * Math.min(1, dt * 2);
     // income rate for offline earnings
     earnT += dt; if (earnT >= 10) { S.rate = S.rate * 0.7 + 0.3 * earnAcc / earnT; S.rateAll = (S.rateAll || 0) * 0.95 + 0.05 * allAcc / earnT; earnAcc = 0; allAcc = 0; earnT = 0; }

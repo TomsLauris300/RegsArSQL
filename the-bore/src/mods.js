@@ -4,7 +4,7 @@ import {
   baseDmg, fireInterval, ballSpeed, ballRadius, spreadDeg, bloomDeg, multiChance, critChance, critMul,
   carryCap, refineRate, turretInterval, turretDmg, TUN,
 } from './config.js';
-import { TALENTS, RESEARCH, RELICS, ACHIEVEMENTS, relicLevel } from './meta.js';
+import { TALENTS, RESEARCH, RELICS, ACHIEVEMENTS, relicLevel, setsOwned } from './meta.js';
 import { ASC_UPS } from './ascend.js';
 import { dailyMod } from './daily.js';
 import { TRIALS, trialById } from './trials.js';
@@ -38,6 +38,7 @@ export function computeMods(S) {
   for (const r of RESEARCH) if (S.research.done.includes(r.id)) r.eff(m);
   // relics (permanent)
   for (const r of RELICS) { const l = relicLevel(S.relicN[r.id] || 0); if (l) r.eff(m, l); }
+  for (const z of setsOwned(S)) z.eff(m);
   // achievements: +2% damage and value per point
   const ap = achPoints(S); m.dmgMul *= 1 + 0.02 * ap; m.valueMul *= 1 + 0.02 * ap;
   // companions that change stats

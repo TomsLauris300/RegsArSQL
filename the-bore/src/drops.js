@@ -30,7 +30,8 @@ export class Drops {
       this.remove(d); this.G.findRelic(d.amt > 1 ? 'epic' : null);
       return;
     }
-    S.carry[d.res] += d.amt; S.carryN++;
+    if (this.carryFull()) { d.magnet = false; return; }
+    S.carry[d.res] += d.amt; S.carryN++; S.carryC[d.res] = (S.carryC[d.res] || 0) + 1;
     this.remove(d);
     const now = performance.now(); if (now - this.pickT > 40) { this.G.sfx.pick(); this.pickT = now; }
   }

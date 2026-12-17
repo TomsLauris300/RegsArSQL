@@ -126,6 +126,16 @@ export const RELICS = [
   L('stone', "Philosopher's Stone", 'legendary', l => `+${20 * l}% damage and value`, (m, l) => { m.dmgMul *= 1 + 0.2 * l; m.valueMul *= 1 + 0.2 * l; }),
   L('crown', 'Deep Crown', 'legendary', l => `+${l} ball${l > 1 ? 's' : ''} per shot`, (m, l) => { m.extraShots += l; }),
 ];
+// Relic sets: own every relic in a set (any level) for its bonus.
+export const RELIC_SETS = [
+  { id: 'miner',   name: "Miner's Kit",     of: ['pick', 'lantern', 'spring'],        desc: '+25% damage, +1 bounce',             eff: m => { m.dmgMul *= 1.25; m.bounceAdd += 1; } },
+  { id: 'fortune', name: 'Fortune Hunter',  of: ['trilobite', 'tooth', 'coin'],       desc: '+40% sale value, +2% gold chance',  eff: m => { m.valueMul *= 1.4; m.goldChance += 0.02; } },
+  { id: 'gunner',  name: 'Gunsmith',        of: ['amber', 'clock', 'lens'],           desc: '+10% crit, +15% fire rate',         eff: m => { m.critAdd += 10; m.rateMul *= 1.15; } },
+  { id: 'sage',    name: 'Deep Sage',       of: ['starmap', 'hourglass', 'anvil'],    desc: '+50% XP, research 25% faster',      eff: m => { m.xpMul *= 1.5; m.labSpeed *= 1.25; } },
+  { id: 'warden',  name: 'Wardenbane',      of: ['eye', 'ember', 'stone'],            desc: 'x2 damage to armor and Wardens',    eff: m => { m.armorMul *= 2; } },
+];
+export function setsOwned(S) { return RELIC_SETS.filter(z => z.of.every(id => (S.relicN[id] || 0) > 0)); }
+
 export function rollRelic(minRarity) {
   const order = ['common', 'rare', 'epic', 'legendary'];
   const pool = RELICS.filter(r => order.indexOf(r.rarity) >= order.indexOf(minRarity || 'common'));

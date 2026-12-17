@@ -140,7 +140,7 @@ export class Companions {
           d.m.position.copy(p).add(new THREE.Vector3(0, -0.3, 0));
           if (this.moveTo(c, pl.chest().clone(), speed, dt, true)) {
             if (G.drops.carryFull()) d.claimed = null; else G.drops.collect(d);
-            if (!G.drops.carryFull() && Math.random() < 0.03 + 0.01 * l) { S.carry.gold += 1; S.carryN++; G.ui.toast('Magpie found a gold nugget'); }
+            if (!G.drops.carryFull() && Math.random() < 0.03 + 0.01 * l) { S.carry.gold += 1; S.carryN++; S.carryC.gold++; G.ui.toast('Magpie found a gold nugget'); }
             c.state = 'follow'; c.target = null;
           }
         }
@@ -149,7 +149,7 @@ export class Companions {
         if (c.state === 'follow') {
           c.moving = !this.moveTo(c, new THREE.Vector3(pl.pos.x - side.x * 1.4, 0, pl.pos.z + 2.2), 5.5 + 0.3 * l, dt, false);
           if (G.drops.carryFull() && S.carryN > 0) {
-            for (const k in c.cargo) { c.cargo[k] += S.carry[k]; S.carry[k] = 0; }
+            for (const k in c.cargo) { c.cargo[k] += S.carry[k]; S.carry[k] = 0; S.carryC[k] = 0; }
             S.carryN = 0; c.state = 'haul'; c.parts.load.visible = true;
             G.ui.toast('Hauler takes your load to the refinery'); G.sfx.cart();
           }
