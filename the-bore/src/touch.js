@@ -53,13 +53,19 @@ export function initTouch(G, I, api) {
     const up = e => { e.preventDefault(); b.classList.remove('on'); onBtn(b.dataset.t, false); };
     b.addEventListener('touchend', up, { passive: false }); b.addEventListener('touchcancel', up, { passive: false });
   }
+  // first-play coach marks: where to drag to move and to look; each fades once used
+  const hint = (id, txt, css) => { const d = document.createElement('div'); d.id = id; d.className = 'thint'; d.innerHTML = txt; d.style.cssText = css; root.appendChild(d); return d; };
+  const taught = () => G.S.stats.touchTaught || 0;   // bit 1 = moved, bit 2 = looked
+  const hM = hint('tHintM', '<b>MOVE</b><br>drag here', 'left:8%;bottom:22%'), hL = hint('tHintL', '<b>LOOK</b><br>drag anywhere here', 'right:24%;top:30%');
+  const teach = bit => { G.S.stats.touchTaught = taught() | bit; (bit === 1 ? hM : hL).style.opacity = 0; };
+  if (taught() & 1) hM.style.display = 'none'; if (taught() & 2) hL.style.display = 'none';
   const canvas = G.renderer.domElement;
   canvas.addEventListener('touchstart', e => {
     e.preventDefault();
     for (const t of e.changedTouches) {
       if (t.clientX < innerWidth * 0.4 && stickId === null) {
         stickId = t.identifier; sx = t.clientX; sy = t.clientY;
-        stick.style.left = sx - R + 'px'; stick.style.top = sy - R + 'px'; stick.classList.add('on');
+        stick.style.left = sx - R + 'px'; stick.style.top = sy - R + 'px'; stick.classList.add('on'); if (!(taught() & 1)) teach(1);
       } else look.set(t.identifier, { x: t.clientX, y: t.clientY });
     }
   }, { passive: false });
@@ -73,7 +79,7 @@ export function initTouch(G, I, api) {
         I.ax = G.menuOpen ? 0 : dx / R; I.az = G.menuOpen ? 0 : dy / R;
       } else if (look.has(t.identifier)) {
         const p = look.get(t.identifier);
-        if (!G.menuOpen) { I.dx += (t.clientX - p.x) * 1.6; I.dy += (t.clientY - p.y) * 1.6; }
+        if (!G.menuOpen) { I.dx += (t.clientX - p.x) * 1.6; I.dy += (t.clientY - p.y) * 1.6; if (!(taught() & 2) && Math.abs(t.clientX - p.x) > 2) teach(2); }
         p.x = t.clientX; p.y = t.clientY;
       }
     }
