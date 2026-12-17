@@ -90,6 +90,7 @@ export function initTouch(G, I, api) {
       look.delete(t.identifier);
     }
   };
+  G.touchReset = () => { stickId = null; look.clear(); I.ax = I.az = 0; I.fire = false; I.alt = false; knob.style.transform = ''; stick.classList.remove('on'); root.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on')); };
   canvas.addEventListener('touchend', end); canvas.addEventListener('touchcancel', end);
   // hide the overlay while menus are up
   const btn = t => root.querySelector(`[data-t="${t}"]`), st = {};

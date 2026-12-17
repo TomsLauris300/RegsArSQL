@@ -700,7 +700,7 @@ function start(hotData) {
   window.claude?.hot?.snapshot?.(() => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; return JSON.parse(JSON.stringify(S)); });
   addEventListener('visibilitychange', () => {
     // Phones: going to the home screen or taking a call pauses the run and silences audio
-    if (document.hidden) { G.hiddenAt = Date.now(); G.save(); suspendAudio(true); if (G.touch && G.started && !G.paused && !G.menuOpen) pause(true); }
+    if (document.hidden) { G.touchReset?.(); I.alt = false; for (const k in I.k) I.k[k] = false; G.hiddenAt = Date.now(); G.save(); suspendAudio(true); if (G.touch && G.started && !G.paused && !G.menuOpen) pause(true); }
     else {
       suspendAudio(false);
       // Back from the home screen: the night shift and the lab kept working (the frame loop did not)
@@ -710,7 +710,7 @@ function start(hotData) {
         if (S.rate > 0 && (S.up.drone > 0 || S.up.turret > 0 || S.up.autosell > 0)) {
           const cap = (2 + 2 * S.perks.offline) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
           const got = Math.floor(S.rate * Math.min(away, cap) * frac);
-          if (got > 0) { S.credits += got; S.stats.earned += got; G.ui.toast(`Welcome back. The night shift earned ${fmt(got)} credits`); sfx.cash(); }
+          if (got > 0) { S.credits += got; S.stats.earned += got; if (S.daily.goal && S.daily.goal.v === 'earned') S.daily.base += got; G.ui.toast(`Welcome back. The night shift earned ${fmt(got)} credits`); sfx.cash(); }
         }
       }
     }

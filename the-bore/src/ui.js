@@ -91,7 +91,7 @@ export class UI {
     const next = Math.ceil(n / 10) * 10;
     if (S.trial) { const t = trialById(S.trial.id); const left = this.G.m.timeLimit ? ` · ${fmtTime(Math.max(0, this.G.m.timeLimit - (S.stats.time - S.trial.start)))} left` : ''; return `<span>TRIAL: ${t.name}</span> · ${t.rule}. Reach <span>layer ${S.trial.goal}</span>${left}`; }
     let g = `Break <span>layer ${n}</span>. Warden at layer ${next}`;
-    const sg = this.G.shardGain(); if (sg >= 3 && sg >= 0.6 * perkCost(PERKS[0], S.perks.might)) g += `<br>Depth Reset ready: <span>${sg} shards</span> (Workshop, Deep Core)`;
+    const sg = this.G.shardGain(); if (sg >= 3 && sg >= 0.6 * Math.min(...PERKS.filter(p => S.perks[p.id] < p.max).map(p => perkCost(p, S.perks[p.id])), 1e9)) g += `<br>Depth Reset ready: <span>${sg} shards</span> (Workshop, Deep Core)`;
     const eg = essenceFor(S); if (eg > 0) g += `<br><span>ASCEND</span> ready: ${eg} Void Essence (Workshop, Ascension)`;
     return g;
   }
@@ -386,9 +386,9 @@ export class UI {
   }
 
   passTab() {
-    const S = this.G.S, P = S.pass, now = Math.min(PASS_TIERS, P.tier + 1);
+    const G = this.G, S = G.S, P = S.pass, now = Math.min(PASS_TIERS, P.tier + 1);
     const left = weekEndsIn(), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600);
-    let html = `<p class="small" style="margin:0 0 8px">A new 30-tier pass every Monday. Rewards are Iron, Silver and Core Caches, plus shards and relics on big tiers: ${G.touch ? 'tap <b>CACHE</b>' : 'press <b>C</b>'} to open caches. Resets in ${d}d ${h}h.</p>`;
+    let html = `<p class="small" style="margin:0 0 8px">A new 30-tier pass every Monday. Every tier pays Iron, Silver or Core Caches (every 5th tier a Core), and tier 30 adds shards: ${G.touch ? 'tap <b>CACHE</b>' : 'press <b>C</b>'} to open caches. Resets in ${d}d ${h}h.</p>`;
     html += `<div class="pbar"><b>TIER ${P.tier}/${PASS_TIERS}</b><i><u style="width:${P.tier >= PASS_TIERS ? 100 : P.xp / 1.5}%"></u></i><span>${P.tier >= PASS_TIERS ? 'complete' : Math.floor(P.xp) + '/150 XP'}</span></div>`;
     html += `<p class="small" style="margin:6px 0 10px">Pass XP: ${PASS_SRC_TEXT.map(([t, k]) => `${t} +${PASS_GAIN[k]}`).join(' · ')}</p><div class="ptrack">`;
     for (let t = 1; t <= PASS_TIERS; t++) { const r = passReward(t), got = t <= P.tier, big = r.core; html += `<div class="pt ${got ? 'got' : ''} ${t === now && !got ? 'now' : ''} ${big ? 'big' : ''}"><b>${t}</b><span>${r.text}</span>${got ? '<em>✓</em>' : ''}</div>`; }

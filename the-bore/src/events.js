@@ -135,6 +135,7 @@ export class Events {
     const G = this.G;
     // the cue ball stays in the cage: an invisible bumper 5.5 m in front of the wall sends it back,
     // and it never slows below its starting speed
+    if (this.cue && !this.cue.b.cue) this.cue = null;   // the cue ball died (void) and its pool slot was reused
     if (this.cue && this.cue.b.alive) {
       const q = this.cue, b = q.b, L = G.layers.front();
       if (L && b.pos.z > L.z + 5.5 && b.vel.z > 0) { b.vel.z = -Math.abs(b.vel.z); b.pos.z = L.z + 5.5; }
