@@ -11,6 +11,8 @@ To render:
     python3 -m http.server 8765 &
     DSF=2 node shoot.js toon voxel:base neon ...
 
+Biomes: add a third part, e.g. `voxel:bore:magma` or `low:bore:crystal`. Late-game overview: `ps1:auto`.
+
 You can also open `index.html?style=voxel&view=bore` in a browser.
 
 `renders/` holds the final images. `canvas/` holds the generator for the design-canvas boards and the game design board.

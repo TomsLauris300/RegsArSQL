@@ -37,6 +37,12 @@ const PAL = {
     hazA: '#d9a21e', hazB: '#1a1612', signBg: '#1a1612', signFg: '#d9a21e', rail: 0x5a5a55, belt: 0x2b2620 },
 };
 const P = PAL[STYLE];
+const BIOME = QS.get('biome');
+const DOFF = BIOME === 'magma' ? 60 : BIOME === 'crystal' ? 120 : 0;
+if (BIOME === 'magma') Object.assign(P, { sky: 0x1a0805, fog: 0x3a1206, fogNear: 8, fogFar: 58, tunnel: 0x2e201c, tunnelB: 0x221714, strata: [0x3a2620, 0x2a1d1a, 0x4a2a1e, 0x30201a], rib: 0x26262a,
+  stone: 0x4e3c34, deep: 0x3a2a24, ore: 0x4e3c34, oreGlow: 0xff5a1a, lamp: 0xff8a3a, crystal: 0xffb020, armor: 0x3d4248, tnt: 0xb02a1a, power: 0xffd34d, floor: 0x2e201c });
+if (BIOME === 'crystal') Object.assign(P, { sky: 0x0a0820, fog: 0x1a1440, fogNear: 10, fogFar: 70, tunnel: 0x2e2860, tunnelB: 0x241f50, strata: [0x2e2860, 0x3a3270, 0x262050, 0x342c68], rib: 0x8a86c8,
+  stone: 0x6a64a8, deep: 0x4a4488, ore: 0x6a64a8, oreGlow: 0xff6ad5, crystal: 0x7ef0ff, lamp: 0xaef6ff, armor: 0x3e3a70, power: 0xffd34d, floor: 0x241f50 });
 const R = rng(42);
 const VOX = STYLE === 'voxel';
 const LOW = STYLE === 'low';
@@ -69,7 +75,10 @@ if (STYLE === 'toon' || VOX) {
 }
 
 const camera = new THREE.PerspectiveCamera(70, W / H, 0.05, 200);
-if (VIEW === 'bore') { camera.position.set(0.4, 1.7, 0.6); camera.lookAt(-0.3, 2.45, -30); }
+if (VIEW === 'bore' && BIOME === 'crystal') { camera.position.set(-1.3, 1.55, -0.5); camera.lookAt(0.6, 3.0, -30); }
+else if (VIEW === 'bore' && BIOME === 'magma') { camera.position.set(1.2, 1.8, 0.4); camera.lookAt(-0.7, 2.2, -30); }
+else if (VIEW === 'bore') { camera.position.set(0.4, 1.7, 0.6); camera.lookAt(-0.3, 2.45, -30); }
+else if (VIEW === 'auto') { camera.position.set(2.0, 7.0, 15.2); camera.lookAt(-0.6, 0.6, -1); }
 else { camera.position.set(-1.0, 1.8, 14); camera.lookAt(-0.6, 2.9, -20); }
 scene.add(camera);
 
@@ -264,7 +273,7 @@ if (NEON) { // neon strip lights along tunnel
 for (const rx of [-0.7, 0.7]) box(0.12, 0.12, TL + 8, rx, 0.08, -TL / 2 + 4, P.rail, { noVox: VOX ? false : true, v: 0.25, role: 'rail' });
 for (let z = 3; z > -TL; z -= 1.2) box(2, 0.08, 0.3, 0, 0.02, z, P.rib, { v: 0.25, role: 'rib' });
 // depth markers
-[[-10, '-10 m'], [-20, '-20 m'], [-30, '-30 m'], [-40, '-40 m']].forEach(([z, t]) => sign(t, 1.6, 0.6, -3.95, 4.3, z + 1, Math.PI / 2, { size: 46 }));
+[[-10, `-${10 + DOFF} m`], [-20, `-${20 + DOFF} m`], [-30, `-${30 + DOFF} m`], [-40, `-${40 + DOFF} m`]].forEach(([z, t]) => sign(t, 1.6, 0.6, -3.95, 4.3, z + 1, Math.PI / 2, { size: 46 }));
 [[-8, 'L1'], [-16, 'L2'], [-26, 'L3'], [-38, 'L4']].forEach(([z, t]) => sign(t, 0.8, 0.6, 3.95, 4.3, z + 1.5, -Math.PI / 2, { size: 50 }));
 
 // ---------- block walls (layers) ----------
@@ -368,7 +377,7 @@ function bolt(pts, color) {
 bolt([[1.5, 5.5, L2 + 0.55], [2.5, 4.5, L2 + 0.55], [2.5, 3.5, L2 + 0.55], [3.5, 2.5, L2 + 0.55], [2.5, 0.5, L2 + 0.55]], P.zap);
 
 // gun (viewmodel)
-const gun = new THREE.Group(); camera.add(gun);
+const gun = new THREE.Group(); camera.add(gun); gun.visible = VIEW !== 'auto';
 gun.position.set(0.36, -0.3, -0.72); gun.rotation.set(0.04, 0.1, 0.0); gun.scale.setScalar(0.62);
 function gpart(geo, hex, pos, rot, o = {}) {
   const m = new THREE.Mesh(geo, o.glow ? M(hex, { glow: true }) : M(hex)); m.position.set(...pos); if (rot) m.rotation.set(...rot); gun.add(m);
@@ -461,6 +470,80 @@ for (const [w, d, x, z] of [[22, 0.12, 0, 1.2], [22, 0.12, 0, 16], [0.12, 14.8, 
 // floor arrow: ENTER THE BORE
 if (!VOX) { const ar = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0.5, 1.2), new THREE.Vector2(1.1, 1.2), new THREE.Vector2(0, 2.3), new THREE.Vector2(-1.1, 1.2), new THREE.Vector2(-0.5, 1.2)])), M(P.accent, { glow: true, opacity: 0.7 })); ar.rotation.x = -Math.PI / 2; ar.position.set(-1.1, 0.03, 5.2); scene.add(ar); }
 else { for (let i = 0; i < 5; i++) for (let j = -i; j <= i; j++) if (i > 0) pushVox(-1.1 + j * 0.25, 0.05, 2.6 + i * 0.25, 0.24, P.accent, true); for (let i = 0; i < 6; i++) for (const j of [-1, 0, 1]) pushVox(-1.1 + j * 0.25, 0.05, 3.85 + i * 0.25, 0.24, P.accent, true); }
+
+
+// ---------- biome dressing ----------
+const BR = rng(77);
+if (BIOME === 'magma') {
+  // lava channels along tunnel floor edges
+  box(0.9, 0.06, TL, -3.4, 0.04, -TL / 2, 0xff4a10, { glow: true, v: 0.25 });
+  box(0.9, 0.06, TL, 3.4, 0.04, -TL / 2, 0xff6a1a, { glow: true, v: 0.25 });
+  for (let z = -1; z > -50; z -= 7) { const l = new THREE.PointLight(0xff5a1a, 9, 9, 1.6); l.position.set(BR() < 0.5 ? -3 : 3, 0.6, z); scene.add(l); }
+  // glowing cracks on walls
+  for (let i = 0; i < 70; i++) { const side = BR() < 0.5 ? -1 : 1; const z = -BR() * 45, y = 0.5 + BR() * 5; box(0.06, 0.1 + BR() * 0.9, 0.08 + BR() * 0.6, side * 3.97, y, z, BR() < 0.5 ? 0xff5a1a : 0xffa030, { glow: true, v: 0.25 }); }
+  // embers
+  for (let i = 0; i < 90; i++) { const p = [(BR() - 0.5) * 7, BR() * 5.5, -BR() * 30]; if (VOX) pushVox(p[0], p[1], p[2], 0.07, 0xffa030, true); else box(0.05, 0.05, 0.05, p[0], p[1], p[2], BR() < 0.5 ? 0xffa030 : 0xff5a1a, { glow: true, noVox: true }); }
+  // obsidian spikes
+  for (let i = 0; i < 10; i++) { const x = (BR() < 0.5 ? -1 : 1) * (2.6 + BR() * 0.9), z = -2 - BR() * 22, h = 0.8 + BR() * 1.6;
+    if (VOX) box(0.5, h, 0.5, x, h / 2, z, 0x1a1418, { v: 0.25 }); else { const m = new THREE.Mesh(new THREE.ConeGeometry(0.35, h, LOW || PS1 ? 5 : 8), M(0x1a1418)); m.position.set(x, h / 2, z); scene.add(m); } }
+}
+if (BIOME === 'crystal') {
+  const cl = (x, y, z, h, rx, rz, col) => {
+    if (VOX) { const n = Math.round(h / 0.25); for (let k = 0; k < n; k++) pushVox(x + Math.sin(rz) * -k * 0.25 * 0.6, y + k * 0.25 * Math.cos(rz), z + Math.sin(rx) * k * 0.25 * 0.6, 0.25 * (1 - k / n * 0.5), k > n - 3 ? 0xffffff : col, k % 2 === 0); return; }
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), LOW || STYLE === 'toon' ? M(col) : M(col, { glow: true }));
+    m.scale.set(0.22, h / 2, 0.22); m.position.set(x, y, z); m.rotation.set(rx, BR() * 3, rz); scene.add(m);
+    const g = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), M(col, { glow: true, opacity: 0.25, add: true })); g.scale.set(0.34, h / 2 + 0.15, 0.34); g.position.copy(m.position); g.rotation.copy(m.rotation); scene.add(g);
+  };
+  for (let i = 0; i < 46; i++) {
+    const side = BR() < 0.5 ? -1 : 1; const z = -1 - BR() * 40; const col = BR() < 0.7 ? 0x7ef0ff : 0xff6ad5;
+    const place = BR();
+    if (place < 0.45) for (let k = 0; k < 3; k++) cl(side * (3.3 - BR() * 0.4), 0.1, z + BR() * 0.8, 0.8 + BR() * 1.8, (BR() - 0.5) * 0.6, side * (0.2 + BR() * 0.5), col);
+    else if (place < 0.8) cl(side * 3.9, 1 + BR() * 4, z, 0.6 + BR() * 1.2, 0, side * (1.2 + BR() * 0.4), col);
+    else cl((BR() - 0.5) * 6, 5.9, z, 0.6 + BR() * 1.4, Math.PI, 0, col);
+  }
+  for (let z = -3; z > -45; z -= 8) { const l = new THREE.PointLight(BR() < 0.6 ? 0x7ef0ff : 0xff6ad5, 10, 10, 1.6); l.position.set((BR() - 0.5) * 5, 1.2, z); scene.add(l); }
+  for (let i = 0; i < 60; i++) { const p = [(BR() - 0.5) * 7, BR() * 5.5, -BR() * 30]; if (VOX) pushVox(p[0], p[1], p[2], 0.06, 0xbffaff, true); else box(0.04, 0.04, 0.04, p[0], p[1], p[2], 0xbffaff, { glow: true, noVox: true }); }
+}
+// ---------- late-game automation ----------
+if (VIEW === 'auto') {
+  const turret = (x, z, aimX, aimY, aimZ, col) => {
+    cyl(0.5, 0.8, x, 0.4, z, P.metal, { role: 'metal' });
+    box(0.7, 0.5, 0.9, x, 1.05, z, gunCol[1], { v: 0.25, role: 'metal' });
+    box(0.2, 0.2, 0.9, x, 1.1, z - 0.8, P.metal, { v: 0.25, role: 'metal' });
+    box(0.24, 0.24, 0.05, x, 1.25, z + 0.47, P.accent, { glow: true, v: 0.25 });
+    const from = new THREE.Vector3(x, 1.1, z - 1.3), to = new THREE.Vector3(aimX, aimY, aimZ);
+    for (let k = 1; k <= 5; k++) { const p = from.clone().lerp(to, k / 6); if (VOX) pushVox(p.x, p.y, p.z, 0.25, col, true); else sphere(0.13, p.x, p.y, p.z, col, { glow: true, noVox: true }); }
+  };
+  turret(3.0, 2.4, 0.5, 2.5, -14, P.balls[1]);
+  turret(-5.5, 3.0, -1, 3.0, -14, P.balls[2]);
+  turret(5.8, 1.8, 1.5, 1.8, -14, P.balls[0]);
+  // silos
+  for (const [x, z, c] of [[-12, 8, P.tank], [-12, 11.5, P.tank], [12.5, 9, P.oreGlow]]) { cyl(1.4, 6, x, 3, z, x < 0 ? P.metal : P.tank, { role: 'tank', top: P.metal }); box(0.4, 3.5 * (x < 0 ? 0.6 : 0.9), 0.1, x + (x < 0 ? 1.42 : -1.42), 1.9, z, c, { glow: true, v: 0.25, rot: [0, Math.PI / 2, 0] }); }
+  // extra belts
+  box(1.2, 0.5, 8, 6.0, 0.25, 8.0, P.belt, { v: 0.25, role: 'belt' });
+  box(13, 0.5, 1.2, -5.5, 0.25, 9.8, P.belt, { v: 0.25, role: 'belt' });
+  box(1.2, 0.5, 8, -11.8, 0.25, 5.8, P.belt, { v: 0.25, role: 'belt' });
+  for (let i = 0; i < 26; i++) { const t = BR(); let x, z; if (i < 9) { x = 6 + (BR() - 0.5) * 0.6; z = 4.5 + BR() * 7; } else if (i < 20) { x = -11.5 + BR() * 12.5; z = 9.8 + (BR() - 0.5) * 0.6; } else { x = -11.8 + (BR() - 0.5) * 0.6; z = 2.5 + BR() * 6.5; }
+    const c = [P.oreGlow, P.crystal, P.stone][i % 3]; if (VOX) pushVox(x, 0.65, z, 0.25, c, c !== P.stone); else sphere(0.17, x, 0.66, z, c, { ico: true, glow: c !== P.stone && !LOW, role: 'ore' }); }
+  // exchange kiosk
+  box(3, 2.6, 2.4, 10.5, 1.3, 13.5, P.shop, { v: 0.5, role: 'shop' }); box(3.6, 0.3, 3, 10.5, 2.75, 13.5, P.roof, { v: 0.5, role: 'shop' });
+  sign('EXCHANGE', 2.8, 0.6, 10.5, 3.3, 15.05, 0, { size: 54 });
+  // drones
+  for (const [x, y, z] of [[-3, 4.6, 6], [7.5, 4.4, 2.5], [-6.5, 3.6, 1.5], [1, 5.6, 0.5]]) { box(1.0, 0.25, 1.0, x, y, z, P.metal, { v: 0.25, role: 'metal' }); box(0.5, 0.15, 0.5, x, y - 0.18, z, P.accent, { glow: true, v: 0.25 }); for (const [dx, dz] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) box(0.6, 0.04, 0.6, x + dx, y + 0.15, z + dz, 0x222222, { v: 0.25 }); box(0.35, 0.35, 0.35, x, y - 0.5, z, P.oreGlow, { glow: true, v: 0.175 }); }
+  // minion bots pushing carts
+  const bot = (x, z, ry) => { box(0.5, 0.6, 0.4, x, 0.5, z, P.accent, { v: 0.25, role: 'shop' }); sphere(0.24, x, 1.02, z, P.metal, { role: 'metal' }); box(0.3, 0.08, 0.05, x, 1.05, z - 0.22, P.balls[2], { glow: true, v: 0.1 }); };
+  bot(-1.6, 6.5); box(1.2, 0.6, 0.9, -1.6, 0.45, 5.3, P.metal, { v: 0.25, role: 'metal' }); for (let i = 0; i < 3; i++) box(0.3, 0.3, 0.3, -1.9 + i * 0.3, 0.9, 5.3, P.oreGlow, { glow: true, v: 0.15 });
+  bot(-7.5, 8.2); bot(8.5, 6.8); bot(0.9, 3.4);
+  // overseer catwalk railing (foreground)
+  box(14, 0.12, 0.12, 2.0, 5.75, 14.0, P.accent, { v: 0.125, role: 'metal' });
+  box(14, 0.1, 0.1, 2.0, 5.3, 14.0, P.metal, { v: 0.125, role: 'metal' });
+  for (let x = -4; x <= 8; x += 1.5) box(0.1, 1.2, 0.1, x, 5.2, 14.0, P.metal, { v: 0.1, role: 'metal' });
+  box(14, 0.2, 1.6, 2.0, 4.65, 14.8, P.metal, { v: 0.25, role: 'metal' });
+  if (PS1) { scene.add(new THREE.AmbientLight(0x9a8060, 2.4)); for (const [x, z] of [[-6, 6], [6, 6], [0, 10], [-10, 10], [10, 11]]) { const l = new THREE.PointLight(0xffb347, 60, 18, 1.3); l.position.set(x, 6, z); scene.add(l); } }
+  // pipeline along cliff
+  box(0.4, 0.4, 14, 15.6, 5.5, 7.5, P.metal, { v: 0.25, role: 'metal' });
+  box(0.4, 0.4, 14, -15.6, 5.5, 7.5, P.metal, { v: 0.25, role: 'metal' });
+}
 
 if (VOX) flushVox();
 
