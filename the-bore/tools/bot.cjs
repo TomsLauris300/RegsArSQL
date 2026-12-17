@@ -23,7 +23,7 @@ function installBot(strategy) {
   const mark = (k) => { if (!(k in B.milestones)) B.milestones[k] = Math.round(B.t); };
   function check() {
     if (S.layer !== B.lastLayer) { B.lastLayer = S.layer; B.lastLayerT = B.t; }
-    for (const L of [5, 10, 11, 15, 20, 25, 30, 40, 50, 60, 70]) if (S.maxLayer >= L) mark('layer' + L);
+    for (const L of [5, 10, 11, 15, 20, 25, 30, 40, 50, 60, 70, 80, 100, 120, 150]) if (S.maxLayer >= L) mark('layer' + L);
     if (S.wardens > 0) mark('firstWarden');
     if (S.level >= 10) mark('level10'); if (S.level >= 25) mark('level25');
     if (S.research.done.length >= 1) mark('research1'); if (S.research.done.length >= 5) mark('research5');
