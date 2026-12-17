@@ -67,7 +67,8 @@ class Layer {
       const mesh = new THREE.Mesh(BOSS_GEO, blockMaterial(blockTex('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), blockGlow('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), 0.9));
       const cx = 0, cy = 3, cz = this.z - 0.5;
       mesh.position.set(cx, cy, cz); G.scene.add(mesh);
-      const hp = def.hp * hpScale(n) * G.m.hpMul * (WV.hpMul || 1);
+      // a player's very first Warden is a gentler fight (8-12 minutes in, not a wall)
+      const hp = def.hp * hpScale(n) * G.m.hpMul * (WV.hpMul || 1) * (!S.wardensEver.length && !S.resets ? 0.6 : 1);
       const b = this.boss = { type: 'warden', hp, max: hp, r: 2, c: 3, k: 0, cx, cy, cz, half: 1.0, mesh, layer: this, flash: 0, dead: false, anchored: true, boss: true, phase: 0, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(), frozen: 0, frostMul: 1, acid: null, exp: true, slot: -1, ec: 0, baseE: 0, bri: 1 };
       mesh.userData.block = b;
       for (const [rr, cc, kk] of [[2, 3, 0], [2, 4, 0], [3, 3, 0], [3, 4, 0], [2, 3, 1], [2, 4, 1], [3, 3, 1], [3, 4, 1]]) this.cells[this.idx(rr, cc, kk)] = b;

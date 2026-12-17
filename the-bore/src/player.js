@@ -38,7 +38,8 @@ export class Player {
   }
 
   chest() { return this.tmp.set(this.pos.x, this.pos.y + 1.0, this.pos.z); }
-  restore(p) { if (p) { this.pos.set(p.x, p.y || 0, p.z); this.yaw = p.yaw || 0; } }
+  // saves from before the solid mine (or from a deeper run) can put the player inside the rock: step back out
+  restore(p) { if (p && [p.x, p.z].every(Number.isFinite)) { this.pos.set(p.x, p.y || 0, p.z); this.yaw = p.yaw || 0; this.collide(); } }
 
   update(dt) {
     const G = this.G, I = G.input, S = G.S;

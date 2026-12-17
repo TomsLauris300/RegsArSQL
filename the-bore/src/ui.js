@@ -188,7 +188,7 @@ export class UI {
       sold: goods >= 1 ? 'Sell at the <span>EXCHANGE</span> [E]' : 'The refinery is working',
       ups: 'Buy upgrades: <span>WORKSHOP</span> [Tab]',
       bank: 'Bank a shot off a <span>side wall</span>',
-      mods: S.mods.chain > 0 && !chainIn ? (T ? 'Tap <span>slot B</span> to load Chain' : 'Press <span>Q</span>: Chain into slot B') : '<span>Ball Lab</span> [Tab]: unlock Chain',
+      mods: S.mods.chain > 0 && !chainIn ? (T ? 'Tap <span>slot B</span> to load Chain' : 'Press <span>Q</span>: Chain into slot B') : S.ware.bar < MODS.chain.unlock[1] ? (S.carryC.ore > 0 || S.queue.ore > 0 ? 'Refine ore into <span>bars</span> at camp' : 'Mine <span>ore</span>, refine it into bars') : S.credits < MODS.chain.unlock[0] ? `Earn <span>${MODS.chain.unlock[0]} credits</span>` : '<span>Ball Lab</span>: unlock Chain',
       research: 'Visit the <span>RESEARCH LAB</span> [E]',
       contracts: '<span>EXCHANGE</span> [E] › Contracts',
       talents: 'Spend talent points [T]',
