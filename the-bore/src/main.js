@@ -1,5 +1,6 @@
 // The Bore: boot, game context, input, stations, cart rides, power-ups, combo, prestige and the main loop.
 import { TRAILS } from './cosmetics.js';
+import { isTouch, initTouch } from './touch.js';
 import { expById, expLoot, lootText } from './expeditions.js';
 import { SLUG_LVL } from './player.js';
 import { PASS_TIERS, PASS_XP, PASS_GAIN, passReward, rollPass } from './pass.js';
@@ -607,7 +608,7 @@ function start(hotData) {
   function pollPad2(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null; for (const p of pads) if (p && p.connected) { gp = p; break; }
-    if (!gp) { if (I.padFire) { I.fire = false; I.padFire = false; } I.ax = I.az = 0; return; }
+    if (!gp) { if (I.padFire) { I.fire = false; I.padFire = false; } if (!G.touch) I.ax = I.az = 0; return; }
     const dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
     const btn = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4));
     const down = i => btn(i) && !padPrev[i];
@@ -753,14 +754,15 @@ function start(hotData) {
     const opts = UPGRADES.filter(u => (tab === 'All' || u.cat === tab) && S.up[u.id] < G.ui.maxFor(u)).map(u => [upgradeCost(u, S.up[u.id], G.m.discount), u]).sort((a, b) => a[0] - b[0]);
     if (opts.length && S.credits >= opts[0][0]) { S.credits -= opts[0][0]; S.up[opts[0][1].id]++; G.refresh(); }
   };
-  G.api = { unload, ride, openShop, closeShop, resetWorld, newGame };
+  G.api = { unload, ride, openShop, closeShop, resetWorld, newGame, pause };
+  if (isTouch()) { G.renderer = renderer; initTouch(G, I, G.api); }
   window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC; window.__boreTrials = TRIALS_MOD; window.__boreBoons = { BOONS, rollBoons };
 
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (G.manual) { if (!G.noRender) { pipeline.render(scene, camera); G.ui.update(); } return; }
-    pollPad(dt);
+    pollPad(dt); G.touchSync?.();
     if (G.started && !G.paused && !G.shopOpen && S.boonPick && !boonOpen && !cacheOpen && !$('report').classList.contains('on')) openBoon();
     if (G.started && !G.paused) G.tick(dt);
     else {
