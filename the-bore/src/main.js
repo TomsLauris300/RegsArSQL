@@ -89,7 +89,7 @@ function start(hotData) {
       if (S.level > (S.stats.bestLevel || 0)) S.stats.bestLevel = S.level;
       if (S.level === 1 && !S.stats.talentTaught) { S.stats.talentTaught = true; G.ui.banner?.('LEVEL UP', 'Press T to spend your talent point'); }
       else if (S.level <= 3 || S.level % 5 === 0 || G.talentPoints() <= 1) G.ui.toast(`LEVEL ${S.level}! Talent point ready [T]`);
-      sfx.levelup(); G.fx.screenFlash = 0.3;
+      sfx.levelup(); G.buzz([15, 40, 15]); G.fx.screenFlash = 0.3;
       if (S.level >= 5 && S.level - up < 5 && !S.stats.barTaught) { S.stats.barTaught = true; setTimeout(() => G.ui.banner?.('NEW ABILITY: BARRAGE', 'Press F (LB) to fire a fan of 12 balls'), 900); }
       if (S.level >= 15 && S.level - up < 15 && !S.stats.shockTaught) { S.stats.shockTaught = true; setTimeout(() => G.ui.banner?.('NEW ABILITY: SHOCKWAVE', 'Press R (RB) near the wall to hit every block'), 900); }
       if (S.level >= SLUG_LVL && S.level - up < SLUG_LVL && !S.stats.slugTaught) { S.stats.slugTaught = true; setTimeout(() => G.ui.toast('NEW: CHARGE SHOT. Hold right mouse (LT) and release to fire a piercing Slug'), 1500); }
@@ -374,7 +374,7 @@ function start(hotData) {
         if (el >= stopAt[i]) {
           done[i] = true; const rw = out[i];
           r.className = 'reel stop ' + rw.k; r.innerHTML = `<i>${REWARD_ICON[rw.k]}</i><span>${rwText(rw)}</span>`;
-          if (rw.k === 'jackpot') { sfx.levelup(); G.fx.screenFlash = 0.4; } else if (rw.k === 'relic' || rw.k === 'shards') sfx.power(); else sfx.cash();
+          if (rw.k === 'jackpot') { sfx.levelup(); G.buzz([30, 40, 60]); G.fx.screenFlash = 0.4; } else if (rw.k === 'relic' || rw.k === 'shards') { sfx.power(); G.buzz(25); } else { sfx.cash(); G.buzz(8); }
         } else { r.innerHTML = `<i>${icons[Math.floor(el / 60 + i * 3) % icons.length]}</i>`; if (Math.floor(el / 60) !== Math.floor((el - 45) / 60)) sfx.ui(); }
       }
       if (done.every(Boolean)) {
