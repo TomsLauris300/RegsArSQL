@@ -236,13 +236,20 @@ function start(hotData) {
     html += extra.map(([k, v]) => `<span>${k}</span><b class="rec">${v}</b>`).join('');
     const recs = Object.keys(S.records).map(Number).sort((a, b) => a - b).filter(k => k <= S.maxLayer).slice(-4);
     if (recs.length) html += `<span class="hd">YOUR SPEED RECORDS</span>` + recs.map(k => `<span>Layer ${k}</span><b>${fmtTime(S.records[k])}</b>`).join('');
-    return { title, html };
+    const share = `THE BORE · ${title}\n⛏ Layer ${S.maxLayer} in ${fmtTime(t)} · ${fmt(st.blocks - (R.blocks || 0))} blocks · ${S.wardens} Warden${S.wardens === 1 ? '' : 's'}\n🔥 Best combo x${st.bestCombo} · ${S.resets} reset${S.resets === 1 ? '' : 's'}${S.asc.n ? ` · ascended ${S.asc.n}x` : ''}${bl.length ? `\n✨ ${bl.slice(0, 4).map(id => boonById(id).name).join(', ')}` : ''}\nHow deep can you dig?`;
+    return { title, html, share };
   };
   G.showReport = rep => {
     if (G.manual) return;
-    $('repTitle').textContent = rep.title; $('repBody').innerHTML = rep.html; $('report').classList.add('on');
+    $('repTitle').textContent = rep.title; $('repBody').innerHTML = rep.html; $('report').classList.add('on'); G.lastShare = rep.share; $('bShare').textContent = 'Share run';
     G.paused = true; try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
   };
+  $('bShare').addEventListener('click', async () => {
+    const text = G.lastShare || ''; let ok = false;
+    try { if (navigator.share) { await navigator.share({ text }); ok = true; } } catch (e) { /* cancelled */ }
+    if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* no clipboard */ }
+    $('bShare').textContent = ok ? 'Copied!' : 'Could not copy'; sfx.ui();
+  });
   $('bReport').addEventListener('click', () => { $('report').classList.remove('on'); G.paused = false; lock(); });
   const markRun = () => { const st = S.stats; S.runStart = { time: st.time, blocks: st.blocks, earned: st.earned, events: st.events || 0, gremlins: st.gremlins || 0, shots: st.shots }; };
   G.onWardenKilled = (n, p) => {
