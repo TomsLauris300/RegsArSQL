@@ -1,6 +1,6 @@
 // First-person controller, launcher viewmodel, firing and station interaction.
 import * as THREE from 'three';
-import { TUN, ARENA, fireInterval, spreadDeg, bloomDeg, multiChance, ballRadius } from './config.js';
+import { TUN, ARENA } from './config.js';
 import { lambert, basic } from './ps1.js';
 
 const R = 0.35, EYE = 1.6;
@@ -47,7 +47,7 @@ export class Player {
     let mx = 0, mz = 0;
     if (!G.menuOpen) { if (I.k.KeyW) mz -= 1; if (I.k.KeyS) mz += 1; if (I.k.KeyA) mx -= 1; if (I.k.KeyD) mx += 1; }
     const len = Math.hypot(mx, mz);
-    const speed = 5.5 * (1 + 0.1 * S.up.move) * (I.k.ShiftLeft || I.k.ShiftRight ? 1.5 : 1);
+    const speed = G.m.move * (I.k.ShiftLeft || I.k.ShiftRight ? 1.5 : 1);
     if (len) {
       mx /= len; mz /= len;
       const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
@@ -83,7 +83,7 @@ export class Player {
       p.z = Math.min(ARENA.maxZ - 0.5, p.z);
     } else {
       if (Math.abs(p.x) > TUN.halfW - R) { if (p.z > -0.2 && p.z <= 0.4) p.z = 0.4 + 0.001; else p.x = Math.sign(p.x) * (TUN.halfW - R); }
-      const end = (G.world.endZ ?? -1000) + 0.5; if (p.z < end) p.z = end;
+      const end = Math.max(G.world.endZ ?? -1000, G.fieldZ ?? -1000) + 0.5; if (p.z < end) p.z = end;
     }
     for (const [x0, x1, z0, z1] of G.world.colliders) this.pushBox(x0, x1, z0, z1);
     for (const L of G.layers.near(p.z, R + 0.1)) {
@@ -104,7 +104,7 @@ export class Player {
     p.x += opts[0][1] * opts[0][0]; p.z += opts[0][2] * opts[0][0];
   }
 
-  spreadNow() { const G = this.G; return G.power.laser > 0 ? 0 : spreadDeg(G.S.up.acc) + this.bloom; }
+  spreadNow() { const G = this.G; return G.power.laser > 0 ? 0 : G.m.spread + this.bloom; }
 
   // Random direction inside a cone of half-angle ang (radians) around dir, uniform over the cap.
   cone(dir, ang) {
@@ -117,20 +117,20 @@ export class Player {
 
   fire() {
     const G = this.G, S = G.S;
-    const max = 5 + S.up.balls;
+    const M = G.m; const max = M.maxBalls;
     if (G.balls.playerCount() >= max) return;
-    this.cool = fireInterval(S.up.rate) / (1 + 0.08 * S.perks.haste) * (G.power.rapid > 0 ? 0.45 : 1);
+    this.cool = M.fireInterval * (G.power.rapid > 0 ? 0.45 : 1) * (G.frenzy > 0 ? 0.6 : 1);
     const cam = G.camera;
     cam.getWorldDirection(this.fwd);
     const eye = cam.position;
     // aim where the crosshair actually lands, then fire from the muzzle at that point
     G.balls.aimPoint(eye, this.fwd, this.aim);
     this.mz.set(0, 0.04, -0.9); this.gun.localToWorld(this.mz);
-    G.balls.clampSegment(eye, this.mz, ballRadius(S.up.size) * 1.3, this.safe);
+    G.balls.clampSegment(eye, this.mz, M.radius * 1.3, this.safe);
     const spread = this.spreadNow() * Math.PI / 180;
-    if (G.power.laser <= 0) this.bloom = Math.min(bloomDeg(S.up.stab) * 6, this.bloom + bloomDeg(S.up.stab));
-    let shots = G.power.multi > 0 ? 3 : 1;
-    if (Math.random() * 100 < multiChance(S.up.multi)) shots++;
+    if (G.power.laser <= 0) this.bloom = Math.min(M.bloom * 6, this.bloom + M.bloom);
+    let shots = (G.power.multi > 0 ? 3 : 1) + M.extraShots;
+    if (Math.random() * 100 < M.multi) shots++;
     const base = this.aim.clone().sub(this.safe);
     if (base.lengthSq() < 1e-4) base.copy(this.fwd);
     base.normalize();

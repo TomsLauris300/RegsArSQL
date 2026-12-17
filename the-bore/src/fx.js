@@ -63,13 +63,13 @@ export class FX {
     }
     e.l.geometry.setDrawRange(0, n + 1); e.l.geometry.attributes.position.needsUpdate = true; e.life = 0.14; e.l.visible = true;
   }
-  number(p, amount, crit, bank, key) {
+  number(p, amount, crit, bank, key, label) {
     // rapid hits on the same block add up into one number instead of stacking
     if (key && !crit) for (const n of this.nums) if (n.key === key && n.life > 0.45 && !n.crit) { n.sum += amount; n.life = 0.7; n.d.textContent = fmtDmg(n.sum); return; }
     const e = this.nums[this.ni++ % this.nums.length];
     e.key = key; e.sum = amount; e.crit = crit;
     e.p.copy(p).add(this.v.set((Math.random() - 0.5) * 0.4, 0.3, 0.6)); e.life = 0.7;
-    e.d.textContent = (crit ? 'CRIT ' : '') + fmtDmg(amount);
+    e.d.textContent = label || (crit ? 'CRIT ' : '') + fmtDmg(amount);
     e.d.className = crit ? 'num crit' : bank ? 'num bank' : 'num';
   }
   toast(t) { this.G.ui.toast(t); }

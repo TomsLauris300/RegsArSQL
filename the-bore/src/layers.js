@@ -2,6 +2,7 @@
 // Warden boss layers and collapse.
 import * as THREE from 'three';
 import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer } from './config.js';
+import { blockXp } from './meta.js';
 import { lambert, blockTex } from './ps1.js';
 
 const GEO = new THREE.BoxGeometry(0.98, 0.98, 0.98);
@@ -23,11 +24,15 @@ class Layer {
     this.collapsed = false; this.dirty = false; this.boss = null;
     const st = stratumOf(n), S = G.S;
     const w = { ...st.w };
-    const luck = 1 + 0.06 * S.perks.luck;
-    for (const k of RARE) if (w[k]) w[k] *= luck;
-    if (w.capsule) w.capsule *= 1 + 0.1 * S.up.luck;
-    let seed = n * 7919 + 13; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const M = G.m;
+    for (const k of RARE) if (w[k]) w[k] *= M.rareMul;
+    if (w.capsule) w.capsule *= M.capsuleMul;
+    if (w.relic) w.relic *= M.fossilMul;
+    let seed = (n * 7919 + 13 + S.resets * 104729) % 2147483647; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     this.rng = r;
+    // Rich vein event: some layers are loaded with ore, crystal and gold
+    this.rich = !isBossLayer(n) && n > 2 && r() < 0.14;
+    if (this.rich) { w.ore = (w.ore || 0) * 2.5; w.crystal = (w.crystal || 4) * 2.5; w.gold = (w.gold || 1) * 4; w.stone *= 0.6; }
     if (isBossLayer(n)) {
       w.armor = (w.armor || 0) * 2.5;
       const def = BLOCKS.warden;
@@ -114,7 +119,7 @@ class Layer {
         if (b.acid.t <= 0) b.acid = null;
       }
       if (b.regrow && b.hp < b.max && t - b.lastHit > 2.5) { b.hp = Math.min(b.max, b.hp + b.max * 0.1 * dt); this.tint(b); }
-      if (b.boss && b.hp < b.max && t - b.lastHit > 3) { b.hp = Math.min(b.max, b.hp + b.max * 0.02 * dt); }
+      if (b.boss && b.hp < b.max && t - b.lastHit > 3) { b.hp = Math.min(b.max, b.hp + b.max * 0.006 * dt); }
       let e = 0x000000;
       if (b.flash > 0) { b.flash -= dt; e = 0x7a6040; }
       else if (b.frozen > 0) e = 0x103a5a;
@@ -211,16 +216,22 @@ export class Layers {
     G.fx.debris(p, b.type === 'stone' ? stratumOf(L.n).stone : BASE[b.type], o.quiet ? 4 : b.boss ? 40 : 9, b.boss ? 2 : 1);
     if (!o.quiet) G.sfx.brk();
     let drop = def.drop;
-    if (drop && o.midas && Math.random() < o.midas) { drop = ['gold', 1, 2]; G.fx.sparks(p, 0xffd700, 10, 5); }
+    if (drop && drop[0] !== 'gold' && drop[0] !== 'relic' && Math.random() < (o.midas || 0) + G.m.goldChance) { drop = ['gold', 1, 2]; G.fx.sparks(p, 0xffd700, 10, 5); }
+    G.gainXp(blockXp(def.hp, L.n) * (b.boss ? 3 : 1));
+    // Mother Lode: every 30th block is a jackpot
+    if (G.m.motherlode && !b.boss && ++S.lodeN % 30 === 0) {
+      G.drops.spawn('gold', 6, valueScale(L.n) * 2, p); G.fx.sparks(p, 0xffd700, 24, 8); G.sfx.cash(); G.fx.number(p, 0, true, false, null, 'MOTHER LODE');
+    }
+    if (G.m.explodeChance && !def.explode && !b.boss && Math.random() < G.m.explodeChance) this.pending.push({ t: 0.06, fn: () => this.explode(p, 1.3, 10 * hpScale(L.n), {}) });
     if (drop) {
       const [res, a, z] = drop; let count = a + Math.floor(Math.random() * (z - a + 1));
-      let mul = 1 + (o.drillBonus || 0);
-      if (Math.random() < 0.05 * S.up.luck) mul *= 2;
+      let mul = (1 + (o.drillBonus || 0)) * G.m.dropMul * (o.collapse ? 1 + G.m.collapseLoot : 1);
+      if (Math.random() < G.m.luckDouble) mul *= 2;
       if (res !== 'relic') count = Math.max(1, Math.round(count * mul));
-      const val = valueScale(L.n) * (1 + 0.03 * S.relics) * (o.valueMul || 1) * (G.power.gold > 0 ? 3 : 1);
+      const val = valueScale(L.n) * (o.valueMul || 1) * (G.power.gold > 0 ? 3 : 1);
       G.drops.spawn(res, count, res === 'relic' ? 1 : val, p);
     }
-    if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8, 40 * hpScale(L.n), { tnt: true }) });
+    if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8 * G.m.tntRad, 40 * hpScale(L.n) * G.m.tntMul, { tnt: true }) });
     if (def.capsule) G.powerup(p);
     if (b.acid && b.acid.spread) {
       // acid spreads to neighbours when its host dies
@@ -248,7 +259,7 @@ export class Layers {
   }
 
   checkCollapse(L) {
-    if (L.collapsed || L.boss || L.alive > L.total * TUN.collapseAt) return;
+    if (L.collapsed || L.boss || L.alive > L.total * this.G.m.collapseAt) return;
     this.collapse(L);
   }
   collapse(L) {
@@ -257,7 +268,7 @@ export class Layers {
     const G = this.G;
     G.sfx.collapse(); G.shake(0.8); G.hitstop(0.08);
     let i = 0;
-    for (const b of L.blocks.slice()) { const k = b; this.pending.push({ t: 0.25 + (i++) * 0.05, fn: () => this.destroy(k, { quiet: true }) }); }
+    for (const b of L.blocks.slice()) { const k = b; this.pending.push({ t: 0.25 + (i++) * 0.05, fn: () => this.destroy(k, { quiet: true, collapse: true }) }); }
     G.onLayerCollapsed(L.n);
   }
 

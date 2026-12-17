@@ -1,0 +1,68 @@
+// One modifier table built from every progression system: workshop upgrades, prestige perks,
+// talents, research, relics, achievements and companions. Everything in the game reads G.m.
+import {
+  baseDmg, fireInterval, ballSpeed, ballRadius, spreadDeg, bloomDeg, multiChance, critChance, critMul,
+  carryCap, refineRate, turretInterval, turretDmg, TUN,
+} from './config.js';
+import { TALENTS, RESEARCH, RELICS, ACHIEVEMENTS, relicLevel } from './meta.js';
+
+export function achPoints(S) { let p = 0; for (const a of ACHIEVEMENTS) if (S.ach.includes(a.id)) p += a.pts; return p; }
+
+export function computeMods(S) {
+  const m = {
+    dmgMul: 1, rateMul: 1, speedMul: 1, spreadMul: 1, critAdd: 0, critMulAdd: 0, ricoAdd: 0, ballsAdd: 0, bounceAdd: 0, extraShots: 0,
+    blastRadMul: 1, chainDmgMul: 1, tntMul: 1, tntRad: 1, splashAdd: 0, collapseLoot: 0, armorMul: 1, elemMul: 1, explodeChance: 0,
+    carryAdd: 0, magnetMul: 1, valueMul: 1, capsuleMul: 1, dropMul: 1, xpMul: 1, goldChance: 0, rareMul: 1, fossilMul: 1, powerMul: 1,
+    refineMul: 1, yieldAdd: 0, droneSpeedMul: 1, droneCargoMul: 1, droneAdd: 0, droneMaxAdd: 0, turretRateMul: 1, turretDmgMul: 1, turretMaxAdd: 0,
+    discount: 0, comboTime: 1, comboMul: 1, collapseAt: TUN.collapseAt, fusionLvl: 3, labSpeed: 1, offlineMul: 1, shardMul: 1,
+    companions: [], compSlots: 1, deadeye: false, motherlode: false, overseer: false, chute: false, autochute: false, foreman: false,
+    turretAI: false, talentBonus: false, relicDouble: false,
+  };
+  const P = S.perks, U = S.up;
+  // prestige perks
+  m.dmgMul *= 1 + 0.25 * P.might; m.valueMul *= 1 + 0.2 * P.greed; m.rateMul *= 1 + 0.08 * P.haste;
+  m.discount += 0.04 * P.thrift; m.rareMul *= 1 + 0.06 * P.luck;
+  // talents (per run)
+  for (const t of TALENTS) { const r = S.talents[t.id] || 0; if (r) t.eff(m, r); }
+  // research (permanent)
+  for (const r of RESEARCH) if (S.research.done.includes(r.id)) r.eff(m);
+  // relics (permanent)
+  for (const r of RELICS) { const l = relicLevel(S.relicN[r.id] || 0); if (l) r.eff(m, l); }
+  // achievements: +2% damage and value per point
+  const ap = achPoints(S); m.dmgMul *= 1 + 0.02 * ap; m.valueMul *= 1 + 0.02 * ap;
+  // companions that change stats
+  if (S.comp.active.includes('hauler')) m.carryAdd += 20 * (S.comp.lv.hauler || 0);
+
+  // derived values
+  m.dmg = baseDmg(U.dmg) * m.dmgMul;
+  m.fireInterval = fireInterval(U.rate) / m.rateMul;
+  m.speed = ballSpeed(U.speed) * m.speedMul;
+  m.radius = ballRadius(U.size);
+  m.spread = spreadDeg(U.acc) * m.spreadMul;
+  m.bloom = bloomDeg(U.stab) * m.spreadMul;
+  m.maxBalls = 5 + U.balls + m.ballsAdd;
+  m.multi = multiChance(U.multi);
+  m.crit = Math.min(100, critChance(U.crit) + m.critAdd);
+  m.critMul = critMul(U.critd) + m.critMulAdd;
+  m.bounces = 6 + U.rubber + m.bounceAdd;
+  m.mom = 0.03 * U.mom;
+  m.rico = 0.1 * U.rico + m.ricoAdd;
+  m.overpen = 0.04 * U.overpen;
+  m.splash = 0.12 * U.impact + m.splashAdd;
+  m.move = 5.5 * (1 + 0.1 * U.move);
+  m.magnet = (1.8 + 0.6 * U.magnet) * m.magnetMul;
+  m.carry = carryCap(U.carry) + m.carryAdd;
+  m.luckDouble = 0.05 * U.luck; m.capsuleMul *= 1 + 0.1 * U.luck;
+  m.powerTime = (1 + 0.15 * U.power) * m.powerMul;
+  m.drones = U.drone + m.droneAdd;
+  m.droneSpeed = 7 * (1 + 0.15 * U.dspeed) * m.droneSpeedMul;
+  m.droneCap = Math.round((10 + 4 * U.dspeed) * m.droneCargoMul);
+  m.turrets = U.turret;
+  m.turretInterval = turretInterval(U.trate) / m.turretRateMul;
+  m.turretDmg = turretDmg(U.tdmg) * m.turretDmgMul;
+  m.refine = refineRate(U.refine) * m.refineMul;
+  m.yield = 1 + 0.08 * U.yield + m.yieldAdd;
+  m.discount = Math.min(0.6, m.discount);
+  m.comboWindow = 1.6 * m.comboTime;
+  return m;
+}

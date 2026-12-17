@@ -6,9 +6,7 @@
 // (v' = v - 2(v.n)n, so the angle out equals the angle in), and keep going with the time left.
 // A ball can bounce many times in one frame and can never tunnel through a block, however fast.
 import * as THREE from 'three';
-import {
-  TUN, ARENA, BLOCK_HALF, MODS, fusionsOf, baseDmg, ballSpeed, ballRadius, critChance, critMul, turretDmg,
-} from './config.js';
+import { TUN, ARENA, BLOCK_HALF, MODS, fusionsOf } from './config.js';
 import { basic } from './ps1.js';
 
 const GEO = new THREE.IcosahedronGeometry(1, 1);
@@ -56,7 +54,7 @@ export class Balls {
     const mods = {};
     for (let i = 0; i < 3; i++) { const id = S.recipe[i]; if (id && S.mods[id] > 0 && (i < 2 || S.slotC)) mods[id] = S.mods[id]; }
     const rec = S.slotC ? S.recipe : [S.recipe[0], S.recipe[1]];
-    const fus = {}; for (const f of fusionsOf(rec, S.mods)) fus[f.id] = f;
+    const fus = {}; for (const f of fusionsOf(rec, S.mods, this.G.m.fusionLvl)) fus[f.id] = f;
     return { mods, fus };
   }
   playerCount() { let c = 0; for (const b of this.pool) if (b.alive && b.owner === 'player' && !b.mini) c++; return c; }
@@ -69,21 +67,21 @@ export class Balls {
   }
 
   spawn(origin, dir, o = {}) {
-    const G = this.G, S = G.S, up = S.up;
+    const G = this.G, m = G.m;
     const b = this.pool.find(x => !x.alive); if (!b) return null;
     const { mods, fus } = o.recipe || this.recipe();
     const heavy = mods.heavy || 0;
     b.alive = true; b.owner = o.owner || 'player'; b.mini = !!o.mini;
     b.mods = mods; b.fus = fus;
-    b.r = ballRadius(up.size) * (1 + 0.2 * heavy) * (o.mini ? 0.6 : 1);
-    b.baseSpeed = ballSpeed(up.speed) * (1 - 0.08 * heavy) * (o.speedMul || 1);
-    b.dmg = o.dmgAbs != null ? o.dmgAbs : baseDmg(up.dmg) * (1 + 0.25 * S.perks.might) * (1 + 0.3 * heavy) * (o.dmgMul || 1) * (b.owner === 'turret' ? turretDmg(up.tdmg) : 1);
-    b.bounces = 6 + up.rubber + 2 * (mods.bounce || 0);
+    b.r = m.radius * (1 + 0.2 * heavy) * (o.mini ? 0.6 : 1);
+    b.baseSpeed = m.speed * (1 - 0.08 * heavy) * (o.speedMul || 1);
+    b.dmg = o.dmgAbs != null ? o.dmgAbs : m.dmg * (1 + 0.3 * heavy) * (o.dmgMul || 1) * (b.owner === 'turret' ? m.turretDmg : b.owner === 'pet' ? 1 : 1);
+    b.bounces = m.bounces + 2 * (mods.bounce || 0);
     b.pierce = (mods.pierce || 0) + (o.pierce || 0);
     b.rail = !!fus.railgun;
     b.split = !o.mini && !!mods.split;
     b.seek = !!o.seek || (o.mini && !!fus.swarm);
-    b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1;
+    b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1; b.deadeyeAt = -1;
     b.age = 0; b.sq = 0; b.sqAxis = 0; b.ignore.clear();
     b.pos.copy(origin); b.vel.copy(dir).normalize().multiplyScalar(b.baseSpeed);
     b.col.setHex(o.color || this.colorFor(mods, fus));
@@ -135,7 +133,7 @@ export class Balls {
     const tmp = this.tmpHit || (this.tmpHit = {});
     // world planes: [axis, limit, sign] - the ball must stay on the side the normal points to
     const planes = this.planes || (this.planes = [[1, 0, 1], [1, ARENA.h, -1], [0, ARENA.minX, 1], [0, ARENA.maxX, -1], [2, ARENA.maxZ, -1], [2, -BIG, 1]]);
-    planes[5][1] = G.world.endZ ?? -BIG;
+    planes[5][1] = G.fieldZ ?? G.world.endZ ?? -BIG;  // containment field behind the front wall
     const P = [p.x, p.y, p.z], V = [v.x, v.y, v.z];
     for (const [a, lim, s] of planes) {
       const edge = lim + s * r;
@@ -259,19 +257,23 @@ export class Balls {
 
   resolve(b, h) {
     const G = this.G;
-    if (h.kind === 'wall') { this.reflect(b, h.axis, h.sign); this.onWall(b, h); return; }
+    if (h.kind === 'wall') {
+      this.reflect(b, h.axis, h.sign);
+      if (h.axis === 2 && h.sign > 0 && b.pos.z < (this.G.fieldZ ?? -BIG) + 1) this.G.world.fieldHit(b.pos);
+      this.onWall(b, h); return;
+    }
     const blk = h.blk;
     const killed = this.hit(b, blk, h);
     if (!b.alive) return;
     if (blk.mirror && !blk.dead) {
       this.reflect(b, h.axis, h.sign);
-      b.ricoMul *= 1.25; G.sfx.mirror();
+      b.ricoMul += 0.25; G.sfx.mirror();
       return;                                    // mirrors refund the bounce
     }
     let pass = false;
     if (b.rail) pass = true;
     else if (b.pierce > 0) { b.pierce--; pass = true; }
-    else if (killed && Math.random() < 0.04 * G.S.up.overpen) { pass = true; G.fx.sparks(b.pos, 0xffffff, 4, 6); }
+    else if (killed && Math.random() < G.m.overpen) { pass = true; G.fx.sparks(b.pos, 0xffffff, 4, 6); }
     if (pass) { b.ignore.add(blk); return; }
     this.reflect(b, h.axis, h.sign);
     this.spend(b);
@@ -280,7 +282,7 @@ export class Balls {
   spend(b) { b.bounces--; if (b.bounces < 0) this.kill(b, true); }
 
   onWall(b, h) {
-    const G = this.G, S = G.S;
+    const G = this.G, M = G.m;
     b.wallHits++;
     b.ignore.clear();
     const cp = this.contactPoint(b, h.axis, h.sign, this.v1);
@@ -288,8 +290,8 @@ export class Balls {
     G.fx.sparks(cp, b.col.getHex(), 3, 3);
     G.sfx.bounce(b.wallHits, b.owner !== 'player');
     // Ricochet: bank shots hit harder. Momentum: every bounce is faster.
-    b.ricoMul *= 1 + 0.1 * S.up.rico;
-    const mom = 0.03 * S.up.mom + 0.05 * (b.mods.bounce || 0);
+    b.ricoMul += M.rico;   // additive: +X% per wall bounce
+    const mom = M.mom + 0.05 * (b.mods.bounce || 0);
     if (mom > 0) { b.speedMul = Math.min(2.5, b.speedMul * (1 + mom)); b.vel.setLength(b.baseSpeed * b.speedMul); }
     if (b.fus.lance) b.pierce++;
     if (b.fus.tesla) this.chain(cp, null, 1, b.dmg * 0.6, 0, b);
@@ -311,12 +313,15 @@ export class Balls {
 
   // ------------------------------------------------------------ damage & mod effects
   hit(b, blk, h) {
-    const G = this.G, S = G.S, L = G.layers;
+    const G = this.G, S = G.S, L = G.layers, M = G.m;
     const m = b.mods, f = b.fus;
-    const crit = Math.random() * 100 < critChance(S.up.crit);
+    let crit = Math.random() * 100 < M.crit * (b.owner === 'turret' && !M.overseer ? 0.5 : 1);
+    // Deadeye: the first block after each wall bounce always crits
+    if (M.deadeye && b.owner === 'player' && b.wallHits > 0 && b.deadeyeAt !== b.wallHits) { crit = true; b.deadeyeAt = b.wallHits; }
+    const armored = blk.boss || blk.type === 'armor';
     const rich = blk.type === 'ore' || blk.type === 'gold' || blk.type === 'keystone';
     const drillL = m.drill || 0;
-    let dmg = b.dmg * b.ricoMul * G.comboMul() * (G.power.over > 0 ? 2 : 1) * (crit ? critMul(S.up.critd) : 1) * (rich ? 1 + 0.2 * drillL : 1);
+    let dmg = b.dmg * b.ricoMul * G.comboMul() * (G.power.over > 0 ? 2 : 1) * (crit ? M.critMul : 1) * (rich ? 1 + 0.2 * drillL : 1) * (armored ? M.armorMul : 1) * (G.frenzy > 0 ? 1.25 : 1);
     if (f.meteor) b.dmg *= 1.08;
     let drillBonus = 0.25 * drillL; if (b.mini && f.prospector) drillBonus = drillBonus * 2 + 0.5;
     const midas = (m.midas || 0) * 0.04 * (f.goldrush ? 3 : 1);
@@ -329,18 +334,18 @@ export class Balls {
     if (crit && dmg > blk.hp * 0.5) G.hitstop(0.03);
     const o = { pierce: !!m.pierce || b.rail, crit, drillBonus, midas, valueMul: 1 + 0.1 * (m.midas || 0), dir: b.vel, bank: b.wallHits > 0 };
     // frost applies before the damage so the opening hit already benefits
-    if (m.frost) L.freeze(blk, 2 + 0.5 * m.frost, 1.2 + 0.1 * m.frost);
+    if (m.frost) L.freeze(blk, 2 + 0.5 * m.frost, 1 + (0.2 + 0.1 * m.frost) * M.elemMul);
     const killed = L.damage(blk, dmg, o);
-    if (killed && b.wallHits > 0 && b.owner === 'player') { b.bankKills++; G.contractEvent('bank', b.bankKills); }
+    if (killed && b.wallHits > 0 && b.owner === 'player') { b.bankKills++; G.contractEvent('bank', b.bankKills); if (b.bankKills > (S.stats.bestBank || 0)) S.stats.bestBank = b.bankKills; }
     // Impact shock: splash to the four touching blocks
-    if (S.up.impact) for (const nb of L.neighbours(blk)) L.damage(nb, dmg * 0.12 * S.up.impact, { show: false, drillBonus });
-    if (m.acid || (b.mini && f.plague)) L.corrode(blk, dmg * (1.5 + 0.5 * (m.acid || 1)), f.plague ? 2 : 1, !!f.corrosion);
+    if (M.splash > 0) for (const nb of L.neighbours(blk)) L.damage(nb, dmg * M.splash, { show: false, drillBonus });
+    if (m.acid || (b.mini && f.plague)) L.corrode(blk, dmg * (1.5 + 0.5 * (m.acid || 1)) * M.elemMul, f.plague ? 2 : 1, !!f.corrosion);
     const chainL = m.chain || 0;
-    if (chainL) this.chain(cp, blk, Math.min(1 + chainL, 6), dmg * (0.5 + 0.1 * chainL), drillBonus, b);
+    if (chainL) this.chain(cp, blk, Math.min(1 + chainL, 6), dmg * (0.3 + 0.06 * chainL) * M.chainDmgMul, drillBonus, b);
     const blastL = m.blast || (b.mini && f.cluster ? 1 : 0);
     if (blastL) {
-      const rad = (0.9 + 0.25 * blastL) * (f.singularity ? 2 : 1);
-      L.explode(cp, rad, dmg * (0.6 + 0.15 * blastL), { freeze: !!f.permafrost, pull: !!f.singularity, drillBonus });
+      const rad = (0.9 + 0.25 * blastL) * (f.singularity ? 2 : 1) * M.blastRadMul;
+      L.explode(cp, rad, dmg * (0.4 + 0.1 * blastL) * M.elemMul, { freeze: !!f.permafrost, pull: !!f.singularity, drillBonus });
       if (f.storm) this.chain(cp, null, 3, dmg * 0.5, drillBonus, b);
     }
     if (b.split) {

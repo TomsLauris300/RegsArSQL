@@ -1,0 +1,196 @@
+// Playtest bots: drive the real game headlessly at high speed and report pacing.
+//   node tools/bot.cjs [minutes=60] [strategies=greedy,damage,idle] [--chaos]
+// Each bot aims at blocks, collects drops, rides the cart, unloads, sells, buys upgrades,
+// researches, trains companions, spends talents and prestiges. The world runs at 30 Hz game time.
+const { chromium } = require('playwright');
+const path = require('path');
+const fs = require('fs');
+
+const MIN = +(process.argv[2] || 60);
+const STRATS = (process.argv[3] || 'greedy,damage,idle').split(',');
+const CHAOS = process.argv.includes('--chaos');
+const FILE = 'file://' + path.resolve(__dirname, '../dist/index.html');
+
+// ------------------------------------------------------------------ in-page bot
+function installBot(strategy) {
+  const G = window.__bore, S = G.S, P = G.player, I = G.input;
+  const V = P.pos.constructor;
+  G.manual = true; G.noRender = true; G.started = true; G.paused = false;
+  document.getElementById('start').classList.remove('on');
+  const B = window.__bot = { strategy, mode: 'dig', aim: null, aimT: 0, log: [], milestones: {}, errors: [], buys: {}, t: 0, lastLayerT: 0, lastLayer: S.layer, resets: 0, trips: 0 };
+  const DT = 1 / 30;
+  const tick = n => { for (let i = 0; i < n; i++) { botAim(); G.tick(DT); B.t += DT; check(); } };
+  const mark = (k) => { if (!(k in B.milestones)) B.milestones[k] = Math.round(B.t); };
+  function check() {
+    if (S.layer !== B.lastLayer) { B.lastLayer = S.layer; B.lastLayerT = B.t; }
+    for (const L of [5, 10, 11, 15, 20, 25, 30, 40, 50]) if (S.maxLayer >= L) mark('layer' + L);
+    if (S.wardens > 0) mark('firstWarden');
+    if (S.level >= 10) mark('level10'); if (S.level >= 25) mark('level25');
+    if (S.research.done.length >= 1) mark('research1'); if (S.research.done.length >= 5) mark('research5');
+    if (S.up.drone > 0) mark('firstDrone'); if (S.up.turret > 0) mark('firstTurret');
+    if (Object.keys(S.comp.lv).length) mark('firstCompanion');
+    if (S.fusionsSeen.length) mark('firstFusion');
+  }
+  function aimAt(p) {
+    const eye = new V(P.pos.x, P.pos.y + 1.6, P.pos.z);
+    const d = p.clone().sub(eye);
+    P.yaw = Math.atan2(-d.x, -d.z); P.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+  }
+  function botAim() {
+    if (B.mode !== 'dig') { I.fire = false; return; }
+    const F = G.layers.front(); if (!F) return;
+    B.aimT -= DT;
+    if (!B.aim || B.aim.dead || B.aim.layer !== F || B.aimT <= 0) {
+      const alive = F.blocks.filter(b => !b.dead);
+      // prefer TNT / keystones / the warden, otherwise random
+      const pri = alive.filter(b => b.type === 'tnt' || b.type === 'keystone' || b.boss);
+      B.aim = (pri.length && Math.random() < 0.5 ? pri : alive)[Math.floor(Math.random() * (pri.length && Math.random() < 0.5 ? pri : alive).length)];
+      B.aimT = 1.5;
+    }
+    if (B.aim) { aimAt(new V(B.aim.cx, B.aim.mesh.position.y, B.aim.layer.z)); I.fire = true; }
+    // walk toward nearby drops, otherwise the standing spot
+    const F2 = G.layers.front();
+    const stand = new V(Math.sin(B.t * 0.3) * 2.5, 0, F2.z + 5.5);
+    let goal = stand;
+    let best = null, bd = 36;
+    if (!G.drops.carryFull()) for (const d of G.drops.list) { if (d.claimed || d.m.position.z > F2.z + 9) continue; const dd = d.m.position.distanceToSquared(P.pos); if (dd < bd) { bd = dd; best = d; } }
+    if (best) goal = new V(best.m.position.x, 0, Math.max(best.m.position.z, F2.z + 1.2));
+    stepToward(goal, DT);
+  }
+  function stepToward(goal, dt) {
+    const d = goal.clone().sub(P.pos); d.y = 0; const l = d.length(); if (l < 0.05) return true;
+    P.pos.addScaledVector(d.normalize(), Math.min(l, G.m.move * dt)); P.collide();
+    return l < 0.5;
+  }
+  function walkTo(goal) { let n = 0; while (!stepToward(goal, DT) && n++ < 900) tick(1); }
+  function rideTime() { tick(60); }
+  // ---------------------------------------------------------------- shopping
+  const ui = G.ui;
+  const PRIO = {
+    greedy: { dmg: 1, rate: 1, speed: 0.6, acc: 0.8, stab: 0.5, balls: 1, multi: 0.8, crit: 0.8, critd: 0.6, size: 0.6, rubber: 0.7, mom: 0.5, rico: 0.7, overpen: 0.5, impact: 0.6, move: 0.4, magnet: 0.8, carry: 1, luck: 0.4, power: 0.3, drone: 0.9, dspeed: 0.6, turret: 0.9, trate: 0.6, tdmg: 0.6, refine: 0.9, yield: 0.6, autosell: 0.8 },
+    damage: { dmg: 3, rate: 2, crit: 1.5, critd: 1.2, balls: 1.5, multi: 1, acc: 1, rico: 1, impact: 1, carry: 0.6, magnet: 0.5, refine: 0.5, speed: 0.4, size: 0.4, rubber: 0.5 },
+    idle: { drone: 3, dspeed: 1.5, turret: 3, trate: 1.5, tdmg: 1.5, refine: 2, yield: 1, autosell: 3, dmg: 1, rate: 0.8, carry: 1, magnet: 1, balls: 0.6 },
+  }[strategy];
+  const UP = () => window.__boreConfig.UPGRADES;
+  function cost(u) { return window.__boreConfig.upgradeCost(u, S.up[u.id], G.m.discount); }
+  function shop() {
+    // talents
+    const order = { greedy: ['gun', 'pros', 'demo', 'eng'], damage: ['gun', 'demo', 'pros', 'eng'], idle: ['eng', 'pros', 'gun', 'demo'] }[strategy];
+    let guard = 0;
+    while (G.talentPoints() > 0 && guard++ < 50) {
+      const T = window.__boreMeta.TALENTS;
+      const cand = T.filter(t => (S.talents[t.id] || 0) < t.max && window.__boreMeta.treeSpent(S, t.tree) >= window.__boreMeta.tierNeed(t.tier))
+        .sort((a, b) => order.indexOf(a.tree) - order.indexOf(b.tree) || b.tier - a.tier);
+      if (!cand.length) break; ui.act('tal', cand[0].id);
+    }
+    // research (keeps a reserve of goods)
+    const RS = window.__boreMeta.RESEARCH;
+    if (!S.research.cur) { const av = RS.filter(r => window.__boreMeta.researchAvailable(S, r)).sort((a, b) => a.cost[0] - b.cost[0]); if (av[0] && ui.canPay4(av[0].cost)) { ui.act('research', av[0].id); B.buys['R:' + av[0].id] = Math.round(B.t); } }
+    // companions
+    for (const id of G.m.companions) { const l = S.comp.lv[id] || 0; const c = window.__boreMeta.companionCost(l); if (l < 10 && ui.canPay4(c) && S.credits > c[0] * 3) ui.act('comp', id); }
+    if (S.comp.active.length < G.m.compSlots) for (const id of ['hauler', 'sparky', 'mole', 'magpie']) if ((S.comp.lv[id] || 0) > 0 && !S.comp.active.includes(id) && S.comp.active.length < G.m.compSlots) ui.act('bring', id);
+    // mods: unlock in order and level the recipe pair to the fusion level
+    const modOrder = ['chain', 'blast', 'split', 'pierce', 'drill', 'frost', 'acid'];
+    for (const id of modOrder) { if (S.mods[id] === 0 && ui.canPay(window.__boreConfig.MODS[id].unlock) && S.credits > window.__boreConfig.MODS[id].unlock[0] * 2) { ui.act('unlock', id); B.buys['M:' + id] = Math.round(B.t); break; } }
+    const pair = S.mods.blast > 0 ? ['chain', 'blast'] : S.mods.chain > 0 ? ['bounce', 'chain'] : ['bounce', null];
+    S.recipe[0] = pair[0]; S.recipe[1] = pair[1];
+    for (const id of pair) if (id && S.mods[id] < 5) { const c = window.__boreConfig.modCost(id, S.mods[id]); if (ui.canPay(c) && S.credits > c[0] * 1.5) ui.act('mod', id); }
+    if (!S.slotC && ui.canPay(window.__boreConfig.SLOT_C_COST) && S.credits > 20000) ui.act('slotC');
+    // upgrades: best priority per credit, repeatedly
+    for (let k = 0; k < 60; k++) {
+      let best = null, bs = 0;
+      for (const u of UP()) { const w = PRIO[u.id] || 0.2; if (S.up[u.id] >= ui.maxFor(u)) continue; const c = cost(u); if (c > S.credits) continue; const sc = w / c; if (sc > bs) { bs = sc; best = u; } }
+      if (!best) break;
+      ui.act('up', best.id); B.buys[best.id] = (B.buys[best.id] || 0) + 1;
+    }
+    // prestige perks
+    for (const p of window.__boreConfig.PERKS) { for (let k = 0; k < 5; k++) { const c = window.__boreConfig.perkCost(p, S.perks[p.id]); if (S.shards >= c && S.perks[p.id] < p.max) ui.act('perk', p.id); } }
+  }
+  function sellAndContracts() {
+    // keep bars/lenses needed for the next research + mods, sell the rest
+    const keep = { bar: 120, lens: 40, ingot: 10 };
+    for (const g of ['scrap', 'bar', 'lens', 'ingot']) {
+      const extra = Math.floor(S.ware[g] - (keep[g] || 0));
+      if (extra > 0 && (S.market[g] > 0.85 || extra > 200)) { const save = S.ware[g]; S.ware[g] = extra; window.__boreAuto.sell(G, g); S.ware[g] += save - extra; }
+    }
+    S.contracts.forEach((c, i) => { if (c.done || (c.k === 'deliver' && S.ware[c.t] >= c.need)) G.claimContract(i); });
+  }
+  function homeTrip() {
+    B.trips++; I.fire = false; B.mode = 'home';
+    P.pos.set(1.8, 0, 4.6); rideTime();
+    walkTo(G.world.stations.refinery.clone().setY(0).add(new V(0, 0, 0.6))); G.api.unload();
+    walkTo(G.world.stations.exchange.clone().setY(0).add(new V(-0.6, 0, 0))); sellAndContracts();
+    walkTo(G.world.stations.workshop.clone().setY(0).add(new V(0, 0, 0.6))); shop();
+    G.ui.renderShop = G.ui.renderShop; // (shop UI renders as a side effect of act)
+    P.pos.set(1.6, 0, G.frontCart.position.z - 1.4); rideTime(); B.mode = 'dig';
+  }
+  B.run = seconds => {
+    const end = B.t + seconds;
+    try {
+      while (B.t < end) {
+        tick(15);
+        const full = G.drops.carryFull();
+        if (full && G.m.chute && !G.m.autochute && !G.comps.list.some(c => c.id === 'hauler')) G.api.unload('chute');
+        // go home when full, or every 2 minutes to spend money
+        if ((full && !G.m.autochute && !G.comps.list.some(c => c.id === 'hauler')) || B.t - (B.lastTrip || 0) > 120) { B.lastTrip = B.t; homeTrip(); }
+        // prestige when stuck: no new layer for 5 minutes and a decent shard gain
+        const gain = window.__boreConfig.shardsFor(S.maxLayer, S.wardens);
+        if (gain >= 5 && B.t - B.lastLayerT > 300) { G.depthReset(); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
+      }
+    } catch (e) { B.errors.push(String(e && e.stack || e)); }
+    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0) };
+    B.log.push(snap); return snap;
+  };
+}
+
+// ------------------------------------------------------------------ chaos bot: random inputs and UI clicks
+async function chaos(page, seconds) {
+  const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyE', 'Tab', 'KeyQ', 'KeyT', 'KeyM', 'Escape', 'ShiftLeft'];
+  const t0 = Date.now();
+  await page.evaluate(() => { const G = window.__bore; G.S.credits = 1e9; G.S.ware.bar = 1e5; G.S.ware.lens = 1e5; G.S.ware.ingot = 1e5; G.S.shards = 500; G.S.level = 60; G.S.deepest = 30; G.S.maxLayer = 30; G.refresh(); });
+  while (Date.now() - t0 < seconds * 1000) {
+    const r = Math.random();
+    if (r < 0.35) await page.keyboard.press(keys[Math.floor(Math.random() * keys.length)]);
+    else if (r < 0.75) {
+      const n = await page.$$('button:visible');
+      if (n.length) { const b = n[Math.floor(Math.random() * n.length)]; try { await b.click({ timeout: 300 }); } catch (e) { /* covered */ } }
+    } else if (r < 0.85) await page.mouse.click(300 + Math.random() * 600, 200 + Math.random() * 300);
+    else await page.evaluate(() => { const G = window.__bore; G.player.pos.set((Math.random() - 0.5) * 7, 0, -Math.random() * 40); G.input.fire = Math.random() < 0.7; });
+    await page.waitForTimeout(30);
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const results = {};
+  await Promise.all(STRATS.map(async strat => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
+    await page.goto(FILE); await page.waitForTimeout(800);
+    await page.evaluate(installBot, strat);
+    const t0 = Date.now();
+    for (let m = 0; m < MIN; m++) {
+      const snap = await page.evaluate(() => window.__bot.run(60));
+      if (m % 10 === 9 || m === MIN - 1) console.log(`[${strat}] ${JSON.stringify(snap)}`);
+    }
+    const out = await page.evaluate(() => ({ milestones: window.__bot.milestones, log: window.__bot.log, buys: window.__bot.buys, errors: window.__bot.errors, trips: window.__bot.trips }));
+    out.pageErrors = errs; out.realSeconds = Math.round((Date.now() - t0) / 1000);
+    results[strat] = out;
+    await page.close();
+  }));
+  if (CHAOS) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = []; page.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
+    await page.goto(FILE); await page.waitForTimeout(800); await page.click('#bPlay');
+    await chaos(page, 60);
+    results.chaos = { pageErrors: errs };
+    console.log('[chaos] errors:', errs.length ? errs.join('\n') : 'none');
+    await page.close();
+  }
+  await browser.close();
+  fs.mkdirSync(path.resolve(__dirname, '../reports'), { recursive: true });
+  const file = path.resolve(__dirname, '../reports/bots.json');
+  fs.writeFileSync(file, JSON.stringify(results, null, 1));
+  for (const [k, v] of Object.entries(results)) if (v.milestones) console.log(`\n== ${k} (${v.realSeconds}s real, ${v.trips} trips)\nmilestones(s): ${JSON.stringify(v.milestones)}\nerrors: ${[...v.errors, ...v.pageErrors].slice(0, 5).join(' | ') || 'none'}`);
+})();

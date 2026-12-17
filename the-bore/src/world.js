@@ -90,6 +90,18 @@ export class World {
     this.stations.exchange = new THREE.Vector3(10.2, 1.4, 12.5);
     this.lamps.push({ pos: new THREE.Vector3(10.4, 2.6, 12.5), color: 0xd9a21e, seg: -1 });
 
+    // research lab (left, back): a domed hut with a radar dish
+    this.box(3.6, 2.8, 3.4, -11.6, 1.4, 13.6, hutM); this.box(4.2, 0.3, 4.0, -11.6, 2.95, 13.6, roofM);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), lambert({ color: 0x6a6a62 })); dome.position.set(-11.6, 3.1, 13.6); this.group.add(dome);
+    this.dish = new THREE.Group(); this.dish.position.set(-11.6, 4.6, 13.6); this.group.add(this.dish);
+    this.box(0.12, 0.9, 0.12, 0, -0.3, 0, lambert({ color: 0x3a3a36 }), this.dish);
+    this.box(1.4, 1.0, 0.1, 0, 0.3, 0.1, lambert({ color: 0xc8c0b0 }), this.dish);
+    this.labScreen = this.box(0.06, 1.0, 1.6, -9.78, 1.5, 13.6, basic({ color: 0x9f7aff }));
+    this.sign('LAB', 1.6, 0.6, -9.74, 3.4, 13.6, Math.PI / 2);
+    this.collide(-11.6, 13.6, 3.8, 3.6);
+    this.stations.lab = new THREE.Vector3(-9.0, 1.4, 13.6);
+    this.lamps.push({ pos: new THREE.Vector3(-9.2, 2.6, 13.6), color: 0x9f7aff, seg: -1 });
+
     // rails out of the mouth + camp cart
     const railM = lambert({ color: 0x5a5a55 });
     for (const rx of [-0.7, 0.7]) this.box(0.1, 0.1, 6, rx, 0.06, 3, railM);
@@ -111,6 +123,26 @@ export class World {
     for (const [dx, dz] of [[-0.6, -0.45], [0.6, -0.45], [-0.6, 0.45], [0.6, 0.45]]) this.box(0.1, 0.3, 0.3, dx * 1.15, 0.18, dz, lambert({ color: 0x2b2620 }), g);
     this.box(1.3, 0.2, 0.9, 0, 1.05, 0, lambert({ color: 0x6e6155 }), g);
     g.position.set(x, 0, z); this.group.add(g); return g;
+  }
+
+  // Containment field: an energy membrane 1.6 m behind the front wall. Balls that slip through
+  // holes rattle around behind the bricks instead of flying off into deeper walls.
+  makeField() {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#ffb347';
+    for (let i = 0; i < 32; i += 8) { g.fillRect(i, 0, 1, 32); g.fillRect(0, i, 32, 1); }
+    const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(TUN.halfW * 2 / 2, TUN.h / 2); t.colorSpace = THREE.SRGBColorSpace;
+    const mat = basic({ map: t, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.field = this.plane(TUN.halfW * 2, TUN.h, mat, 0, TUN.h / 2, -20);
+    this.fieldGlow = 0;
+  }
+  fieldHit() { this.fieldGlow = Math.min(1, this.fieldGlow + 0.25); }
+  updateField(z, dt) {
+    if (!this.field) this.makeField();
+    this.field.position.z += (z - this.field.position.z) * Math.min(1, dt * 4);
+    this.fieldGlow = Math.max(0, this.fieldGlow - dt * 3);
+    this.field.material.opacity = 0.22 + 0.5 * this.fieldGlow + 0.05 * Math.sin(performance.now() / 200);
+    this.field.material.map.offset.y += dt * 0.2;
   }
 
   // Build tunnel segments 0..k (segment k ends just past layer k+1).

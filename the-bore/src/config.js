@@ -17,8 +17,9 @@ export const ARENA = { minX: -14, maxX: 14, minZ: 0, maxZ: 20, h: 12 };
 export const BLOCK_HALF = 0.49;
 
 export function layerZ(n) { return TUN.firstZ - (n - 1) * TUN.gap; }
-export function hpScale(n) { return Math.pow(1.15, n - 1); }
-export function valueScale(n) { return Math.pow(1.11, n - 1); }
+// each stratum past the first is a wall: +60% hp on top of the per-layer curve
+export function hpScale(n) { return Math.pow(1.24, n - 1) * Math.pow(1.6, Math.floor((n - 1) / 10)); }
+export function valueScale(n) { return Math.pow(1.12, n - 1); }
 export function isBossLayer(n) { return n % 10 === 0; }
 
 // ---------------------------------------------------------------- blocks
@@ -75,8 +76,8 @@ export const GOOD_NAME = { scrap: 'Scrap', bar: 'Iron bars', lens: 'Lenses', ing
 // Level 0 = locked. unlock: [credits, bars, lenses]
 export const MODS = {
   bounce: { name: 'Rubber',  color: 0xffe08a, desc: l => `+${2 * l} bounces, +${5 * l}% speed per wall bounce`, unlock: [0, 0, 0] },
-  chain:  { name: 'Chain',   color: 0xbfefff, desc: l => `Lightning jumps to ${Math.min(1 + l, 6)} blocks for ${50 + 10 * l}% damage`, unlock: [120, 8, 0] },
-  blast:  { name: 'Blast',   color: 0xff7a1a, desc: l => `Explodes on hit: ${(0.9 + 0.25 * l).toFixed(2)} m, ${60 + 15 * l}% damage`, unlock: [260, 14, 0] },
+  chain:  { name: 'Chain',   color: 0xbfefff, desc: l => `Lightning jumps to ${Math.min(1 + l, 6)} blocks for ${30 + 6 * l}% damage`, unlock: [120, 8, 0] },
+  blast:  { name: 'Blast',   color: 0xff7a1a, desc: l => `Explodes on hit: ${(0.9 + 0.25 * l).toFixed(2)} m, ${40 + 10 * l}% damage`, unlock: [260, 14, 0] },
   pierce: { name: 'Pierce',  color: 0xe8e8ff, desc: l => `Passes through ${l} block${l > 1 ? 's' : ''}, ignores armor`, unlock: [420, 10, 4] },
   split:  { name: 'Split',   color: 0x9aff9a, desc: l => `First hit splits into ${Math.min(l + 1, 5)} mini balls`, unlock: [650, 20, 6] },
   drill:  { name: 'Drill',   color: 0xffb347, desc: l => `+${25 * l}% resources, +${20 * l}% damage vs ore and gold`, unlock: [900, 25, 10] },
@@ -111,8 +112,8 @@ export const FUSIONS = [
   { id: 'goldrush',   name: 'Gold Rush',      a: 'midas',  b: 'drill',  color: 0xffe066, desc: 'Midas triggers 3x as often' },
   { id: 'meteor',     name: 'Meteor',         a: 'heavy',  b: 'seeker', color: 0xff8a4a, desc: 'Seeks after every bounce and grows heavier each hit' },
 ];
-export function fusionsOf(recipe, mods) {
-  const ids = recipe.filter(id => id && mods[id] >= FUSION_LVL);
+export function fusionsOf(recipe, mods, lvl = FUSION_LVL) {
+  const ids = recipe.filter(id => id && mods[id] >= lvl);
   const out = [];
   for (const f of FUSIONS) if (ids.includes(f.a) && ids.includes(f.b)) out.push(f);
   return out;
@@ -133,7 +134,7 @@ export const UPGRADES = [
   { id: 'size',   cat: 'Ballistics', name: 'Ball caliber',  base: 90,  growth: 1.8,  max: 10, desc: l => `${(ballRadius(l) * 200).toFixed(0)} cm balls` },
   { id: 'rubber', cat: 'Ballistics', name: 'Rubber core',   base: 40,  growth: 1.55, max: 20, desc: l => `${6 + l} base bounces before a ball fizzles` },
   { id: 'mom',    cat: 'Ballistics', name: 'Momentum',      base: 100, growth: 1.7,  max: 15, desc: l => `+${(3 * l)}% speed per bounce (max x2.5)` },
-  { id: 'rico',   cat: 'Ballistics', name: 'Ricochet',      base: 70,  growth: 1.6,  max: 20, desc: l => `+${10 * l}% damage per wall bounce` },
+  { id: 'rico',   cat: 'Ballistics', name: 'Ricochet',      base: 70,  growth: 1.6,  max: 20, desc: l => `+${10 * l}% damage per wall bounce (adds up)` },
   { id: 'overpen',cat: 'Ballistics', name: 'Overpenetration', base: 200, growth: 1.75, max: 15, desc: l => `${4 * l}% chance to keep flying after a kill` },
   { id: 'impact', cat: 'Ballistics', name: 'Impact shock',  base: 160, growth: 1.7,  max: 15, desc: l => `${12 * l}% of damage splashes to touching blocks` },
   { id: 'move',   cat: 'Suit',     name: 'Boots',           base: 40,  growth: 1.8,  max: 10, desc: l => `${(5.5 * (1 + 0.1 * l)).toFixed(1)} m/s walk` },

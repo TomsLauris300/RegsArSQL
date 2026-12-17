@@ -1,6 +1,6 @@
 // Resource drops: bounce out of broken blocks, get vacuumed up by the player's magnet or hauled by drones.
 import * as THREE from 'three';
-import { TUN, ARENA, carryCap } from './config.js';
+import { TUN, ARENA } from './config.js';
 import { basic } from './ps1.js';
 import { DROP_COLOR } from './layers.js';
 
@@ -22,13 +22,12 @@ export class Drops {
     }
   }
   remove(d) { this.G.scene.remove(d.m); const i = this.list.indexOf(d); if (i >= 0) this.list.splice(i, 1); }
-  carryFull() { const S = this.G.S; return S.carryN >= carryCap(S.up.carry); }
+  carryFull() { return this.G.S.carryN >= this.G.m.carry; }
   pullAll(t) { this.pullT = Math.max(this.pullT || 0, t); }
   collect(d) {
     const S = this.G.S;
     if (d.res === 'relic') {
-      S.relics++; this.remove(d); this.G.sfx.power();
-      this.G.ui.toast(`RELIC FOUND (${S.relics}) - all value +3% forever`);
+      this.remove(d); this.G.findRelic(d.amt > 1 ? 'epic' : null);
       return;
     }
     S.carry[d.res] += d.amt; S.carryN++;
@@ -38,7 +37,7 @@ export class Drops {
 
   update(dt) {
     const G = this.G, S = G.S; const pp = G.player.chest();
-    const magR = 1.8 + 0.6 * S.up.magnet; this.pullT = Math.max(0, (this.pullT || 0) - dt); const vac = G.power.vacuum > 0 || this.pullT > 0;
+    const magR = G.m.magnet; this.pullT = Math.max(0, (this.pullT || 0) - dt); const vac = G.power.vacuum > 0 || this.pullT > 0;
     const full = this.carryFull();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const d = this.list[i]; const p = d.m.position; d.age += dt;

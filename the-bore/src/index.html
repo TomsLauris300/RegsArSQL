@@ -73,6 +73,28 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .small{font-size:17px;color:var(--mute)}
 #start .card{text-align:center}
+#xp{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);width:min(420px,50vw);text-align:center}
+#xp .bar{height:6px;margin:0}#xp .bar i{background:#9fe8ff}
+#xpT{font-size:17px;color:var(--mute)}#xpT.hot{color:var(--acc);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{color:#fff}}
+#resT{padding:3px 10px;font-size:16px;color:#c9b0ff}
+#frenzy{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-size:40px;color:#ff6a3a;text-shadow:3px 3px 0 #000;animation:pulse .2s infinite alternate}
+#richT{padding:3px 10px;color:#ffd700;font-size:17px}
+.up.lockd{opacity:.55}
+.scroll{overflow:auto;max-width:100%}
+.rtree{position:relative;margin:4px 0 8px}.rtree svg{position:absolute;inset:0}
+.rn{position:absolute;display:grid;align-content:center;gap:2px;padding:3px 6px;text-align:left;font-size:14px;line-height:1.05;min-height:0;overflow:hidden}
+.rn b{font-weight:400}.rn i{position:absolute;left:0;bottom:0;height:4px;background:var(--acc)}
+.rn.done{border-color:var(--acc);color:var(--acc)}.rn.lock{opacity:.45}.rn.cur{border-color:#c9b0ff;color:#c9b0ff}.rn.sel{outline:2px solid #fff}
+.trees{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.tree{border:2px solid color-mix(in srgb,var(--tc) 50%,transparent);padding:8px;background:#14110d;display:grid;gap:6px;align-content:start}
+.th{display:grid;color:var(--tc);font-size:24px}.th b{font-weight:400}
+.trow{display:grid;gap:5px;position:relative}.trow.lock{opacity:.45}
+.tn{font-size:14px;color:var(--mute)}
+.tal{display:grid;grid-template-columns:1fr auto;text-align:left;padding:5px 8px;font-size:18px;min-height:0;gap:0 6px}
+.tal b{font-weight:400}.tal .td{grid-column:1/-1;font-size:15px;color:var(--mute)}
+.tal.on{border-color:var(--tc);color:var(--tc)}.tal.cap{border-style:double;border-width:4px}
+.tal:disabled{opacity:.8}.tal:disabled:not(.on){opacity:.5}
 @media(max-width:700px){h1{font-size:64px}.lc{width:200px}.slot{width:64px;font-size:14px}.fus{display:none}}
 </style>
 </head>
@@ -88,6 +110,8 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
   </div>
   <div id="power" class="p"></div>
   <div id="goal" class="p"></div>
+  <div id="resT" class="p" style="display:none"></div>
+  <div id="richT" class="p" style="display:none">RICH VEIN: this wall is loaded</div>
   </div>
   <div class="tr">
     <div class="row p"><span class="k">CREDITS</span><b id="cr">0</b></div>
@@ -106,6 +130,8 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
     <div class="slot p" id="slotC" style="display:none">-</div>
     <div class="fus p" id="fusion">No fusion</div>
   </div>
+  <div id="xp"><span id="xpT">LV 0</span><div class="bar"><i id="xpFill"></i></div></div>
+  <div id="frenzy" style="display:none">FRENZY</div>
   <div class="bc p" id="combo"><span class="k">COMBO</span> <b id="comboN">x0</b></div>
 </div>
 <div id="fade"></div>
@@ -121,7 +147,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
     <span><b>Mouse</b> look</span><span><b>Hold left click</b> fire balls</span>
     <span><b>WASD</b> move, <b>Shift</b> run</span><span><b>Space</b> jump</span>
     <span><b>E</b> use cart, refinery, exchange</span><span><b>Tab</b> workshop</span>
-    <span><b>Q</b> cycle slot B mod</span><span><b>M</b> mute, <b>Esc</b> pause</span>
+    <span><b>Q</b> cycle slot B mod</span><span><b>T</b> talents</span><span><b>M</b> mute, <b>Esc</b> pause</span>
   </div>
   <p class="small">Balls fly dead straight and bounce at the exact mirror angle. Bank shots off walls hit harder.<br>Keyboard and mouse. Your progress saves in this browser.</p>
 </div></div>

@@ -40,6 +40,7 @@ export const sfx = {
   bounce(n = 1, quiet) { if (!ctx) return; const now = ctx.currentTime; if (now - lastBounce < 0.02) return; lastBounce = now; const p = 200 * Math.pow(1.0595, Math.min(n, 24) * 2); tone('triangle', p, p * 0.7, 0.06, quiet ? 0.025 : 0.06); },
   mirror() { tone('sine', 1600, 2400, 0.08, 0.05); },
   warden() { tone('sawtooth', 60, 40, 1.4, 0.25); noise(1.2, 0.3, 300, 0.7, 'lowpass', 40); },
+  levelup() { [0, 0.06, 0.12, 0.2].forEach((d, i) => tone('square', 523 * Math.pow(1.335, i), 523 * Math.pow(1.335, i) * 1.01, i === 3 ? 0.25 : 0.07, 0.07, d)); },
   fizzle() { noise(0.08, 0.03, 3000, 1, 'highpass'); },
   crit() { tone('square', 900, 1400, 0.08, 0.06); },
   wall() { tone('triangle', 160, 90, 0.05, 0.04); },

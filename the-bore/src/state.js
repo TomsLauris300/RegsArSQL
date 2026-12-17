@@ -31,7 +31,15 @@ export function freshState() {
     fusionsSeen: [],
     contracts: [],
     contractSeed: 1,
-    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {} },
+    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0 },
+    xp: 0, level: 0,                 // per run
+    talents: {},                     // per run: talent id -> rank
+    research: { done: [], cur: null, prog: 0 },   // permanent
+    comp: { lv: {}, active: [] },    // permanent companions
+    relicN: {},                      // permanent relic copies
+    ach: [],                         // permanent achievements
+    foreman: { on: false, tab: 'Launcher' },
+    lodeN: 0,
     rate: 0,           // smoothed credits per second, for offline earnings
     savedAt: 0,
     pos: null,         // last player position {x,y,z,yaw}
@@ -40,10 +48,12 @@ export function freshState() {
   };
 }
 
-function merge(base, saved) {
+// Saved values win; unknown top-level keys are dropped, but nested dictionaries (talents, kinds,
+// relic counts...) keep every saved key.
+function merge(base, saved, top = true) {
   for (const k in saved) {
-    if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) && saved[k] && typeof saved[k] === 'object') merge(base[k], saved[k]);
-    else if (k in base) base[k] = saved[k];
+    if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) && saved[k] && typeof saved[k] === 'object' && !Array.isArray(saved[k])) merge(base[k], saved[k], false);
+    else if (!top || k in base) base[k] = saved[k];
   }
   return base;
 }

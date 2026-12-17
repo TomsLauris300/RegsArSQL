@@ -1,10 +1,10 @@
 // Refinery processing, auto-selling, collector drones and Bore turrets.
 import * as THREE from 'three';
-import { TUN, PRICES, GOODS, REFINE, refineRate, turretInterval, layerZ } from './config.js';
+import { TUN, PRICES, GOODS, REFINE, layerZ } from './config.js';
 import { lambert, basic } from './ps1.js';
 
 // Current sale price of one unit of a good (market swing x prestige greed).
-export function priceOf(G, k) { const S = G.S; return PRICES[k] * S.market[k] * (1 + 0.2 * S.perks.greed); }
+export function priceOf(G, k) { return PRICES[k] * G.S.market[k] * G.m.valueMul; }
 
 // Sell one good (or all goods when k is null). Selling a lot at once dents the market price.
 export function sell(G, k, minMul = 0) {
@@ -38,8 +38,8 @@ export class Automation {
 
   sync() {
     const G = this.G, S = G.S;
-    while (this.drones.length < S.up.drone) this.drones.push(this.makeDrone());
-    while (this.turrets.length < S.up.turret) this.turrets.push(this.makeTurret(this.turrets.length));
+    while (this.drones.length < G.m.drones) this.drones.push(this.makeDrone());
+    while (this.turrets.length < G.m.turrets) this.turrets.push(this.makeTurret(this.turrets.length));
     this.placeTurrets(true);
   }
 
@@ -79,9 +79,9 @@ export class Automation {
   update(dt) {
     const G = this.G, S = G.S;
     // refinery
-    const rate = refineRate(S.up.refine) * dt;
+    const rate = G.m.refine * dt;
     let work = rate; let busy = false;
-    const yieldMul = 1 + 0.08 * S.up.yield;
+    const yieldMul = G.m.yield;
     for (const k of ['ore', 'crystal', 'gold']) {
       const take = Math.min(S.queue[k], work); if (take > 0) { S.queue[k] -= take; S.ware[REFINE[k]] += take * yieldMul; work -= take; busy = true; }
       if (S.queue[k] < 1e-6) S.queue[k] = 0;
@@ -92,7 +92,7 @@ export class Automation {
     // auto sell
     if (S.up.autosell) { this.sellT -= dt; if (this.sellT <= 0) { this.sellT = 4; const got = sell(G, null, [0, 0, 1.0, 1.2][S.up.autosell]); if (got > 0 && S.tutorial === 3) S.tutorial = 4; } }
     // drones
-    const dSpeed = 7 * (1 + 0.15 * S.up.dspeed), cap = 10 + 4 * S.up.dspeed;
+    const dSpeed = G.m.droneSpeed, cap = G.m.droneCap;
     for (const d of this.drones) {
       for (const r of d.rotors) r.rotation.y += dt * 40;
       const p = d.g.position;
@@ -118,20 +118,25 @@ export class Automation {
       }
     }
     // turrets
-    const F = G.layers.front(); const ti = turretInterval(S.up.trate);
+    const F = G.layers.front(); const ti = G.m.turretInterval;
     for (const t of this.turrets) {
       if (t.dest) t.g.position.lerp(t.dest, Math.min(1, dt * 1.5));
       t.cool -= dt; if (!F) continue;
       const alive = F.blocks.filter(b => !b.dead);
       if (!alive.length) continue;
-      if (!t.aim || t.aim.dead || t.aim.layer !== F) t.aim = alive[Math.floor(Math.random() * alive.length)];
+      if (!t.aim || t.aim.dead || t.aim.layer !== F) {
+        // Turret AI picks the richest block; otherwise a random one
+        if (G.m.turretAI) { const val = { gold: 5, relic: 6, crystal: 4, keystone: 4, ore: 3, warden: 7, capsule: 3, tnt: 2 }; t.aim = alive.reduce((a, b) => ((val[b.type] || 1) + Math.random() > (val[a.type] || 1) + Math.random() ? b : a)); }
+        else t.aim = alive[Math.floor(Math.random() * alive.length)];
+      }
       const tp = G.layers.blockPos(t.aim, new THREE.Vector3());
       t.head.lookAt(tp.x, tp.y, tp.z); t.head.rotateY(Math.PI);
-      if (t.cool <= 0 && G.balls.ownerCount('turret') < 3 * this.turrets.length) {
+      if (t.cool <= 0 && G.balls.ownerCount('turret') < (G.m.overseer ? 6 : 3) * this.turrets.length) {
         t.cool = ti;
         const from = new THREE.Vector3(0, 0, 1.1); t.head.localToWorld(from);
         const dir = tp.clone().sub(from).normalize();
         G.balls.spawn(from, dir, { owner: 'turret' });
+        if (G.m.overseer) G.balls.spawn(from, dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.05), { owner: 'turret' });
         t.aim = null;
       }
     }
