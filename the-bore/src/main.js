@@ -429,7 +429,7 @@ function start(hotData) {
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
-      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
+      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
       research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
@@ -461,7 +461,7 @@ function start(hotData) {
     const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + gain]]);
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
-      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass,
+      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
       ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext,
     };

@@ -306,6 +306,7 @@ export class UI {
     let html = `<p class="small" style="margin:0 0 8px">Load mods into slots. Two matching mods at Lv ${this.G.m.fusionLvl}+ fuse into a named ball.${S.slotC ? ' Three slots can run up to three fusions at once.' : ''}</p>`;
     const fusNow = fusionsOf(S.slotC ? S.recipe : S.recipe.slice(0, 2), S.mods, this.G.m.fusionLvl);
     html += `<div class="loadout">${SLOTS.slice(0, slots).map((sl, i) => { const id = S.recipe[i]; return `<div class="ls ${id ? 'on' : ''}"><b>SLOT ${sl}</b>${id ? `<i class="sw" style="background:#${MODS[id].color.toString(16).padStart(6, '0')}"></i>${MODS[id].name} Lv ${S.mods[id]}${S.mods[id] < this.G.m.fusionLvl ? ` <span class="small">(fuses at ${this.G.m.fusionLvl})</span>` : ''}` : '<span class="small">empty: pick a mod below</span>'}</div>`; }).join('')}<div class="ls fz"><b>FUSION</b>${fusNow.length ? fusNow.map(f => f.name).join(' + ') : '<span class="small">none yet</span>'}</div></div>`;
+    html += `<div class="presets"><span class="small">LOADOUTS</span>${[0, 1, 2].map(i => { const p = S.presets[i]; const nm = p ? p.filter(Boolean).map(id => MODS[id].name).join('+') || 'empty' : 'empty'; return `<span class="pr"><button data-act="pload" data-id="${i}" ${p ? '' : 'disabled'} title="${nm}">${i + 1}: ${nm}</button><button data-act="psave" data-id="${i}" title="Save the current slots here">save</button></span>`; }).join('')}</div>`;
     if (!S.slotC && Object.values(S.mods).filter(v => v > 0).length >= 3) html += `<div class="up" style="margin-bottom:10px"><div class="t"><span>Slot C</span><span class="small">locked</span></div><div class="d">A third mod slot. Three mods can make up to three fusions.</div><div class="c"><button data-act="slotC" ${this.canPay(SLOT_C_COST) ? '' : 'disabled'}>Unlock</button> ${this.costHtml(SLOT_C_COST)}</div></div>`;
     html += '<div class="grid">' + Object.keys(MODS).map(id => {
       const m = MODS[id], l = S.mods[id];
@@ -536,6 +537,8 @@ export class UI {
 
   act(a, id) {
     const G = this.G, S = G.S;
+    if (a === 'psave') { S.presets[+id] = S.recipe.slice(); G.sfx.buy(); this.toast(`Loadout ${+id + 1} saved`); this.renderShop(); return; }
+    if (a === 'pload') { const p = S.presets[+id]; if (!p) return; for (let i = 0; i < 3; i++) S.recipe[i] = p[i] && S.mods[p[i]] > 0 && (i < 2 || S.slotC) ? p[i] : null; G.sfx.ui(); G.refresh(); this.renderShop(); return; }
     if (a === 'trail') { if (trailsOwned(S).includes(id)) { S.trail = id; G.sfx.buy(); G.save(); this.renderShop(); } return; }
     if (a === 'pup' || a === 'pdn') { const p = PRESSURES.find(x => x.id === id), r = S.pressureNext[id] || 0; S.pressureNext[id] = Math.max(0, Math.min(p.max, r + (a === 'pup' ? 1 : -1))); G.sfx.ui(); this.renderShop(); return; }
     if (a === 'up') { const u = UPGRADES.find(x => x.id === id); const c = [upgradeCost(u, S.up[id], G.m.discount)]; if (S.up[id] >= this.maxFor(u) || !this.canPay(c)) return G.sfx.deny(); this.pay(c); S.up[id]++; G.sfx.buy(); G.onUpgrade(id); }
