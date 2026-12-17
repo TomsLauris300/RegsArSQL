@@ -259,7 +259,7 @@ function start(hotData) {
   $('boonCards').addEventListener('click', e => { const c = e.target.closest('.bcard'); if (c) G.pickBoon(+c.dataset.i); });
   $('bBoonRe').addEventListener('click', () => G.rerollBoon());
   G.onAffixBroken = L => {
-    S.stats.elites = (S.stats.elites || 0) + 1;
+    S.stats.elites = (S.stats.elites || 0) + 1; G.contractEvent('elite', 1);
     const ax = L.ax, p = new THREE.Vector3(0, 3, L.z + 0.6);
     if (ax.bounty) { const c = Math.max(50, Math.floor(Math.max(S.rate || 0, S.rateAll || 0) * ax.bounty)); S.credits += c; S.stats.earned += c; G.ui.toast(`BOUNTY PAID: +${fmt(c)} credits`); sfx.cash(); }
     if (ax.relicRoll && Math.random() < ax.relicRoll) G.drops.spawn('relic', 1, 1, p);

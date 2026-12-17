@@ -263,6 +263,8 @@ export const CONTRACT_KINDS = [
   { k: 'combo', make: (n) => ({ need: 20 + 5 * Math.floor(n / 3), text: `Reach a x${'{need}'} combo` }) },
   { k: 'depth', make: (n) => ({ need: n + 3, text: `Break through layer ${'{need}'}` }) },
   { k: 'bank', make: (n) => ({ need: 3 + Math.floor(n / 6), text: `Kill ${'{need}'} blocks with one ball after a wall bounce` }) },
+  { k: 'elite', make: (n, r) => ({ need: n < 6 ? 0 : 1 + Math.floor(r() * 2), text: `Break ${'{need}'} elite wall${'{s}'}` }) },
+  { k: 'event', make: (n, r) => ({ need: 1 + Math.floor(r() * 2), text: `Live through ${'{need}'} tunnel event${'{s}'}` }) },
 ];
 
 // Elite walls: some layers roll an affix that changes how they fight back and what they pay.

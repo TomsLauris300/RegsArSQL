@@ -78,7 +78,7 @@ export class Events {
     }
     if (c.id === 'meteor') { this.met.visible = false; this.targets.length = 0; if (escaped) G.ui.toast('The meteor cooled into plain rock'); }
     if (c.id === 'blackout') G.world.dim = 1;
-    G.S.stats.events = (G.S.stats.events || 0) + 1;
+    G.S.stats.events = (G.S.stats.events || 0) + 1; G.contractEvent?.('event', 1);
     this.cur = null; this.next = (85 + Math.random() * 60) / (G.m.eventRate || 1);
   }
 
