@@ -210,7 +210,7 @@ export class Layers {
   // Per-variant boss behaviour: regen, immune shield, blizzard, spore healing.
   bossTick(b, dt, t) {
     const G = this.G, W = wardenOf(b.layer.n);
-    let regen = t - b.lastHit > 3 ? 0.006 * (W.regen || 1) : 0;
+    let regen = t - b.lastHit > 3 ? 0.006 * (W.regen || 1) * this.G.m.wardenRegen : 0;
     if (W.spore) { const pods = this.neighbours(b).filter(n => n.type === 'spore').length + b.layer.blocks.filter(n => !n.dead && n.type === 'spore').length * 0.25; regen += 0.004 * pods; }
     if (regen && b.hp < b.max) b.hp = Math.min(b.max, b.hp + b.max * regen * dt);
     b.bt = (b.bt || 0) + dt;

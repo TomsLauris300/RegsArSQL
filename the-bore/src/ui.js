@@ -14,6 +14,7 @@ import { dailyProgress, dailyMod, dailyReward } from './daily.js';
 import { ASC_UPS, ascCost, ascAvailable, essenceFor, ASC_MIN_LAYER, ascResetsLeft } from './ascend.js';
 import { TRIALS, trialById } from './trials.js';
 import { boonById, BOONS, BOON_RARITY } from './boons.js';
+import { PRESSURES, PRESSURE_UNLOCK, pressureBonus } from './pressure.js';
 
 const $ = id => document.getElementById(id);
 export const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.floor(n).toString();
@@ -285,6 +286,13 @@ export class UI {
       <div class="d">Seal the Bore and start again from the top. You keep Core shards, perks, relics and discovered fusions. Credits, goods, workshop upgrades and mods reset.<br>
       Shards = ((deepest - 10) / 2)^1.3 + 2 per Warden this run, minus what your starting layer is worth. Reset now for <b style="color:var(--acc)">${gain}</b> shard${gain === 1 ? '' : 's'}.</div>
       <div class="c"><button class="go" data-act="reset" ${gain > 0 ? '' : 'disabled'}>${this.confirmReset ? 'Click again to confirm' : gain > 0 ? 'Depth Reset' : `Reach layer ${PRESTIGE_MIN_LAYER}`}</button></div></div>`;
+    if (S.resets >= PRESSURE_UNLOCK) {
+      const nx = S.pressureNext, b = pressureBonus(nx), cur = pressureBonus(S.pressure);
+      html += `<h2 style="font-size:26px;margin:4px 0 6px">PRESSURE <span class="small">next run: +${Math.round(b * 100)}% shards${cur ? ` · this run: +${Math.round(cur * 100)}%` : ''}</span></h2><p class="small" style="margin:0 0 8px">Make your next run harder to earn more Core shards from it. Applies from the next Depth Reset (not during Trials).</p><div class="grid" style="margin-bottom:14px">` + PRESSURES.map(p => {
+        const r = nx[p.id] || 0, now = (S.pressure || {})[p.id] || 0;
+        return `<div class="up ${r ? 'act' : ''}"><div class="t"><span>${p.name}</span><span class="small">${r}/${p.max} · +${Math.round(p.bonus * 100)}% each</span></div><div class="d">${p.desc(Math.max(1, r))}${now ? ` <span class="small">(active: rank ${now})</span>` : ''}</div><div class="c"><button data-act="pdn" data-id="${p.id}" ${r ? '' : 'disabled'}>-</button><button data-act="pup" data-id="${p.id}" ${r < p.max ? '' : 'disabled'}>+</button></div></div>`;
+      }).join('') + '</div>';
+    }
     if (S.resets > 0 || S.trial) {
       html += `<h2 style="font-size:26px;margin:4px 0 6px">TRIALS ${S.trialsDone.length}/${TRIALS.length}</h2><p class="small" style="margin:0 0 8px">A Trial starts a new run under a rule (this also Depth Resets for any shards you've earned). Reach the goal layer to win its reward forever.</p><div class="grid" style="margin-bottom:14px">` + TRIALS.map(t => {
         const done = S.trialsDone.includes(t.id), on = S.trial && S.trial.id === t.id;
@@ -450,6 +458,7 @@ export class UI {
 
   act(a, id) {
     const G = this.G, S = G.S;
+    if (a === 'pup' || a === 'pdn') { const p = PRESSURES.find(x => x.id === id), r = S.pressureNext[id] || 0; S.pressureNext[id] = Math.max(0, Math.min(p.max, r + (a === 'pup' ? 1 : -1))); G.sfx.ui(); this.renderShop(); return; }
     if (a === 'up') { const u = UPGRADES.find(x => x.id === id); const c = [upgradeCost(u, S.up[id], G.m.discount)]; if (S.up[id] >= this.maxFor(u) || !this.canPay(c)) return G.sfx.deny(); this.pay(c); S.up[id]++; G.sfx.buy(); G.onUpgrade(id); }
     if (a === 'unlock') { const c = MODS[id].unlock; if (!this.canPay(c)) return G.sfx.deny(); this.pay(c); S.mods[id] = 1; G.sfx.buy(); const free = S.recipe.findIndex((x, i) => !x && (i < 2 || S.slotC)); if (free >= 0) S.recipe[free] = id; this.toast(`${MODS[id].name} unlocked`); }
     if (a === 'mod') { const c = modCost(id, S.mods[id]); if (!this.canPay(c) || S.mods[id] >= MOD_MAX + G.m.modMaxAdd) return G.sfx.deny(); this.pay(c); S.mods[id]++; G.sfx.buy(); }

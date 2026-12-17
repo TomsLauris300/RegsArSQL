@@ -9,6 +9,7 @@ import { ASC_UPS } from './ascend.js';
 import { dailyMod } from './daily.js';
 import { TRIALS, trialById } from './trials.js';
 import { BOONS } from './boons.js';
+import { PRESSURES, pressureBonus } from './pressure.js';
 
 export function achPoints(S) { let p = 0; for (const a of ACHIEVEMENTS) if (S.ach.includes(a.id)) p += a.pts; return p; }
 
@@ -20,7 +21,7 @@ export function computeMods(S) {
     refineMul: 1, yieldAdd: 0, droneSpeedMul: 1, droneCargoMul: 1, droneAdd: 0, droneMaxAdd: 0, turretRateMul: 1, turretDmgMul: 1, turretMaxAdd: 0,
     discount: 0, eventRate: 1, gremlinLuck: 1, comboTime: 1, comboMul: 1, collapseAt: TUN.collapseAt, fusionLvl: 3, labSpeed: 1, offlineMul: 1, shardMul: 1,
     companions: [], compSlots: 1, deadeye: false, motherlode: false, overseer: false, chute: false, autochute: false, foreman: false,
-    turretAI: false, talentBonus: false, relicDouble: false, boonChoices: 0, boonLuck: 1, boonRerolls: 1, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, abilityCd: 1, barrageAdd: 0, hpMul: 1, loneBall: false, noCrew: false, noRico: false, timeLimit: 0,
+    turretAI: false, talentBonus: false, relicDouble: false, boonChoices: 0, wardenRegen: 1, boonLuck: 1, boonRerolls: 1, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, abilityCd: 1, barrageAdd: 0, hpMul: 1, loneBall: false, noCrew: false, noRico: false, timeLimit: 0,
   };
   const P = S.perks, U = S.up;
   // prestige perks
@@ -40,6 +41,9 @@ export function computeMods(S) {
   // relics (permanent)
   for (const r of RELICS) { const l = relicLevel(S.relicN[r.id] || 0); if (l) r.eff(m, l); }
   for (const z of setsOwned(S)) z.eff(m);
+  // pressure (this run's chosen handicaps) pays extra shards
+  for (const p of PRESSURES) { const r = (S.pressure || {})[p.id] || 0; if (r) p.eff(m, r); }
+  m.shardMul *= 1 + pressureBonus(S.pressure);
   // warden boons (per run; after research so additive boons stack on top)
   for (const b of BOONS) { const s = (S.boons || {})[b.id] || 0; if (s) b.eff(m, s); }
   // achievements: +2% damage and value per point
@@ -54,7 +58,7 @@ export function computeMods(S) {
   m.radius = ballRadius(U.size);
   m.spread = spreadDeg(U.acc) * m.spreadMul;
   m.bloom = bloomDeg(U.stab) * m.spreadMul;
-  m.maxBalls = 5 + U.balls + m.ballsAdd;
+  m.maxBalls = Math.max(1, 5 + U.balls + m.ballsAdd);
   m.multi = multiChance(U.multi);
   m.crit = Math.min(100, critChance(U.crit) + m.critAdd);
   m.critMul = critMul(U.critd) + m.critMulAdd;

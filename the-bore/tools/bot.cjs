@@ -150,7 +150,7 @@ function installBot(strategy) {
         const ess = window.__boreAsc ? window.__boreAsc.essenceFor(S) : 0;
         if (ess >= 3 && B.t - B.lastLayerT > 300) { G.ascend(); B.lastLayerT = B.t; mark('ascend' + S.asc.n); shop(); continue; }
         const gain = G.shardGain();
-        if (gain >= 5 && B.t - B.lastLayerT > 300) { const TR = window.__boreTrials; const nextT = S.resets >= 2 && !S.trial && TR ? TR.TRIALS.find(t => !S.trialsDone.includes(t.id)) : null; if (nextT) mark('trial:' + nextT.id); G.depthReset(nextT ? nextT.id : undefined); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
+        if (gain >= 5 && B.t - B.lastLayerT > 300) { const TR = window.__boreTrials; const nextT = S.resets >= 2 && !S.trial && TR ? TR.TRIALS.find(t => !S.trialsDone.includes(t.id)) : null; if (nextT) mark('trial:' + nextT.id); if (S.resets >= 3 && strategy === 'greedy') S.pressureNext = { dense: 1, lean: 1, thin: 1 }; G.depthReset(nextT ? nextT.id : undefined); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
       }
     } catch (e) { B.errors.push(String(e && e.stack || e)); }
     const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events };

@@ -18,6 +18,7 @@ import { Companions } from './companions.js';
 import { Events } from './events.js';
 import { essenceFor } from './ascend.js';
 import { trialById } from './trials.js';
+import { pressureBonus, PRESSURE_UNLOCK } from './pressure.js';
 import { BOONS, BOON_RARITY, boonById, rollBoons } from './boons.js';
 import { rollDaily, dailyProgress, dailyReward, dailyMod } from './daily.js';
 import { QUESTS, questAt, questValue, questProgress, rewardText } from './quests.js';
@@ -265,13 +266,14 @@ function start(hotData) {
   }
   G.depthReset = (trial) => {
     const gain = G.shardGain(); if (gain <= 0 && !trial) return sfx.deny();
-    const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + gain]]);
+    const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + gain], ...(pressureBonus(S.pressure) ? [['Pressure bonus', `+${Math.round(pressureBonus(S.pressure) * 100)}%`]] : [])]);
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone,
+      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, pressureNext: S.pressureNext,
     };
+    const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
     Object.assign(S, freshState(), keep);
     if (mem > 0) for (const id in MODS) if (oldMods[id] > 0) S.mods[id] = mem >= 4 ? oldMods[id] : Math.max(1, Math.min(oldMods[id], mem));
@@ -279,6 +281,7 @@ function start(hotData) {
     S.recipe = oldRecipe.map((id, i) => id && S.mods[id] > 0 && (i < 2 || S.slotC) ? id : null);
     if (!S.recipe.some(Boolean)) S.recipe[0] = 'bounce';
     S.credits = seedMoney(S.perks.seed);
+    S.pressure = S.resets >= PRESSURE_UNLOCK && !trial ? { ...S.pressureNext } : {};
     S.layer = S.maxLayer = S.startLayer = 1 + 3 * S.perks.express + startAdd;
     S.up.drone = S.perks.crew;
     if (trial) S.trial = { id: trial, start: S.stats.time, goal: S.startLayer - 1 + trialById(trial).goal };
@@ -301,7 +304,7 @@ function start(hotData) {
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, wardensEver: S.wardensEver,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, wardensEver: S.wardensEver, pressureNext: S.pressureNext,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
