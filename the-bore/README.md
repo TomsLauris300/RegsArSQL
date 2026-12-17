@@ -25,6 +25,8 @@ Collision is continuous (swept), not overlap-based (`src/balls.js`):
   - Blocks wobble in the ball's direction.
   - Each wall bounce of the same ball plays a pitch one step higher.
   - Crits trigger hit-stop.
+- Caroms: live balls collide elastically with each other. Mass scales with volume, and speed is exchanged along the contact normal, so energy is conserved. Each carom charges both balls with +25% damage for their next block, up to 4 stacks.
+- Charge shot (Slug): from level 8, hold right mouse (LT) and release. Damage grows with the square of the charge; a full charge pierces. The crosshair tightens as it charges. The Slug chamber upgrade makes it stronger and faster.
 
 ## Systems
 
@@ -43,7 +45,7 @@ Collision is continuous (swept), not overlap-based (`src/balls.js`):
 | Wardens | Each stratum has its own boss: Stone (armor shell), Molten (fast regen, magma shell), Prism (mirrors and wards), Ancient (immune shield every 9 s), Glacier (blizzards slow balls), Spore Mother (heals from pods) and Void (shell swallows balls) |
 | Abilities | **F** Barrage (from level 5) fires a fan of 12+ balls. **R** Shockwave (from level 15) hits the whole wall. Research can shorten both cooldowns |
 | Ascension | The second prestige layer. After two Depth Resets, break layer 60 in one run to earn Void Essence (paid for progress and for shards earned since the last ascension). Spend it on a 12-node Reforge chart: x2 damage per level, x2 value per level, head starts, automation that survives resets, a higher mod cap, companion slots, and The Singular Bore capstone. Ascending wipes shards and perks |
-| Warden Boons | Every Warden kill opens a draft: pick 1 of 3 run-only boons (keys 1–3, X to reroll). There are 21 boons across common, rare and epic, such as Whetstone, Twin Barrel, Arc Coil, Glass Cannon, Hydra and Blood Frenzy. They stack and reset with a Depth Reset. The Oracle Core ascension node adds choices and rerolls |
+| Warden Boons | Every Warden kill opens a draft: pick 1 of 3 run-only boons (keys 1–3, X to reroll). There are 22 boons across common, rare and epic, such as Whetstone, Twin Barrel, Arc Coil, Glass Cannon, Hydra and Blood Frenzy. They stack and reset with a Depth Reset. The Oracle Core ascension node adds choices and rerolls |
 | Elite walls | 20% of layers from layer 6 on roll an affix: Reinforced (2.5x HP, double loot), Gilded, Volatile (blocks blow up), Bounty (pays 90 s of income), Charged (capsules) or Ancient (fossils, relic roll). The blocks glow and the HUD names the affix |
 | Camp labels | Each station floats a label with its live state: the refinery queue and ETA, how many upgrades you can afford, and research progress |
 | Music | A procedural chiptune sequencer. Each stratum has its own mode and root. Intensity follows Wardens, events and combos: drums come in, the tempo rises and the filter opens. **N** toggles it |
@@ -55,6 +57,11 @@ Collision is continuous (swept), not overlap-based (`src/balls.js`):
 | Foreman's Journal | 15 log pages found on reaching each stratum, on each Warden's first kill and on ascending. Together they tell a short mystery about what the Bore is digging toward. Read them in the Codex |
 | Daily Dig | Each calendar day brings one world modifier (Golden Hour, Glass Cannon, Gremlin Season, …) and one daily goal. A streak of finished days pays lenses and shards, plus an epic relic every 7th day |
 | Run report | After every Depth Reset or Ascension, a summary card shows the run's numbers plus speed records to each 10th layer |
+| Core Caches | Iron, Silver and Core caches drop from Wardens, elite walls, meteors, gremlins, the Daily Dig, the Dig Pass and expeditions. Press **C** to open: three reels spin and land on credits (scaled to your income), refined goods, XP, relics, Core shards or a jackpot. "Open all" opens the whole stack at once |
+| Dig Pass | A weekly 30-tier track that resets every Monday. Pass XP comes from minutes of active digging, orders, Wardens, elite walls, events and the Daily Dig. Every tier pays caches; tier 30 adds 5 shards |
+| Expeditions | Send an idle companion away for 15 min, 1 h or 4 h (real time, also while the game is closed). It comes back with caches; higher companion levels bring bonus caches |
+| Ball trails | 10 cosmetic trails (Ember, Comet, Hoarfrost, Glitch, Spectrum, Bullion, Regalia, Event Horizon, Sovereign) unlocked by long-term milestones and equipped in the Ball Lab |
+| Save codes | The pause menu can copy the whole save as a text code and load one back, to move a save between browsers |
 | Damage meter | The Codex shows each damage source's share over roughly the last minute (direct, chain, blast, TNT, acid, turrets, companions and more) |
 
 
