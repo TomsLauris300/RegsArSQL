@@ -1,13 +1,14 @@
 // DOM HUD, toasts, goals, the workshop and the exchange.
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
-  GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer,
+  GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf,
 } from './config.js';
 import { priceOf, sell } from './automation.js';
 import { TREES, TALENTS, tierNeed, treeSpent, respecCost, RESEARCH, researchAvailable, COMPANIONS, companionCost, COMP_MAX, RELICS, RARITY, relicLevel, ACHIEVEMENTS, xpNeed } from './meta.js';
 import { achPoints } from './mods.js';
 import { questProgress, rewardText } from './quests.js';
 import { EVENTS } from './events.js';
+import { dailyProgress, dailyMod, dailyReward } from './daily.js';
 import { ASC_UPS, ascCost, ascAvailable, essenceFor, ASC_MIN_LAYER } from './ascend.js';
 
 const $ = id => document.getElementById(id);
@@ -41,7 +42,7 @@ export class UI {
     ];
     if (t < steps.length) return steps[t];
     const n = S.layer;
-    if (isBossLayer(n)) return `<span>WARDEN</span> guards layer ${n}. Its armored core halves plain hits: <span>Blast, Pierce and Acid</span> hit in full`;
+    if (isBossLayer(n)) { const W = wardenOf(n); return `<span>${W.name.toUpperCase()}</span> guards layer ${n}. ${W.tip}`; }
     const next = Math.ceil(n / 10) * 10;
     let g = `Break <span>layer ${n}</span>. Warden at layer ${next}`;
     const sg = this.G.shardGain(); if (sg > 0) g += `<br>Depth Reset ready: <span>${sg} shards</span> (Workshop, Deep Core)`;
@@ -58,7 +59,7 @@ export class UI {
     const boss = G.layers.boss();
     const integ = boss ? Math.round(boss.hp / boss.max * 100) : F ? Math.round(F.alive / F.total * 100) : 0;
     if (this.cache.integW !== integ) { this.cache.integW = integ; $('integ').style.width = integ + '%'; }
-    this.set('integT', boss ? `WARDEN core ${fmt(boss.hp)} / ${fmt(boss.max)}` : `Integrity ${integ}% · breaks at 20%`);
+    this.set('integT', boss ? `${wardenOf(S.layer).name.toUpperCase()}${boss.shield > 0 ? ' · SHIELDED' : ''} ${fmt(boss.hp)} / ${fmt(boss.max)}` : `Integrity ${integ}% · breaks at 20%`);
     if (this.cache.boss !== !!boss) { this.cache.boss = !!boss; $('integ').classList.toggle('boss', !!boss); }
     this.set('cr', fmt(S.credits));
     this.set('sack', `${S.carryN}/${G.m.carry}`);
@@ -113,6 +114,12 @@ export class UI {
     this.set('qR', rewardText(oq.reward, G.questCredits(oq), fmt));
     this.set('qT', oq.need > 1 ? `${oq.text} <span class="small">${fmt(qp)}/${fmt(oq.need)}</span>` : oq.text, 'innerHTML');
     const qw = Math.floor(100 * qp / oq.need); if (this.cache.qW !== qw) { this.cache.qW = qw; $('qFill').style.width = qw + '%'; }
+    const D = S.daily;
+    if (D.goal) {
+      const dm = dailyMod(D.day);
+      this.set('dayT', D.done ? `DAILY DONE · streak ${D.streak} · ${dm.name}: ${dm.desc}` : `DAILY · ${D.goal.text} ${fmt(dailyProgress(S))}/${fmt(D.goal.need)} · ${dm.name}`);
+      if (this.cache.dayDone !== D.done) { this.cache.dayDone = D.done; $('dayT').classList.toggle('done', D.done); }
+    }
     if (this.questFlash > 0) { $('quest').classList.remove('flash'); void $('quest').offsetWidth; $('quest').classList.add('flash'); this.questFlash = 0; }
   }
 
@@ -209,7 +216,10 @@ export class UI {
     const S = this.G.S, st = S.stats;
     const rows = [['Blocks broken', fmt(st.blocks)], ['Credits earned', fmt(st.earned)], ['Shots fired', fmt(st.shots)], ['Best combo', 'x' + st.bestCombo],
       ['Deepest layer ever', S.deepest], ['Depth resets', S.resets], ['Relics', S.relics], ['Time played', Math.floor(st.time / 60) + ' min']];
-    let html = '<div class="grid">' + rows.map(([a, b]) => `<div class="up"><div class="t"><span>${a}</span><span>${b}</span></div></div>`).join('') + '</div>';
+    let html = '';
+    const src = Object.entries(this.G.dmgSrc).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]); const tot = src.reduce((a, e) => a + e[1], 0);
+    if (tot > 0) html += `<h2 style="font-size:24px;margin:0 0 6px">DAMAGE SOURCES <span class="small">last minute or so</span></h2><div class="dmeter">` + src.map(([k, v]) => `<span>${k}</span><i><b style="width:${(100 * v / src[0][1]).toFixed(1)}%"></b></i><span>${Math.round(100 * v / tot)}%</span>`).join('') + '</div>';
+    html += '<div class="grid">' + rows.map(([a, b]) => `<div class="up"><div class="t"><span>${a}</span><span>${b}</span></div></div>`).join('') + '</div>';
     html += '<h2 style="font-size:26px;margin:16px 0 6px">BLOCKS</h2><div class="grid">' + Object.keys(BLOCKS).map(k => {
       const n = st.kinds[k] || 0; const known = n > 0;
       return `<div class="up"><div class="t"><span>${known ? BLOCKS[k].name : '???'}</span><span class="small">${n} broken</span></div><div class="d">${known ? (BLOCK_INFO[k] || 'Plain rock. Drops scrap.') : 'Not found yet'}</div></div>`;

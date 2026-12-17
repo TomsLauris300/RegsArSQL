@@ -1,7 +1,7 @@
 // Block layers inside the Bore: generation, damage and status effects, gravity, chain reactions,
 // Warden boss layers and collapse.
 import * as THREE from 'three';
-import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer } from './config.js';
+import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer, wardenOf } from './config.js';
 import { blockXp } from './meta.js';
 import { lambert, blockTex } from './ps1.js';
 
@@ -37,6 +37,7 @@ class Layer {
     if (this.rich) { w.ore = (w.ore || 0) * 2.5; w.crystal = (w.crystal || 4) * 2.5; w.gold = (w.gold || 1) * 4; w.stone *= 0.6; }
     if (isBossLayer(n)) {
       w.armor = (w.armor || 0) * 2.5;
+      const WV = wardenOf(n); if (WV.shell !== 'armor') w[WV.shell] = (w[WV.shell] || 0) + 22;
       const def = BLOCKS.warden;
       const mesh = new THREE.Mesh(BOSS_GEO, lambert({ map: blockTex('warden', BASE.warden, ACCENT.warden), emissive: 0x000000 }));
       const cx = -TUN.halfW + 4, cy = 2.5;
@@ -124,12 +125,13 @@ class Layer {
         if (b.acid.t <= 0) b.acid = null;
       }
       if (b.regrow && b.hp < b.max && t - b.lastHit > 2.5) { b.hp = Math.min(b.max, b.hp + b.max * 0.1 * dt); this.tint(b); }
-      if (b.boss && b.hp < b.max && t - b.lastHit > 3) { b.hp = Math.min(b.max, b.hp + b.max * 0.006 * dt); }
+      if (b.boss) this.G.layers.bossTick(b, dt, t);
       let e = 0x000000;
       if (b.flash > 0) { b.flash -= dt; e = 0x7a6040; }
       else if (b.frozen > 0) e = 0x103a5a;
       else if (b.acid) e = (t * 8 | 0) % 2 ? 0x1a4a08 : 0x0a2a04;
       else if (b.mirror) e = 0x101820;
+      else if (b.boss && b.shield > 0) e = (t * 10 | 0) % 2 ? 0x2a4aff : 0x1a2a9a;
       else if (b.boss) e = (Math.sin(t * 4) > 0.6) ? 0x3a0804 : 0x000000;
       else if (b.regrow) e = 0x2a0800 + ((Math.sin(t * 3 + b.c) * 0.5 + 0.5) * 24 | 0) * 0x10000;
       if (b.ec !== e) { b.ec = e; m.material.emissive.setHex(e); }
@@ -181,9 +183,13 @@ export class Layers {
   damage(b, amount, o = {}) {
     if (!b || b.dead) return false;
     const G = this.G; const def = BLOCKS[b.type];
+    if (b.boss && b.shield > 0) { if (o.show !== false) G.fx.number(this.blockPos(b, new THREE.Vector3()), 0, false, false, b, 'SHIELD'); return false; }
     if (def.armor && !o.pierce && !o.blast && !o.acid) amount *= b.boss ? 0.5 : 0.25;
     if (!b.ward && this.warded(b)) amount *= 0.5;
     if (b.frozen > 0) amount *= b.frostMul;
+    // damage meter: which source did the work (decays in main.tick)
+    const src = o.src || (o.quake ? 'Tremor' : o.acid ? 'Acid' : o.tnt ? 'TNT' : o.blast ? 'Blast' : o.chain ? 'Chain lightning' : o.show === false ? 'Impact splash' : 'Direct hits');
+    const ds = G.dmgSrc; ds[src] = (ds[src] || 0) + Math.min(amount, Math.max(0, b.hp));
     b.hp -= amount; b.lastHit = this.t;
     if (!o.acid) {
       b.flash = 0.06; b.wob = Math.min(1, b.wob + (b.boss ? 0.25 : 0.8));
@@ -196,17 +202,37 @@ export class Layers {
     return false;
   }
 
+  // Per-variant boss behaviour: regen, immune shield, blizzard, spore healing.
+  bossTick(b, dt, t) {
+    const G = this.G, W = wardenOf(b.layer.n);
+    let regen = t - b.lastHit > 3 ? 0.006 * (W.regen || 1) : 0;
+    if (W.spore) { const pods = this.neighbours(b).filter(n => n.type === 'spore').length + b.layer.blocks.filter(n => !n.dead && n.type === 'spore').length * 0.25; regen += 0.004 * pods; }
+    if (regen && b.hp < b.max) b.hp = Math.min(b.max, b.hp + b.max * regen * dt);
+    b.bt = (b.bt || 0) + dt;
+    if (W.shield) {
+      if (b.shield > 0) b.shield -= dt;
+      else if (b.bt > 9) { b.bt = 0; b.shield = 2.5; G.fx.toast('SHIELD UP: hold fire'); G.sfx.mirror?.(); }
+    }
+    if (W.blizzard && b.bt > 7) {
+      b.bt = 0; G.fx.toast('BLIZZARD: balls slowed'); G.shake(0.3);
+      for (const ball of G.balls.pool) if (ball.alive) { ball.speedMul = Math.max(0.4, ball.speedMul * 0.5); ball.vel.setLength(ball.baseSpeed * ball.speedMul); }
+      G.fx.sparks(this.blockPos(b, new THREE.Vector3()), 0xdff4ff, 40, 9);
+    }
+  }
+
   // At 66% and 33% the Warden rebuilds an armor shell in empty cells.
   bossPhase(b) {
     const ph = b.hp < b.max * 0.33 ? 2 : b.hp < b.max * 0.66 ? 1 : 0;
     if (ph <= b.phase || b.hp <= 0) return;
     b.phase = ph;
     const G = this.G, L = b.layer;
-    G.fx.toast(`THE WARDEN REBUILDS ITS SHELL`); G.sfx.collapse(); G.shake(0.5);
+    const W = wardenOf(L.n);
+    G.fx.toast(`THE ${W.name.toUpperCase()} REBUILDS ITS SHELL`); G.sfx.collapse(); G.shake(0.5);
     let made = 0;
     for (let row = 0; row < TUN.rows && made < 8; row++) for (let c = 2; c <= 5 && made < 8; c++) {
       if (L.at(row, c)) continue;
-      L.add('armor', row, c, TUN.h + 1 + Math.random() * 2); L.alive++; L.total++; made++;
+      const type = W.ward && made % 3 === 2 ? 'ward' : W.shell;
+      L.add(type, row, c, TUN.h + 1 + Math.random() * 2); L.alive++; L.total++; made++;
     }
     L.dirty = true;
   }
@@ -227,7 +253,7 @@ export class Layers {
     if (G.m.motherlode && !b.boss && ++S.lodeN % 30 === 0) {
       G.drops.spawn('gold', 6, valueScale(L.n) * 2, p); G.fx.sparks(p, 0xffd700, 24, 8); G.sfx.cash(); G.fx.number(p, 0, true, false, null, 'MOTHER LODE');
     }
-    if (G.m.explodeChance && !def.explode && !b.boss && Math.random() < G.m.explodeChance) this.pending.push({ t: 0.06, fn: () => this.explode(p, 1.3, 10 * hpScale(L.n), {}) });
+    if (G.m.explodeChance && !def.explode && !b.boss && Math.random() < G.m.explodeChance) this.pending.push({ t: 0.06, fn: () => this.explode(p, 1.3, 10 * hpScale(L.n), { src: 'Chain Reaction' }) });
     if (drop) {
       const [res, a, z] = drop; let count = a + Math.floor(Math.random() * (z - a + 1));
       let mul = (1 + (o.drillBonus || 0)) * G.m.dropMul * (o.collapse ? 1 + G.m.collapseLoot : 1);
@@ -262,7 +288,7 @@ export class Layers {
     if (o.pull) G.drops.pullAll(1.5);
     for (const b of this.blocksInRadius(p, rad)) {
       if (o.freeze) this.freeze(b, 3, 1.5);
-      this.damage(b, dmg, { blast: true, crit: false, show: !o.tnt, drillBonus: o.drillBonus, midas: o.midas || 0, dir: this.tmp.copy(this.blockPos(b, new THREE.Vector3())).sub(p) });
+      this.damage(b, dmg, { blast: true, tnt: !!o.tnt, src: o.src, crit: false, show: !o.tnt, drillBonus: o.drillBonus, midas: o.midas || 0, dir: this.tmp.copy(this.blockPos(b, new THREE.Vector3())).sub(p) });
     }
   }
 

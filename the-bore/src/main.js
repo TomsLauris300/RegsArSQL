@@ -9,7 +9,7 @@ import { Layers } from './layers.js';
 import { FX } from './fx.js';
 import { Balls } from './balls.js';
 import { Drops } from './drops.js';
-import { UI, fmt } from './ui.js';
+import { UI, fmt, fmtTime } from './ui.js';
 import { Player } from './player.js';
 import { Automation } from './automation.js';
 import { ensureContracts, contractEvent } from './contracts.js';
@@ -17,6 +17,7 @@ import { computeMods } from './mods.js';
 import { Companions } from './companions.js';
 import { Events } from './events.js';
 import { essenceFor } from './ascend.js';
+import { rollDaily, dailyProgress, dailyReward, dailyMod } from './daily.js';
 import { QUESTS, questAt, questValue, questProgress, rewardText } from './quests.js';
 import { xpNeed, TALENTS, RESEARCH, ACHIEVEMENTS, rollRelic, relicLevel, RARITY } from './meta.js';
 import { UPGRADES, upgradeCost } from './config.js';
@@ -51,7 +52,7 @@ function start(hotData) {
   const G = window.__bore = {
     S, scene, camera, renderer, sfx, m: computeMods(S), frenzy: 0, frenzyCd: 0, manual: false, noRender: false,
     power: { multi: 0, over: 0, vacuum: 0, rapid: 0, laser: 0, gold: 0 },
-    comboN: 0, comboT: 0, hs: 0, shakeAmt: 0, started: false, paused: false, shopOpen: false, dragLook: false,
+    dmgSrc: {}, comboN: 0, comboT: 0, hs: 0, shakeAmt: 0, started: false, paused: false, shopOpen: false, dragLook: false,
     input: { k: {}, dx: 0, dy: 0, fire: false },
     get menuOpen() { return !this.started || this.paused || this.shopOpen; },
   };
@@ -104,6 +105,19 @@ function start(hotData) {
   };
   G.nextQuest = () => { S.quest.i++; S.quest.gen = null; S.quest.since = S.stats.time; S.quest.base = questValue(G.quest(), S); G.ui.questFlash = 1.2; };
   G.skipQuest = () => { G.ui.toast('Order skipped'); sfx.ui(); G.nextQuest(); };
+  // ---------------------------------------------------------------- Daily Dig
+  G.checkDaily = () => {
+    if (rollDaily(S)) { G.refresh(); if (G.started) G.ui.toast(`NEW DAY: ${dailyMod(S.daily.day).name} (${dailyMod(S.daily.day).desc})`); }
+    const D = S.daily;
+    if (!D.done && D.goal && dailyProgress(S) >= D.goal.need) {
+      D.done = true; D.streak++;
+      const r = dailyReward(D.streak);
+      S.ware.lens += r.lens; S.shards += r.shards;
+      G.ui.toast(`DAILY DONE · ${D.streak} day streak: +${r.lens} lenses${r.shards ? ` +${r.shards} shards` : ''}`); sfx.levelup(); G.fx.screenFlash = 0.3;
+      if (r.relic) G.findRelic(r.relic);
+    }
+  };
+  rollDaily(S); G.m = computeMods(S);
   G.frontCart = G.world.makeCart(0, layerZ(S.layer) + 7.5);
 
   G.save = () => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
@@ -114,6 +128,7 @@ function start(hotData) {
     G.comboN++; G.comboT = G.m.comboWindow;
     if (G.comboN % 50 === 0 && G.frenzyCd <= 0) { G.frenzy = 6; G.frenzyCd = 20; G.ui.toast(`FRENZY! x${G.comboN} combo: faster fire, +25% damage`); sfx.power(); G.fx.screenFlash = 0.3; }
     if (G.comboN > S.stats.bestCombo) S.stats.bestCombo = G.comboN;
+    if (G.comboN > (S.stats.bestComboToday || 0)) S.stats.bestComboToday = G.comboN;
     if (G.comboN % 5 === 0) G.contractEvent('combo', G.comboN);
   };
   G.contractEvent = (kind, val) => {
@@ -143,12 +158,39 @@ function start(hotData) {
     do { S.layer++; } while (G.layers.map.get(S.layer)?.collapsed);
     S.maxLayer = Math.max(S.maxLayer, S.layer); S.deepest = Math.max(S.deepest, S.layer);
     G.contractEvent('depth', S.layer - 1);
+    if (n % 10 === 0) G.split(n, G.manual);
     G.layers.ensure(); G.auto.placeTurrets(false);
     const st = stratumOf(S.layer);
     if (G.layers.front()?.rich) setTimeout(() => G.ui.toast('RICH VEIN AHEAD: ore, crystal and gold'), 1200);
-    G.ui.toast(S.layer % 10 === 1 && S.layer > 1 ? `NEW STRATUM: ${st.name.toUpperCase()}` : S.layer % 10 === 0 ? `LAYER ${n} BROKEN. A WARDEN STIRS AHEAD` : `LAYER ${n} BROKEN`);
+    G.ui.toast(S.layer % 10 === 1 && S.layer > 1 ? `NEW STRATUM: ${st.name.toUpperCase()}` : S.layer % 10 === 0 ? `LAYER ${n} BROKEN. THE ${CFG.wardenOf(n + 1).name.toUpperCase()} STIRS AHEAD` : `LAYER ${n} BROKEN`);
     G.save();
   };
+  // speed records: fastest run time to each 10th layer, across all runs
+  G.split = (n, quiet) => {
+    const t = S.stats.time - (S.runStart.time || 0), best = S.records[n];
+    if (S.startLayer > 1 && n <= S.startLayer + 9) return;            // head starts don't count
+    if (best == null || t < best) { S.records[n] = t; if (!quiet && best != null) setTimeout(() => G.ui.toast(`NEW RECORD: layer ${n} in ${fmtTime(t)} (was ${fmtTime(best)})`), 1600); }
+  };
+  G.runReport = (title, extra) => {
+    const R = S.runStart, st = S.stats, t = st.time - (R.time || 0);
+    const rows = [
+      ['Run time', fmtTime(t)], ['Deepest layer', S.maxLayer], ['Blocks broken', fmt(st.blocks - (R.blocks || 0))],
+      ['Credits earned', fmt(st.earned - (R.earned || 0))], ['Wardens destroyed', S.wardens], ['Talent level', S.level],
+      ['Tunnel events', (st.events || 0) - (R.events || 0)], ['Gremlins caught', (st.gremlins || 0) - (R.gremlins || 0)],
+    ];
+    let html = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('');
+    html += extra.map(([k, v]) => `<span>${k}</span><b class="rec">${v}</b>`).join('');
+    const recs = Object.keys(S.records).map(Number).sort((a, b) => a - b).filter(k => k <= S.maxLayer).slice(-4);
+    if (recs.length) html += `<span class="hd">YOUR SPEED RECORDS</span>` + recs.map(k => `<span>Layer ${k}</span><b>${fmtTime(S.records[k])}</b>`).join('');
+    return { title, html };
+  };
+  G.showReport = rep => {
+    if (G.manual) return;
+    $('repTitle').textContent = rep.title; $('repBody').innerHTML = rep.html; $('report').classList.add('on');
+    G.paused = true; try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
+  };
+  $('bReport').addEventListener('click', () => { $('report').classList.remove('on'); G.paused = false; lock(); });
+  const markRun = () => { const st = S.stats; S.runStart = { time: st.time, blocks: st.blocks, earned: st.earned, events: st.events || 0, gremlins: st.gremlins || 0, shots: st.shots }; };
   G.onWardenKilled = (n, p) => {
     S.wardens++;
     sfx.warden(); G.shake(1.2); G.hitstop(0.15); G.fx.screenFlash = 0.5;
@@ -171,11 +213,12 @@ function start(hotData) {
   }
   G.depthReset = () => {
     const gain = G.shardGain(); if (gain <= 0) return sfx.deny();
+    const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + gain]]);
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
       shards: S.shards + gain, resets: S.resets + 1, perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc,
+      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily,
     };
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
     Object.assign(S, freshState(), keep);
@@ -192,23 +235,26 @@ function start(hotData) {
     ensureContracts(S);
     closeShop(true); resetWorld(); fade(() => {});
     G.ui.toast(`DEPTH RESET #${S.resets}: +${gain} Core shards`); sfx.collapse();
+    markRun(); G.showReport(report);
     G.save();
   };
   // shards only pay for progress past the layer this run started at (Express shaft can't farm them)
   G.shardGain = () => Math.max(0, Math.floor((shardsFor(S.maxLayer, S.wardens) - shardsFor(S.startLayer || 1, 0)) * G.m.shardMul));
   G.ascend = () => {
     const gain = essenceFor(S); if (gain <= 0) return sfx.deny();
+    const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + gain]]);
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up };
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
     S.layer = S.maxLayer = S.startLayer = 1 + G.m.startAdd;
     ensureContracts(S);
     closeShop(true); resetWorld(); fade(() => {});
+    markRun(); G.showReport(report);
     G.ui.toast(`ASCENSION ${S.asc.n}: +${gain} Void Essence. The Bore is reforged`); sfx.warden(); G.fx.screenFlash = 0.8; G.shake(1);
     G.save();
   };
@@ -275,7 +321,7 @@ function start(hotData) {
     } catch (e) { G.dragLook = true; }
   }
   document.addEventListener('pointerlockchange', () => {
-    if (!document.pointerLockElement && G.started && !G.shopOpen && !G.dragLook) pause(true);
+    if (!document.pointerLockElement && G.started && !G.shopOpen && !G.dragLook && !$('report').classList.contains('on')) pause(true);
   });
   document.addEventListener('pointerlockerror', () => { G.dragLook = true; });
   function pause(on) {
@@ -364,6 +410,7 @@ function start(hotData) {
     G.comboT -= gdt; if (G.comboT <= 0) G.comboN = Math.min(G.comboN, G.m.comboFloor);
     G.frenzy = Math.max(0, G.frenzy - gdt); G.frenzyCd -= gdt;
     G.shakeAmt = Math.max(0, G.shakeAmt - dt * 2.5);
+    const dk = Math.pow(0.5, dt / 30); for (const k in G.dmgSrc) G.dmgSrc[k] *= dk;   // 30 s half-life
     // safety net: the front wall must exist and be standing
     const F = G.layers.front();
     G.fieldZ = layerZ(S.layer) - 1.6;
@@ -384,7 +431,7 @@ function start(hotData) {
     // foreman auto-buy
     foreT += dt;
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
-    achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); if (++achN % 4 === 0) G.checkAch(); }
+    achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); } }
     // front cart follows the wall
     const fz = layerZ(S.layer) + 7.5; G.frontCart.position.z += (fz - G.frontCart.position.z) * Math.min(1, dt * 2);
     // income rate for offline earnings

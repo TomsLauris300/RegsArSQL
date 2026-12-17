@@ -17,9 +17,9 @@ export const ARENA = { minX: -14, maxX: 14, minZ: 0, maxZ: 20, h: 12 };
 export const BLOCK_HALF = 0.49;
 
 export function layerZ(n) { return TUN.firstZ - (n - 1) * TUN.gap; }
-// each stratum past the first is a wall: +60% hp on top of the per-layer curve
-export function hpScale(n) { return Math.pow(1.24, n - 1) * Math.pow(1.6, Math.floor((n - 1) / 10)); }
-export function valueScale(n) { return Math.pow(1.12, n - 1); }
+// each stratum past the first is a wall: +90% hp on top of the per-layer curve
+export function hpScale(n) { return Math.pow(1.24, n - 1) * Math.pow(1.9, Math.floor((n - 1) / 10)); }
+export function valueScale(n) { return Math.pow(1.09, n - 1); }
 export function isBossLayer(n) { return n % 10 === 0; }
 
 // ---------------------------------------------------------------- blocks
@@ -79,6 +79,17 @@ export const STRATA = [
   { name: 'The Void Seam', rock: 0x16121e, rock2: 0x0e0b14, rib: 0x4a3a6a, lamp: 0x9a7aff, fog: 0x06040a,
     stone: 0x3a344a, w: { stone: 28, ore: 12, armor: 16, crystal: 10, tnt: 5, capsule: 4, void: 6, prism: 5, ward: 6, bumper: 4, vault: 3, gold: 5, relic: 2 } },
 ];
+// Each stratum's Warden fights differently. shell: block type it rebuilds at 66% and 33%.
+export const WARDENS = [
+  { name: 'Stone Warden',   shell: 'armor',  tip: 'Rebuilds an armored shell. Blast, Pierce and Acid hit its core in full' },
+  { name: 'Molten Warden',  shell: 'magma',  tip: 'Its shell regrows. It heals twice as fast when left alone: keep the pressure on', regen: 2 },
+  { name: 'Prism Warden',   shell: 'mirror', tip: 'Mirrors and wards guard it. Mirrors add ricochet: bank your shots', ward: true },
+  { name: 'Ancient Warden', shell: 'armor',  tip: 'Raises an immune shield every 9 s. Hold fire, then burst', shield: true },
+  { name: 'Glacier Warden', shell: 'bumper', tip: 'Blizzards slow every ball. Bumpers in its shell kick them back to speed', blizzard: true },
+  { name: 'Spore Mother',   shell: 'spore',  tip: 'Heals while spore pods touch it. Pop the pods: their acid eats the shell', spore: true },
+  { name: 'Void Warden',    shell: 'void',   tip: 'Void shards swallow balls. Pierce through with Railgun or Voidwalker', },
+];
+export function wardenOf(n) { return WARDENS[Math.floor((n - 1) / 10) % WARDENS.length]; }
 export function stratumOf(n) { return STRATA[Math.floor((n - 1) / 10) % STRATA.length]; }
 
 // ---------------------------------------------------------------- economy

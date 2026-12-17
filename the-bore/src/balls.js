@@ -361,7 +361,7 @@ export class Balls {
     G.fx.sparks(cp, crit ? 0xffffff : 0xffd9a0, crit ? 8 : 4, crit ? 7 : 4);
     this.ring(cp, h.axis, crit ? 0.9 : 0.55, crit ? 0xffffff : b.col.getHex());
     if (crit && dmg > blk.hp * 0.5) G.hitstop(0.03);
-    const o = { pierce: !!m.pierce || b.rail, crit, drillBonus, midas, valueMul: 1 + 0.1 * (m.midas || 0), dir: b.vel, bank: b.wallHits > 0 };
+    const o = { src: b.owner === 'turret' ? 'Turrets' : b.mini ? 'Mini balls' : undefined, pierce: !!m.pierce || b.rail, crit, drillBonus, midas, valueMul: 1 + 0.1 * (m.midas || 0), dir: b.vel, bank: b.wallHits > 0 };
     // frost applies before the damage so the opening hit already benefits
     if (m.frost) L.freeze(blk, 2 + 0.5 * m.frost, 1 + (0.2 + 0.1 * m.frost) * M.elemMul);
     let killed = L.damage(blk, dmg, o);

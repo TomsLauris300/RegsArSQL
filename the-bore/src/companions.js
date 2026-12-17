@@ -90,7 +90,7 @@ export class Companions {
           for (const b of tgts) {
             const bp = G.layers.blockPos(b, new THREE.Vector3()); bp.z += b.half;
             G.fx.bolt(from, bp); G.fx.sparks(bp, 0x9fe8ff, 4, 3);
-            G.layers.damage(b, G.m.dmg * (0.4 + 0.15 * l) * G.comboMul(), { chain: true, show: true });
+            G.layers.damage(b, G.m.dmg * (0.4 + 0.15 * l) * G.comboMul(), { chain: true, show: true, src: 'Sparky' });
             from = bp;
           }
           if (tgts.length) { G.sfx.zap(); c.parts.core.material.color.setHex(0xffffff); }

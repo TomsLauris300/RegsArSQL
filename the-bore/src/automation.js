@@ -1,6 +1,6 @@
 // Refinery processing, auto-selling, collector drones and Bore turrets.
 import * as THREE from 'three';
-import { TUN, PRICES, GOODS, REFINE, layerZ } from './config.js';
+import { TUN, PRICES, GOODS, REFINE, layerZ, valueScale } from './config.js';
 import { lambert, basic } from './ps1.js';
 
 // Current sale price of one unit of a good (market swing x prestige greed).
@@ -84,7 +84,8 @@ export class Automation {
   update(dt) {
     const G = this.G, S = G.S;
     // refinery
-    const rate = G.m.refine * dt;
+    // queue amounts carry depth value, so the coils work in items of the current depth
+    const rate = G.m.refine * valueScale(Math.max(1, S.maxLayer)) * dt;
     let work = rate; let busy = false;
     const yieldMul = G.m.yield;
     for (const k of ['ore', 'crystal', 'gold']) {

@@ -31,8 +31,11 @@ export function freshState() {
     fusionsSeen: [],
     contracts: [],
     contractSeed: 1,
-    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0, unloads: 0, sold: 0, contracts: 0, events: 0, gremlins: 0, shardsEarned: 0 },
+    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0, unloads: 0, sold: 0, contracts: 0, events: 0, gremlins: 0, shardsEarned: 0, bestComboToday: 0 },
     asc: { n: 0, essence: 0, up: {} },    // permanent: Ascension
+    runStart: { time: 0, blocks: 0, earned: 0, events: 0, gremlins: 0, shots: 0 },  // stats at the start of this run
+    records: {},
+    daily: { day: '', streak: 0, done: false, goal: null, base: 0 },  // permanent: Daily Dig       // permanent: fastest run time to each 10th layer
     startLayer: 1,     // layer this run started at (shards only pay for progress past it)
     quest: { i: 0, base: 0, gen: null },  // permanent: Foreman's Orders
     xp: 0, level: 0,                 // per run

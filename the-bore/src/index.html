@@ -37,7 +37,7 @@ canvas{display:block;width:100vw;height:100vh}
 .toast{padding:4px 14px;color:var(--acc);font-size:22px;text-align:center;animation:tin .25s}
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
 #goal{padding:6px 12px;font-size:18px;width:100%}
-#quest{padding:6px 12px;width:100%;border-color:#c9b0ff55}#quest .qh{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#c9b0ff}#quest #qT{font-size:18px;margin:2px 0 4px}#quest .bar{height:6px}#quest .bar i{background:#c9b0ff}#quest.flash{animation:qf .6s 2}@keyframes qf{50%{border-color:#fff;background:#c9b0ff33}}
+#quest{padding:6px 12px;width:100%;border-color:#c9b0ff55}#quest .qh{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#c9b0ff}#quest #qT{font-size:18px;margin:2px 0 4px}#quest .bar{height:6px}#dayT{font-size:14px;color:#9fd8ff;margin-top:5px}#dayT.done{color:#9fffa0}#quest .bar i{background:#c9b0ff}#quest.flash{animation:qf .6s 2}@keyframes qf{50%{border-color:#fff;background:#c9b0ff33}}
 #goal span{color:var(--acc)}
 #power{padding:2px 10px;color:var(--acc)}
 #nums{position:absolute;inset:0;overflow:hidden}
@@ -51,6 +51,8 @@ canvas{display:block;width:100vw;height:100vh}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s}
 .ov{position:fixed;inset:0;display:none;place-items:center;background:rgba(5,4,3,.72);padding:16px}
 .ov.on{display:grid}
+.dmeter{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;margin-bottom:14px;font-size:17px}.dmeter i{height:10px;background:#2a231a;display:block}.dmeter i b{display:block;height:100%;background:var(--acc)}
+#repBody{display:grid;grid-template-columns:1fr auto;gap:4px 18px;font-size:19px;margin-top:8px}#repBody b{font-weight:400;color:var(--acc);text-align:right}#repBody .rec{color:#9fffa0}#repBody .hd{grid-column:1/-1;color:#c9b0ff;font-size:15px;margin-top:8px}
 .card{width:min(880px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px 26px}
 h1{font-size:96px;line-height:.9;margin:0;color:var(--acc);font-weight:400;letter-spacing:4px}
 h2{font-size:34px;margin:0;font-weight:400;color:var(--acc)}
@@ -112,7 +114,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
     <span class="k" id="integT">Wall integrity 100%</span>
   </div>
   <div id="power" class="p"></div>
-  <div id="quest" class="p"><div class="qh"><span id="qN">ORDER 1</span><span id="qR"></span></div><div id="qT"></div><div class="bar"><i id="qFill"></i></div></div>
+  <div id="quest" class="p"><div class="qh"><span id="qN">ORDER 1</span><span id="qR"></span></div><div id="qT"></div><div class="bar"><i id="qFill"></i></div><div id="dayT"></div></div>
   <div id="goal" class="p"></div>
   <div id="resT" class="p" style="display:none"></div>
   <div id="richT" class="p" style="display:none">RICH VEIN: this wall is loaded</div>
@@ -157,6 +159,11 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
   <p class="small">Balls fly dead straight and bounce at the exact mirror angle. Bank shots off walls hit harder.<br>Keyboard and mouse. Your progress saves in this browser.</p>
 </div></div>
 
+<div class="ov" id="report"><div class="card p" style="width:min(560px,100%)">
+  <h2 id="repTitle">RUN REPORT</h2>
+  <div id="repBody"></div>
+  <button class="go" id="bReport" style="margin-top:12px">Dig again</button>
+</div></div>
 <div class="ov" id="pause"><div class="card p" style="text-align:center;width:min(520px,100%)">
   <h2>PAUSED</h2>
   <p class="sub">Click resume to keep digging.</p>
