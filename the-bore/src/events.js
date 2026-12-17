@@ -147,7 +147,7 @@ export class Events {
     if (c.id === 'tremor' && c.acc > 0.35) {
       c.acc = 0; const L = G.layers.front();
       if (L && !L.boss) {
-        const alive = L.blocks.filter(b => !b.dead && !b.boss);
+        const alive = G.layers.exposed(L).filter(b => !b.boss);
         for (let i = 0; i < 3 && alive.length; i++) {
           const b = alive.splice(Math.floor(Math.random() * alive.length), 1)[0];
           G.layers.damage(b, b.max * 0.3, { show: false, quake: true });

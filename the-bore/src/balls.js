@@ -6,7 +6,8 @@
 // (v' = v - 2(v.n)n, so the angle out equals the angle in), and keep going with the time left.
 // A ball can bounce many times in one frame and can never tunnel through a block, however fast.
 import * as THREE from 'three';
-import { TUN, ARENA, BLOCK_HALF, MODS, fusionsOf } from './config.js';
+import { TUN, ARENA, MODS, fusionsOf } from './config.js';
+import { sweepBox, sweepGrid } from './collide.js';
 import { basic, canvasTex } from './ps1.js';
 import { ballCanvas, glowCanvas } from './art/props.js';
 import { ringFrames, RING_FRAMES } from './art/fx-art.js';
@@ -30,14 +31,14 @@ const AX = ['x', 'y', 'z'];
 
 // Solid boxes that never move: the pit wall around the mouth doubles as the tunnel walls and roof.
 const STATIC = [
-  { min: [ARENA.minX - 2, -2, -BIG], max: [-TUN.halfW, BIG, 0] },
-  { min: [TUN.halfW, -2, -BIG], max: [ARENA.maxX + 2, BIG, 0] },
-  { min: [-TUN.halfW, TUN.h, -BIG], max: [TUN.halfW, BIG, 0] },
+  { box: [ARENA.minX - 2, -2, -BIG, -TUN.halfW, BIG, 0] },
+  { box: [TUN.halfW, -2, -BIG, ARENA.maxX + 2, BIG, 0] },
+  { box: [-TUN.halfW, TUN.h, -BIG, TUN.halfW, BIG, 0] },
 ];
 
 export class Balls {
   constructor(G) {
-    this.G = G; this.pool = [];
+    this.G = G; this.pool = []; this.fillerHits = 0;
     this.hit0 = { t: 0, axis: 0, sign: 0, blk: null, kind: '' };
     this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3();
     for (let i = 0; i < 110; i++) this.addSlot();
@@ -102,6 +103,7 @@ export class Balls {
     b.seek = !!o.seek || (o.mini && !!fus.swarm);
     b.slug = false; b.carom = 0; b.cue = false; b.mass = 0; b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1; b.deadeyeAt = -1;
     b.age = 0; b.sq = 0; b.sqAxis = 0; b.ignore.clear();
+    b.burrowMax = b.burrow = 2 + (m.burrow || 0);
     b.pos.copy(origin); b.vel.copy(dir).normalize().multiplyScalar(b.baseSpeed);
     b.col.setHex(o.color || this.colorFor(mods, fus));
     b.m.material.color.copy(b.col); b.halo.material.color.copy(b.col);
@@ -117,83 +119,51 @@ export class Balls {
   }
 
   // ------------------------------------------------------------ swept collision
-  // Ray p + v*s, s in [0, T], against the box [min - r, max + r]. Writes into out, returns true on hit.
-  rayBox(p, v, T, r, minx, miny, minz, maxx, maxy, maxz, out) {
-    let tmin = -Infinity, tmax = Infinity, axis = -1, sign = 0;
-    const P = [p.x, p.y, p.z], V = [v.x, v.y, v.z], MN = [minx - r, miny - r, minz - r], MX = [maxx + r, maxy + r, maxz + r];
-    for (let a = 0; a < 3; a++) {
-      if (Math.abs(V[a]) < 1e-12) { if (P[a] < MN[a] || P[a] > MX[a]) return false; continue; }
-      let t1 = (MN[a] - P[a]) / V[a], t2 = (MX[a] - P[a]) / V[a];
-      let s = -1; if (t1 > t2) { const k = t1; t1 = t2; t2 = k; s = 1; }
-      if (t1 > tmin) { tmin = t1; axis = a; sign = s; }
-      if (t2 < tmax) tmax = t2;
-      if (tmin > tmax) return false;
-    }
-    if (tmax <= 1e-7 || tmin > T) return false;
-    if (tmin < -1e-3) {
-      // Starting inside (a block fell or grew onto the ball): leave through the nearest face.
-      let best = Infinity;
-      for (let a = 0; a < 3; a++) {
-        const dLo = P[a] - MN[a], dHi = MX[a] - P[a];
-        if (dLo < best) { best = dLo; axis = a; sign = -1; }
-        if (dHi < best) { best = dHi; axis = a; sign = 1; }
-      }
-      out.t = 0; out.axis = axis; out.sign = sign; out.inside = true; out.face = sign < 0 ? MN[axis] : MX[axis];
-      return true;
-    }
-    if (axis < 0) return false;
-    out.t = Math.max(0, tmin); out.axis = axis; out.sign = sign; out.inside = false;
-    return true;
-  }
-
-  // Earliest contact along p + v*s for s in [0, T]. ball may be null (aim ray).
+  // Earliest contact along p + v*s for s in [0, T]. ball may be null (aim ray). Rounded swept-sphere tests
+  // (collide.js) give true face, edge and corner normals; the mine is walked as a voxel grid in substeps.
   sweep(p, v, T, r, ball) {
-    const G = this.G; const best = this.hit0; best.t = Infinity; best.blk = null; best.kind = ''; best.inside = false;
+    const G = this.G; const best = this.hit0; best.t = Infinity; best.blk = null; best.kind = ''; best.inside = false; best.depth = 0; best.tg = null;
     const tmp = this.tmpHit || (this.tmpHit = {});
+    const take = (h, kind) => { best.t = h.t; best.nx = h.nx; best.ny = h.ny; best.nz = h.nz; best.kind = kind; best.inside = h.inside; best.depth = h.depth || 0; };
     // world planes: [axis, limit, sign] - the ball must stay on the side the normal points to
     const planes = this.planes || (this.planes = [[1, 0, 1], [1, ARENA.h, -1], [0, ARENA.minX, 1], [0, ARENA.maxX, -1], [2, ARENA.maxZ, -1], [2, -BIG, 1]]);
-    planes[5][1] = G.fieldZ ?? G.world.endZ ?? -BIG;  // containment field behind the front wall
+    planes[5][1] = G.fieldZ ?? G.world.endZ ?? -BIG;  // containment field behind the front layers
     const P = [p.x, p.y, p.z], V = [v.x, v.y, v.z];
     for (const [a, lim, s] of planes) {
       const edge = lim + s * r;
       if (V[a] * s >= 0) continue;                 // moving away from this plane
       let t = (edge - P[a]) / V[a];
       if ((P[a] - edge) * s < 0) t = 0;            // already past it
-      if (t >= 0 && t < best.t && t <= T) { best.t = t; best.axis = a; best.sign = s; best.kind = 'wall'; best.inside = false; }
+      if (t >= 0 && t < best.t && t <= T) { best.t = t; best.nx = a === 0 ? s : 0; best.ny = a === 1 ? s : 0; best.nz = a === 2 ? s : 0; best.kind = 'wall'; best.inside = false; best.depth = 0; }
     }
-    for (const B of STATIC) {
-      if (this.rayBox(p, v, T, r, B.min[0], B.min[1], B.min[2], B.max[0], B.max[1], B.max[2], tmp) && tmp.t < best.t) {
-        best.t = tmp.t; best.axis = tmp.axis; best.sign = tmp.sign; best.kind = 'wall'; best.inside = tmp.inside; best.face = tmp.face;
-      }
-    }
+    const lim = () => Math.min(T, best.t);
+    for (const B of STATIC) if (sweepBox(p.x, p.y, p.z, v.x, v.y, v.z, lim(), r, B.box, tmp) && tmp.t < best.t) take(tmp, 'wall');
     if (p.z > -1 || p.z + v.z * T > -1) {
+      const cb = this.cbox || (this.cbox = [0, 0, 0, 0, 0, 0]);
       for (const [x0, x1, z0, z1] of G.world.colliders) {
-        if (this.rayBox(p, v, T, r, x0, 0, z0, x1, 3.4, z1, tmp) && tmp.t < best.t) {
-          best.t = tmp.t; best.axis = tmp.axis; best.sign = tmp.sign; best.kind = 'wall'; best.inside = tmp.inside; best.face = tmp.face;
-        }
+        cb[0] = x0; cb[1] = 0; cb[2] = z0; cb[3] = x1; cb[4] = 3.4; cb[5] = z1;
+        if (sweepBox(p.x, p.y, p.z, v.x, v.y, v.z, lim(), r, cb, tmp) && tmp.t < best.t) take(tmp, 'wall');
       }
     }
-    // blocks
-    const z0 = Math.min(p.z, p.z + v.z * T), z1 = Math.max(p.z, p.z + v.z * T);
-    for (const L of G.layers.map.values()) {
-      if (L.z + 1.1 + r < z0 || L.z - 1.1 - r > z1) continue;
-      for (const blk of L.blocks) {
-        if (blk.dead || (ball && ball.ignore.has(blk))) continue;
-        const h = blk.half, cx = blk.cx, cy = blk.mesh.position.y, cz = L.z;
-        if (this.rayBox(p, v, T, r, cx - h, cy - h, cz - h, cx + h, cy + h, cz + h, tmp) && tmp.t < best.t) {
-          best.t = tmp.t; best.axis = tmp.axis; best.sign = tmp.sign; best.kind = 'block'; best.blk = blk; best.inside = tmp.inside; best.face = tmp.face;
-        }
-      }
-    }
+    // the mine: a voxel grid, walked in short substeps so no speed can tunnel through it
+    this.skipBall = ball;
+    const gh = sweepGrid(p.x, p.y, p.z, v.x, v.y, v.z, lim(), r, G.layers.grid, this.gh || (this.gh = {}), this.skipFn || (this.skipFn = blk => !!this.skipBall && this.skipBall.ignore.has(blk)));
+    if (gh && gh.t <= best.t) { take(gh, 'block'); best.blk = gh.item; }
     // event targets (the vault gremlin): moving boxes, swept like blocks
     const ev = G.events;
-    if (ev && ev.targets.length) for (const tg of ev.targets) {
-      const h = tg.h, cx = tg.x, cy = tg.y, cz = tg.z;
-      if (this.rayBox(p, v, T, r, cx - h, cy - h, cz - h, cx + h, cy + h, cz + h, tmp) && tmp.t < best.t) {
-        best.t = tmp.t; best.axis = tmp.axis; best.sign = tmp.sign; best.kind = 'target'; best.tg = tg; best.inside = tmp.inside; best.face = tmp.face;
+    if (ev && ev.targets.length) {
+      const tb = this.tbox || (this.tbox = [0, 0, 0, 0, 0, 0]);
+      for (const tg of ev.targets) {
+        const h = tg.h; tb[0] = tg.x - h; tb[1] = tg.y - h; tb[2] = tg.z - h; tb[3] = tg.x + h; tb[4] = tg.y + h; tb[5] = tg.z + h;
+        if (sweepBox(p.x, p.y, p.z, v.x, v.y, v.z, lim(), r, tb, tmp) && tmp.t < best.t) { take(tmp, 'target'); best.tg = tg; best.blk = null; }
       }
     }
-    return best.t <= T ? best : null;
+    if (best.t > T) return null;
+    // dominant axis of the normal, for cosmetics (impact rings, squash)
+    const ax = Math.abs(best.nx), ay = Math.abs(best.ny), az = Math.abs(best.nz);
+    best.axis = ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2;
+    best.sign = (best.axis === 0 ? best.nx : best.axis === 1 ? best.ny : best.nz) >= 0 ? 1 : -1;
+    return best;
   }
 
   // Where does the crosshair ray land? Used to aim balls from the muzzle at exactly that point.
@@ -214,7 +184,7 @@ export class Balls {
   update(dt) {
     // gravity wells: gather live wells in the nearest layers once per frame
     const W = this.wells || (this.wells = []); W.length = 0;
-    for (const L of this.G.layers.near ? this.G.layers.near(this.G.player.pos.z - 30, 40) : []) for (const k of L.blocks) if (k.well && !k.dead) W.push(k, L.z);
+    for (const L of this.G.layers.map.values()) for (const k of L.live) if (k.well && !k.dead && k.exp) W.push(k, k.cz);
     for (const b of this.pool) {
       if (!b.alive) continue;
       b.age += dt;
@@ -225,8 +195,8 @@ export class Balls {
         const h = this.sweep(b.pos, b.vel, t, b.r, b);
         if (!h) { b.pos.addScaledVector(b.vel, t); break; }
         if (h.inside) {
-          // snap out through the nearest face
-          b.pos[AX[h.axis]] = h.face + h.sign * 1e-3;
+          // overlapping (a block grew onto the ball): push out along the contact normal
+          b.pos.x += h.nx * (h.depth + 1e-3); b.pos.y += h.ny * (h.depth + 1e-3); b.pos.z += h.nz * (h.depth + 1e-3);
         } else {
           b.pos.addScaledVector(b.vel, h.t);
           t -= h.t;
@@ -274,11 +244,13 @@ export class Balls {
     b.trail.geometry.attributes.position.needsUpdate = true; b.trail.geometry.attributes.color.needsUpdate = true;
   }
 
-  reflect(b, axis, sign) {
-    const k = AX[axis];
-    b.vel[k] = Math.abs(b.vel[k]) * sign;          // mirror: only the normal component flips
-    b.pos[k] += sign * 1e-4;
-    b.sq = 1; b.sqAxis = axis;
+  // mirror reflection about the contact normal: only the normal component flips, speed is kept
+  reflect(b, h) {
+    const v = b.vel, d = v.x * h.nx + v.y * h.ny + v.z * h.nz;
+    if (d < 0) { v.x -= 2 * d * h.nx; v.y -= 2 * d * h.ny; v.z -= 2 * d * h.nz; }
+    b.pos.x += h.nx * 1e-4; b.pos.y += h.ny * 1e-4; b.pos.z += h.nz * 1e-4;
+    b.sq = 1; b.sqAxis = h.axis;
+    b.burrow = b.burrowMax;
   }
 
   ring(p, axis, size, color) {
@@ -289,18 +261,18 @@ export class Balls {
     e.m.position.z += axis === 2 ? 0.02 : 0;   // keep it off the face it hit
   }
 
-  contactPoint(b, axis, sign, out) { out.copy(b.pos); out[AX[axis]] -= sign * b.r; return out; }
+  contactPoint(b, h, out) { return out.set(b.pos.x - h.nx * b.r, b.pos.y - h.ny * b.r, b.pos.z - h.nz * b.r); }
 
   resolve(b, h) {
     const G = this.G;
     if (h.kind === 'wall') {
-      this.reflect(b, h.axis, h.sign);
+      this.reflect(b, h);
       if (h.axis === 2 && h.sign > 0 && b.pos.z < (this.G.fieldZ ?? -BIG) + 1) this.G.world.fieldHit(b.pos);
       this.onWall(b, h); return;
     }
     if (h.kind === 'target') {
       h.tg.onHit(b);
-      this.reflect(b, h.axis, h.sign); b.ignore.clear(); return;
+      this.reflect(b, h); b.ignore.clear(); return;
     }
     const blk = h.blk;
     const killed = this.hit(b, blk, h);
@@ -309,30 +281,31 @@ export class Balls {
       G.fx.sparks(b.pos, 0x9a7aff, 10, 3); G.sfx.fizzle?.(); this.kill(b, false); return;  // the void swallows the ball
     }
     if (blk.prism && !b.mini && !blk.dead) {
-      const nrm = this.v2.set(0, 0, 0); nrm[AX[h.axis]] = h.sign;
+      const nrm = this.v2.set(h.nx, h.ny, h.nz);
       for (let i = 0; i < 2; i++) {
-        const d = b.vel.clone().normalize(); d[AX[h.axis]] = Math.abs(d[AX[h.axis]]) * h.sign;
+        const d = b.vel.clone().normalize(); const dn = d.dot(nrm); if (dn < 0) d.addScaledVector(nrm, -2 * dn);
         d.x += (Math.random() - 0.5) * 1.2; d.y += (Math.random() - 0.5) * 1.2; d.normalize();
         this.spawn(b.pos.clone().addScaledVector(nrm, 0.2), d, { mini: true, owner: b.owner, dmgAbs: 0.5 * b.dmg, speedMul: 0.9, recipe: { mods: b.mods, fus: b.fus }, color: 0xffffff });
       }
     }
     if (blk.bumper && !blk.dead) {
-      this.reflect(b, h.axis, h.sign);
+      this.reflect(b, h);
       b.speedMul = Math.min(2.5, b.speedMul * 1.25); b.vel.setLength(b.baseSpeed * b.speedMul);
       b.ricoMul += 0.35; G.sfx.bounce(b.wallHits + 3, false); G.fx.sparks(b.pos, 0xff4fa0, 6, 5);
       blk.wob = 1; return;                       // bumpers refund the bounce
     }
     if (blk.mirror && !blk.dead) {
-      this.reflect(b, h.axis, h.sign);
+      this.reflect(b, h);
       b.ricoMul += 0.25; G.sfx.mirror();
       return;                                    // mirrors refund the bounce
     }
     let pass = false;
+    if (killed && blk.filler && b.burrow > 0) { b.burrow--; b.ignore.add(blk); return; }   // soft rock: the ball chews straight on
     if (b.rail) pass = true;
     else if (b.pierce > 0) { b.pierce--; pass = true; }
     else if (killed && Math.random() < G.m.overpen) { pass = true; G.fx.sparks(b.pos, 0xffffff, 4, 6); }
     if (pass) { b.ignore.add(blk); if (b.fus.voidwalk) this.seekFrom(b); return; }
-    this.reflect(b, h.axis, h.sign);
+    this.reflect(b, h);
     this.spend(b);
   }
 
@@ -342,7 +315,7 @@ export class Balls {
     const G = this.G, M = G.m;
     b.wallHits++;
     b.ignore.clear();
-    const cp = this.contactPoint(b, h.axis, h.sign, this.v1);
+    const cp = this.contactPoint(b, h, this.v1);
     this.ring(cp, h.axis, 0.35 + b.r, b.col.getHex());
     G.fx.sparks(cp, b.col.getHex(), 3, 3);
     G.sfx.bounce(b.wallHits, b.owner !== 'player');
@@ -364,7 +337,7 @@ export class Balls {
     if (qL && tunnelWall && !b.mini) {
       const F = G.layers.front();
       if (F && !F.collapsed) {
-        const alive = F.blocks.filter(x => !x.dead);
+        const alive = G.layers.exposed(F);
         for (let i = 0, n = qL >= 4 ? 2 : 1; i < n && alive.length; i++) {
           const t = alive.splice(Math.floor(Math.random() * alive.length), 1)[0];
           const amt = b.dmg * (0.05 + 0.02 * qL) * (b.fus.seismic ? 1.6 : 1);
@@ -381,9 +354,9 @@ export class Balls {
   seekFrom(b) {
     const G = this.G; const F = G.layers.front(); if (!F) return;
     let best = null, bd = Infinity;
-    for (const blk of F.blocks) { if (blk.dead) continue; const d = this.v2.set(blk.cx, blk.mesh.position.y, F.z).distanceToSquared(b.pos); if (d < bd) { bd = d; best = blk; } }
+    for (const blk of F.blocks) { if (blk.dead || !blk.exp) continue; const d = this.v2.set(blk.cx, blk.cy, blk.cz).distanceToSquared(b.pos); if (d < bd) { bd = d; best = blk; } }
     if (!best) return;
-    this.v2.set(best.cx, best.mesh.position.y, F.z + best.half + b.r * 0.5).sub(b.pos);
+    this.v2.set(best.cx, best.cy, best.cz).sub(b.pos);
     if (this.v2.lengthSq() < 0.01) return;
     b.vel.copy(this.v2.normalize().multiplyScalar(b.vel.length()));
     G.fx.sparks(b.pos, 0xff6ad5, 3, 2);
@@ -394,7 +367,7 @@ export class Balls {
     const sp = b.vel.length(); if (sp < 1e-3) return;
     let ax = 0, ay = 0, az = 0;
     for (let i = 0; i < W.length; i += 2) {
-      const k = W[i], dx = k.cx - b.pos.x, dy = k.mesh.position.y - b.pos.y, dz = W[i + 1] - b.pos.z;
+      const k = W[i], dx = k.cx - b.pos.x, dy = k.cy - b.pos.y, dz = W[i + 1] - b.pos.z;
       const d2 = dx * dx + dy * dy + dz * dz; if (d2 > 9 || d2 < 0.25) continue;   // range 3 m
       const f = 80 / Math.max(d2, 0.36) / Math.sqrt(d2);
       ax += dx * f; ay += dy * f; az += dz * f;
@@ -452,8 +425,8 @@ export class Balls {
     if (f.meteor) b.dmg *= 1.08;
     let drillBonus = 0.25 * drillL; if (b.mini && f.prospector) drillBonus = drillBonus * 2 + 0.5;
     const midas = (m.midas || 0) * 0.04 * (f.goldrush ? 3 : 1);
-    const cp = this.contactPoint(b, h.axis, h.sign, this.v1).clone();
-    G.combo();
+    const cp = this.contactPoint(b, h, this.v1).clone();
+    if (!blk.filler || ++this.fillerHits % 3 === 0) G.combo();   // chewing filler builds the combo slower than real veins
     b.blockHits++;
     G.sfx.hit(G.comboN, b.owner !== 'player'); if (crit) G.sfx.crit();
     G.fx.sparks(cp, crit ? 0xffffff : 0xffd9a0, crit ? 8 : 4, crit ? 7 : 4);
@@ -481,7 +454,7 @@ export class Balls {
       b.split = false;
       const n = Math.min((m.split || 1) + 1, 5);
       const mods = { ...m }; delete mods.split;
-      const nrm = this.v2.set(0, 0, 0); nrm[AX[h.axis]] = h.sign;
+      const nrm = this.v2.set(h.nx, h.ny, h.nz);
       for (let i = 0; i < n; i++) {
         // fan out across the hemisphere facing away from the face that was hit
         const d = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize();

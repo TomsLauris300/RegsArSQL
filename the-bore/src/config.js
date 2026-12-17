@@ -7,16 +7,20 @@ export const TUN = {
   h: 6,            // tunnel interior height
   cols: 8,
   rows: 6,
-  gap: 9,          // distance between block layers
-  firstZ: -8,      // z of layer 1
-  ahead: 4,        // layers generated beyond the front one
+  depth: 3,        // cells deep per layer: the mine is a solid volume, layer after layer
+  gap: 3,          // distance between layers (= depth: no empty space, you bore through rock)
+  seg: 9,          // tunnel dressing segment length (ribs, lamps, signs)
+  firstZ: -8,      // z of layer 1's front slice
+  ahead: 2,        // layers generated beyond the front one
   collapseAt: 0.2, // layer collapses when this share of blocks is left
 };
 
 export const ARENA = { minX: -14, maxX: 14, minZ: 0, maxZ: 20, h: 12 };
-export const BLOCK_HALF = 0.49;
+export const BLOCK_HALF = 0.5;
 
 export function layerZ(n) { return TUN.firstZ - (n - 1) * TUN.gap; }
+// the layer whose rock fills depth z (z of a slice centre or anywhere inside it)
+export function layerAt(z) { return Math.max(1, Math.floor((TUN.firstZ + 0.5 - z) / TUN.gap) + 1); }
 // each stratum past the first is a wall: +90% hp on top of the per-layer curve
 export function overdriveMul(l) { return Math.pow(1.06, l) * Math.pow(2, Math.floor(l / 25)); }
 export function hpScale(n) { return Math.pow(1.24, n - 1) * Math.pow(1.9, Math.floor((n - 1) / 10)); }
@@ -28,6 +32,10 @@ export function isBossLayer(n) { return n % 10 === 0; }
 // hp is multiplied by hpScale(layer). drop: [resource, min, max]
 export const BLOCKS = {
   stone:    { name: 'Stone',     hp: 6,  drop: ['scrap', 1, 2] },
+  // filler: the rock you chew through between veins. Soft, nearly worthless, satisfying in bulk
+  dirt:     { name: 'Dirt',      hp: 1.2, drop: null, filler: true },
+  gravel:   { name: 'Gravel',    hp: 2,  drop: ['scrap', 1, 1], dropChance: 0.25, filler: true },
+  rubble:   { name: 'Loose rock',hp: 3,  drop: ['scrap', 1, 1], dropChance: 0.5, filler: true },
   ore:      { name: 'Ore vein',  hp: 10, drop: ['ore', 2, 3] },
   crystal:  { name: 'Geode',     hp: 16, drop: ['crystal', 1, 2] },
   gold:     { name: 'Gold seam', hp: 24, drop: ['gold', 1, 2] },
@@ -50,6 +58,9 @@ export const BLOCKS = {
 };
 export const BLOCK_INFO = {
   stone: 'Plain rock. Drops scrap.',
+  dirt: 'Soft filler. Balls burrow straight through it',
+  gravel: 'Loose filler. Sometimes drops scrap',
+  rubble: 'Loose rock filler. Often drops scrap',
   ore: 'Iron ore. Refines into bars',
   crystal: 'Geode. Refines into lenses',
   armor: 'Takes 25% damage unless pierced or blasted',

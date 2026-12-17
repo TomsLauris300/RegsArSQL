@@ -109,12 +109,9 @@ export class Player {
       const end = Math.max((G.world.endZ ?? -1000) + 0.5, (G.fieldZ ?? -1000) + 0.5, F && !F.collapsed ? F.z + 3.0 : -1000); if (p.z < end) p.z = end;
     }
     for (const [x0, x1, z0, z1] of G.world.colliders) this.pushBox(x0, x1, z0, z1);
-    for (const L of G.layers.near(p.z, R + 0.1)) {
-      for (const b of L.blocks) {
-        const by = b.mesh.position.y, h = b.half + 0.01; if (by - h > p.y + 1.75 || by + h < p.y + 0.05) continue;
-        this.pushBox(b.cx - h, b.cx + h, L.z - h, L.z + h);
-      }
-    }
+    G.layers.query(p.x - R - 0.1, p.y + 0.05, p.z - R - 0.1, p.x + R + 0.1, p.y + 1.75, p.z + R + 0.1, (box, b) => {
+      const h = b.half + 0.01; this.pushBox(b.cx - h, b.cx + h, b.cz - h, b.cz + h);
+    });
   }
   pushBox(x0, x1, z0, z1) {
     const p = this.pos;
@@ -210,7 +207,9 @@ export class Player {
     const F = G.layers.front(); if (!F || this.pos.z > F.z + 14) return G.ui.toast('Get closer to the wall');
     this.cdR = 60 * G.m.abilityCd;
     const dmg = G.m.dmg * 8 * G.m.critMul;
-    for (const b of F.blocks.slice()) if (!b.dead) G.layers.damage(b, dmg * (b.boss ? 2 : 1), { blast: true, show: false, src: 'Shockwave' });
+    // the shockwave rolls through everything open to the tunnel in the front two layers
+    const hit = G.layers.exposed(F).concat(G.layers.exposed(G.layers.map.get(F.n + 1)));
+    for (const b of hit) if (!b.dead) G.layers.damage(b, dmg * (b.boss ? 2 : 1), { blast: true, show: false, src: 'Shockwave' });
     G.drops.pullAll(2.5); G.shake(1); G.hitstop(0.1); G.sfx.collapse(); G.fx.screenFlash = 0.4;
     G.fx.explosion(new THREE.Vector3(0, 2.5, F.z + 0.6), 4, 0xffe0a0);
     G.ui.toast('SHOCKWAVE!');

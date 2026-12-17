@@ -99,6 +99,7 @@ const SEEDS = {
   ore: [[6, 5, 3], [22, 4, 2], [12, 15, 2], [27, 17, 3], [4, 25, 2], [18, 27, 3]],
   coarse: [[8, 7, 3], [25, 6, 2], [16, 17, 2], [5, 27, 3], [26, 26, 3]],
   crust: [[6, 6, 2], [18, 4, 3], [28, 11, 2], [10, 17, 3], [22, 20, 2], [4, 27, 2], [15, 28, 3], [28, 28, 3]],
+  rubble: [[6, 5, 3], [20, 4, 2], [29, 12, 3], [11, 15, 2], [22, 19, 3], [4, 25, 2], [15, 28, 3], [28, 28, 2]],
   smooth: [[8, 8, 3], [24, 9, 3], [10, 24, 3], [24, 25, 3]],
   warden: [[8, 6, 3], [30, 4, 2], [54, 8, 3], [12, 26, 2], [50, 28, 3], [6, 50, 3], [32, 48, 2], [58, 52, 2], [14, 72, 2], [50, 74, 3], [8, 90, 3], [32, 88, 2], [58, 92, 3]],
 };
@@ -188,6 +189,79 @@ const FACES = {
     p.blit(['.4.', '421', '.1.'], { 4: R[4], 2: R[3], 1: R[1] }, fx(24), fy(19));
     p.blit(['32', '21'], { 3: R[4], 2: R[2], 1: R[1] }, fx(6), fy(25));
     if (v & 4) p.blit(['.0', '0.'], { 0: R[0] }, fx(18), fy(11));
+  },
+
+  // ---- filler: cheap rock chewed through in bulk. Calm, low contrast, no emblem, no glow.
+  dirt(p, R) {
+    // packed earth: warm, a touch darker than stone, fine two-tone grain in soft compaction bands
+    const D = R.map(c => mul(lerp(c, [150, 92, 44], 0.14), 0.86));
+    const v = p.variant | 0, r = rnd(301 + v * 131);
+    const band = y => Math.sin((y + v * 3.7) * 0.55 + Math.sin(y * 0.21 + v) * 1.4);
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const q = r(), b = band(y + (x >> 3) * 0.35);
+      let t = b > 0.55 ? 3 : 2;
+      if (q < 0.1) t -= 1; else if (q > 0.94) t += 1;
+      p.set(x, y, D[Math.max(1, Math.min(4, t))]);
+    }
+    // a few clods: soft lit top-left, shadow under
+    for (let k = 0; k < 4; k++) {
+      const cx = 3 + Math.floor(r() * 26), cy = 3 + Math.floor(r() * 26);
+      p.blit(['.33.', '3442', '.21.'], { 4: D[4], 3: D[3], 2: D[2], 1: D[1] }, cx, cy);
+    }
+    // pebble specks
+    for (let k = 0; k < 5; k++) {
+      const x = 2 + Math.floor(r() * 28), y = 2 + Math.floor(r() * 28);
+      if (k < 2) p.blit(['43', '21'], { 4: R[4], 3: R[3], 2: R[2], 1: D[0] }, x, y);
+      else { p.set(x, y, R[4]); p.set(x + 1, y + 1, D[1]); }
+    }
+    // thin root threads wandering down/sideways
+    const root = lerp(D[1], [70, 44, 24], 0.3);
+    for (let k = 0; k < 2; k++) {
+      let x = 4 + Math.floor(r() * 24), y = Math.floor(r() * 12); const len = 7 + Math.floor(r() * 8), dir = r() < 0.5 ? -1 : 1;
+      for (let i = 0; i < len; i++) { p.set(x, y, root); p.set(x + 1, y, D[2]); y += 1; if (r() < 0.45) x += dir; if (r() < 0.15) p.set(x - dir, y, root); }
+    }
+    for (let k = 0; k < 6; k++) p.set(Math.floor(r() * 32), Math.floor(r() * 32), D[0]);
+  },
+
+  gravel(p, R) {
+    // loose rounded pebbles packed in a dark matrix, each with a little top-left highlight
+    const v = p.variant | 0, r = rnd(401 + v * 173);
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) p.set(x, y, r() < 0.25 ? lerp(R[1], R[2], 0.5) : R[1]);
+    const peb = [];
+    for (let tries = 0; tries < 900 && peb.length < 34; tries++) {
+      const rx = 1.6 + r() * 2.2, ry = rx * (0.65 + r() * 0.3), cx = r() * 32, cy = r() * 32;
+      if (peb.some(q => Math.hypot((q[0] - cx) / (q[2] + rx), (q[1] - cy) / (q[3] + ry)) < 0.92)) continue;
+      peb.push([cx, cy, rx, ry]);
+    }
+    for (const [cx, cy, rx, ry] of peb) {
+      const t = r(), tone = t < 0.25 ? -1 : t > 0.8 ? 1 : 0;
+      const cols = [R[Math.max(1, 1 + tone)], R[2 + tone], R[3 + tone], R[Math.min(5, 4 + tone)]];
+      if (t > 0.45 && t < 0.6) cols.forEach((c, i) => cols[i] = lerp(c, [150, 110, 80], 0.12));
+      orb(p, cx, cy, rx, ry, cols, { outline: R[0], spec: false });
+      if (rx > 2) p.set(Math.round(cx - rx * 0.4 - 0.5), Math.round(cy - ry * 0.45 - 0.5), R[5]);
+    }
+  },
+
+  rubble(p, R) {
+    // broken rock: big angular chunks, wide dark gaps, each chunk split into a lit and a shaded plane
+    const v = p.variant | 0;
+    const { id, cr } = rock(p, R, SEEDS.rubble, { seed: 501, squash: 1.0, crack: 2.0, grit: 0.05 });
+    const S = SEEDS.rubble.map(([x, y]) => [v & 1 ? 31 - x : x, v & 2 ? (y + 32 * 0.37) % 32 : y]);
+    const deep = mul(R[0], 0.55);
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const i = y * 32 + x;
+      if (cr[i]) {
+        // gap core is darker than its edges so chunks look loose, not cemented
+        const n = (x > 0 && cr[i - 1]) + (x < 31 && cr[i + 1]) + (y > 0 && cr[i - 32]) + (y < 31 && cr[i + 32]);
+        if (n >= 3) p.set(x, y, deep);
+        continue;
+      }
+      const s = S[id[i]], k = (id[i] * 7) % 5;
+      // facet split line through the chunk centre at a per-chunk angle; the far side drops a tone
+      const a = 0.6 + k * 0.5, side = (x - s[0]) * Math.cos(a) + (y - s[1]) * Math.sin(a);
+      if (side > 0.5) { const c = p.get(x, y); p.set(x, y, mul(lerp(c, COOL, 0.12), 0.8)); }
+      else if (side > -0.5 && side <= 0.5 && k % 2) { const c = p.get(x, y); p.set(x, y, lift(c, 0.12)); }
+    }
   },
 
   ore(p, R, A) {

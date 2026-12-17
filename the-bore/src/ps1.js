@@ -46,7 +46,7 @@ export const glowK = type => GLOW_K[type] || 0;
 // stages (a shared crack atlas, one channel per stage) instead of only darkening it.
 export const WALL_LIFT = { value: 0.55 };
 let crackT = null;
-function crackTex() {
+export function crackTex() {
   if (crackT) return crackT;
   const N = 32, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
   const img = g.createImageData(N, N), d = img.data;
@@ -241,7 +241,7 @@ export class PS1Pipeline {
   }
   render(scene, camera) {
     const r = this.renderer;
-    r.setRenderTarget(this.rt); r.render(scene, camera);
+    r.setRenderTarget(this.rt); r.render(scene, camera); this.calls = r.info.render.calls; this.tris = r.info.render.triangles;
     r.setRenderTarget(null); r.render(this.scene, this.cam);
   }
 }

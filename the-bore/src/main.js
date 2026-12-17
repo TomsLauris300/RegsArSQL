@@ -880,6 +880,7 @@ function start(hotData) {
   };
   let last0 = performance.now(), fpsEma = 1 / 60, slowT = 0;
   G.api = { unload, ride, openShop, closeShop, resetWorld, newGame, pause, cycleSlotB };
+  G.pipeline = pipeline; G.renderer = renderer;
   if (isTouch()) { G.renderer = renderer; initTouch(G, I, G.api); }
   window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC; window.__boreTrials = TRIALS_MOD; window.__boreBoons = { BOONS, rollBoons };
 
@@ -907,7 +908,7 @@ function start(hotData) {
     { const inT = G.player.pos.z < 0; hemi.intensity = inT ? 0.9 * Math.max(0.1, G.world.dim ?? 1) : 1.1; hemi.color.copy(inT ? HEMI.tunSky : HEMI.campSky); hemi.groundColor.copy(inT ? HEMI.tunGnd : HEMI.campGnd); }
     // fog colour follows the stratum you stand in
     const pz = G.player.pos.z;
-    if (pz < 0) { const n = Math.max(1, Math.floor((TUN.firstZ - pz) / TUN.gap) + 2); fogTarget.setHex(stratumOf(n).fog); } else fogTarget.copy(camp);
+    if (pz < 0) { const n = CFG.layerAt(pz - 6); fogTarget.setHex(stratumOf(n).fog); } else fogTarget.copy(camp);
     scene.fog.color.lerp(fogTarget, Math.min(1, dt * 2)); scene.background.copy(scene.fog.color);
     pipeline.mat.uniforms.uFlash.value = Math.max(G.fx.screenFlash, G.frenzy > 0 ? 0.06 + 0.04 * Math.sin(now / 60) : 0);
     pipeline.render(scene, camera);

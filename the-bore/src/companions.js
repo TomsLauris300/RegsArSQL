@@ -79,13 +79,13 @@ export class Companions {
         let target = null;
         if (F && pl.pos.z < 2) {
           if (!c.aim || c.aim.dead || c.aim.layer !== F) {
-            const low = F.blocks.filter(b => !b.dead && b.mesh.position.y < 1.2);
-            c.aim = low.sort((a, b) => Math.abs(a.cx - p.x) - Math.abs(b.cx - p.x))[0] || F.blocks.find(b => !b.dead);
+            const low = F.blocks.filter(b => !b.dead && b.exp && b.r === 0);
+            c.aim = low.sort((a, b) => Math.abs(a.cx - p.x) - Math.abs(b.cx - p.x))[0] || F.blocks.find(b => !b.dead && b.exp);
           }
           target = c.aim;
         }
         if (target) {
-          const goal = new THREE.Vector3(target.cx, 0, target.layer.z + target.half + 0.55);
+          const goal = new THREE.Vector3(target.cx, 0, Math.max(target.cz + target.half + 0.55, target.layer.z + 1.05));
           if (this.moveTo(c, goal, 6 + 0.3 * l, dt, false)) {
             c.g.rotation.y = 0;
             c.parts.claw.position.z = -0.75 - Math.abs(Math.sin(c.t * 14)) * 0.15;
@@ -93,7 +93,7 @@ export class Companions {
             if (c.tick <= 0) {
               c.tick = 0.5;
               G.layers.damage(target, G.m.dmg * (0.6 + 0.25 * l) * 0.5, { drillBonus: 0.1 * l, dir: new THREE.Vector3(0, 0, -1) });
-              G.fx.debris(new THREE.Vector3(target.cx, 0.4, target.layer.z + 0.6), 0x8a7a6a, 2, 0.6);
+              G.fx.debris(new THREE.Vector3(target.cx, 0.4, target.cz + 0.6), 0x8a7a6a, 2, 0.6);
               if (Math.random() < 0.3) G.sfx.step();
             }
           }

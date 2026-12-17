@@ -121,7 +121,7 @@ export class Automation {
     for (const t of this.turrets) {
       if (t.dest) t.g.position.lerp(t.dest, Math.min(1, dt * 1.5));
       t.cool -= dt; if (!F) continue;
-      const alive = F.blocks.filter(b => !b.dead);
+      const alive = G.layers.exposed(F);
       if (!alive.length) continue;
       if (!t.aim || t.aim.dead || t.aim.layer !== F) {
         // Turret AI picks the richest block; otherwise a random one

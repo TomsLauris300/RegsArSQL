@@ -1,6 +1,6 @@
 // Static world: the camp pit, its stations, and the endless tunnel built segment by segment.
 import * as THREE from 'three';
-import { TUN, ARENA, stratumOf } from './config.js';
+import { TUN, ARENA, stratumOf, layerZ, layerAt } from './config.js';
 import { lambert, basic, rockTex, stripeTex, textTex, canvasTex, calm } from './ps1.js';
 import * as ART from './art/world.js';
 import * as PROP from './art/props.js';
@@ -199,19 +199,20 @@ export class World {
     this.field.material.map.offset.y += dt * 0.2;
   }
 
-  // Build tunnel segments 0..k (segment k ends just past layer k+1).
-  ensureSegments(k) {
+  // Build tunnel dressing segments down to the back of layer n (segments are TUN.seg long, independent of layers).
+  ensureSegments(n) {
+    const k = Math.ceil((-layerZ(n) + TUN.gap) / TUN.seg);
     while (this.segments.length <= k) this.buildSegment(this.segments.length);
-    const endZ = -(this.segments.length) * TUN.gap;
+    const endZ = -(this.segments.length) * TUN.seg;
     if (!this.cap) { this.cap = this.plane(TUN.halfW * 2, TUN.h, lambert({ color: 0x0a0908 }), 0, TUN.h / 2, endZ); }
     this.cap.position.z = endZ;
     this.endZ = endZ;
   }
 
   buildSegment(k) {
-    const n = k + 1; const st = stratumOf(n);
+    const z0 = -k * TUN.seg, len = TUN.seg, zc = z0 - len / 2;
+    const n = layerAt(zc); const st = stratumOf(n);
     const g = new THREE.Group(); this.group.add(g);
-    const z0 = -k * TUN.gap, len = TUN.gap, zc = z0 - len / 2;
     const wallT = AT(calm(ART.rockTile(st.rock, 30 + (k % 4)), 0.55, RECEDE, 0.85));
     const wall = lambert({ map: rep(wallT, len / 2, TUN.h / 2) });
     const roof = lambert({ map: rep(AT(calm(ART.rockTile(st.rock2, 40 + (k % 3)), 0.5, [0.5, 0.52, 0.6], 0.8)), len / 2, TUN.halfW) });
@@ -233,7 +234,7 @@ export class World {
     this.lamps.push({ pos: new THREE.Vector3(0, TUN.h - 0.8, rz), color: st.lamp, seg: k });
     // depth sign
     if (k > 0) this.sign(`L${n}  -${Math.round(-z0)}m`, 1.8, 0.5, -TUN.halfW + 0.02, 4.4, rz + 1.2, Math.PI / 2, '#' + new THREE.Color(st.lamp).getHexString());
-    if (n % 10 === 1 && n > 1) this.sign(st.name.toUpperCase(), 3.2, 0.55, TUN.halfW - 0.02, 4.6, rz + 2.4, -Math.PI / 2, '#' + new THREE.Color(st.lamp).getHexString());
+    if (k > 0 && n > 10 && Math.floor((n - 1) / 10) !== Math.floor((layerAt(zc + TUN.seg) - 1) / 10)) this.sign(st.name.toUpperCase(), 3.2, 0.55, TUN.halfW - 0.02, 4.6, rz + 2.4, -Math.PI / 2, '#' + new THREE.Color(st.lamp).getHexString());
     mergeStatic(g);
     this.segments.push(g); this._segP = null;
   }
@@ -241,7 +242,7 @@ export class World {
   // Move the light pool onto the lamps nearest the player.
   updateLights(p) {
     const near = [];
-    const segP = Math.floor(-p.z / TUN.gap);
+    const segP = Math.floor(-p.z / TUN.seg);
     // only the stretch of tunnel the fog lets you see is drawn
     if (segP !== this._segP) { this._segP = segP; for (let i = 0; i < this.segments.length; i++) this.segments[i].visible = i >= segP - 2 && i <= segP + 6; }
     for (const L of this.lamps) {

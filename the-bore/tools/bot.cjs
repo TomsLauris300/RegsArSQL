@@ -50,8 +50,8 @@ function installBot(strategy) {
     if (B.mode !== 'dig') { I.fire = false; return; }
     const F = G.layers.front(); if (!F) return;
     B.aimT -= DT;
-    if (!B.aim || B.aim.dead || B.aim.layer !== F || B.aimT <= 0) {
-      const alive = F.blocks.filter(b => !b.dead);
+    if (!B.aim || B.aim.dead || B.aim.layer !== F || B.aimT <= 0 || !B.aim.exp) {
+      const alive = F.blocks.filter(b => !b.dead && b.exp && !b.filler); if (!alive.length) for (const b of F.blocks) if (!b.dead && b.exp) alive.push(b);
       // prefer TNT / keystones / the warden, otherwise random
       const pri = alive.filter(b => b.type === 'tnt' || b.type === 'keystone' || b.boss);
       B.aim = (pri.length && Math.random() < 0.5 ? pri : alive)[Math.floor(Math.random() * (pri.length && Math.random() < 0.5 ? pri : alive).length)];
@@ -63,7 +63,7 @@ function installBot(strategy) {
     const mt = G.events && G.events.is('meteor') && G.events.mt;
     if (mt && mt.landed) { aimAt(new V(mt.x, mt.y, mt.z)); I.fire = true; }
     else if (gr) { aimAt(new V(gr.x + gr.vx * 0.15, gr.y + 0.25, gr.z)); I.fire = true; }
-    else if (B.aim) { aimAt(new V(B.aim.cx, B.aim.mesh.position.y, B.aim.layer.z)); I.fire = true; }
+    else if (B.aim) { aimAt(new V(B.aim.cx, B.aim.cy, B.aim.cz)); I.fire = true; }
     // walk toward nearby drops, otherwise the standing spot
     const F2 = G.layers.front();
     const stand = new V(Math.sin(B.t * 0.3) * 2.5, 0, F2.z + 5.5);
