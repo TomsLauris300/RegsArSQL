@@ -58,7 +58,7 @@ export function initTouch(G, I, api) {
   // first-play coach marks: where to drag to move and to look; each fades once used
   const hint = (id, txt, css) => { const d = document.createElement('div'); d.id = id; d.className = 'thint'; d.innerHTML = txt; d.style.cssText = css; root.appendChild(d); return d; };
   const taught = () => G.S.stats.touchTaught || ((G.S.stats.time || 0) > 900 ? 3 : 0);   // veterans skip the coach marks   // bit 1 = moved, bit 2 = looked
-  const hM = hint('tHintM', '<b>MOVE</b><br>drag here', 'left:8%;bottom:16%'), hL = hint('tHintL', '<b>LOOK</b><br>drag anywhere here', 'right:24%;top:30%');
+  const hM = hint('tHintM', '<b>MOVE</b><br>drag here', 'left:8%;bottom:16%'), hL = hint('tHintL', '<b>LOOK</b><br>drag anywhere here', 'right:22%;top:42%');
   const teach = bit => { G.S.stats.touchTaught = taught() | bit; (bit === 1 ? hM : hL).style.opacity = 0; };
   if (taught() & 1) hM.style.display = 'none'; if (taught() & 2) hL.style.display = 'none';
   // button-only players never drag: retire the marks after a few minutes of play anyway
@@ -73,6 +73,10 @@ export function initTouch(G, I, api) {
     slotA: () => { G.ui.tab = 'Ball Lab'; api.openShop('workshop'); },
     slotB: () => api.cycleSlotB?.(),
     slotC: () => { G.ui.tab = 'Ball Lab'; api.openShop('workshop'); },
+    // HUD drawers: the order, the layer readout and the stock
+    quest: () => G.ui.toggleDD('quest'),
+    depthP: () => G.ui.toggleDD('depthP'),
+    purse: () => G.ui.toggleDD('purse'),
   };
   const start = e => {
     e.preventDefault();

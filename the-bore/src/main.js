@@ -27,6 +27,8 @@ import { computeMods } from './mods.js';
 import { Companions } from './companions.js';
 import { Events } from './events.js';
 import { essenceFor } from './ascend.js';
+import * as PRES from './prestige.js';
+import { embersFor, marksFor, FORGE } from './prestige.js';
 import { trialById } from './trials.js';
 import { pressureBonus, PRESSURE_UNLOCK } from './pressure.js';
 import { JOURNAL } from './journal.js';
@@ -336,6 +338,7 @@ function start(hotData) {
     G.drops.spawn('relic', 1, 2, p);
     G.grantCache(firstKill || Math.random() < 0.2 ? 'core' : 'silver');
     G.loot.onWarden(n, p);
+    for (let i = 0; i < G.m.wardenCaches; i++) G.grantCache(Math.random() < 0.3 ? 'core' : 'silver');
     // Warden Boon draft: pick one of three run-only boons
     const pick = rollBoons(S, 3 + G.m.boonChoices, G.m.boonLuck);
     if (pick.length) { S.boonPick = pick; S.boonRerolls = G.m.boonRerolls; S.boonFrom = `${CFG.wardenOf(n).name.toUpperCase()} DESTROYED`; }
@@ -504,12 +507,17 @@ function start(hotData) {
   }
   G.depthReset = (trial) => {
     const gain = G.shardGain(); if (gain <= 0 && !trial) return sfx.deny();
+    if (G.resetting) return; G.resetting = true;
+    G.cinematic(1, () => { G.resetting = false; doDepthReset(trial, gain); });
+  };
+  function doDepthReset(trial, gain) {
     const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + gain], ...(pressureBonus(S.pressure) ? [['Pressure bonus', `+${Math.round(pressureBonus(S.pressure) * 100)}%`]] : [])]);
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
+    const marks = G.payMarks(1, gain);
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
+      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
@@ -529,20 +537,35 @@ function start(hotData) {
     ensureContracts(S);
     closeShop(true); resetWorld(); fade(() => {});
     if (trial) G.ui.toast(`TRIAL: ${trialById(trial).name}. ${trialById(trial).rule}. Reach layer ${S.trial.goal}`);
-    G.ui.toast(`DEPTH RESET #${S.resets}: +${gain} Core shards`); sfx.collapse();
+    G.m = computeMods(S); G.headStart(); G.m = computeMods(S);
+    G.ui.toast(`DEPTH RESET #${S.resets}: +${gain} Core shards${marks ? ` · +${marks} Legacy` : ''}`); sfx.collapse();
     markRun(); G.showReport(report);
     G.save();
-  };
+  }
   // shards only pay for progress past the layer this run started at (Express shaft can't farm them)
-  G.shardGain = () => Math.max(0, Math.floor((shardsFor(S.maxLayer, S.wardens) - shardsFor(S.startLayer || 1, 0)) * G.m.shardMul));
+  G.shardGain = () => Math.max(0, Math.floor((shardsFor(S.maxLayer, S.wardens) - shardsFor(S.startLayer || 1, 0)) * G.m.shardMul + (S.riftShards || 0)));
+  G.essenceGain = () => essenceFor(S, G.m.essMul);
+  G.emberGain = () => embersFor(S, G.m.emberMul);
+  // Legacy Marks: every prestige of every tier pays some, and they are never reset
+  G.payMarks = (tier, gain) => { const n = marksFor(tier, gain); if (n > 0) { S.legacy.marks += n; S.legacy.total += n; } return n; };
+  // every run starts with a few Workshop levels from Old Hands (Legacy)
+  G.headStart = () => { const h = G.m.headUps || 0; if (h) for (const k of ['dmg', 'rate', 'balls']) S.up[k] = Math.max(S.up[k] || 0, h); };
+  // the prestige cinematic swaps the world at its peak (instant for bots)
+  G.cinematic = (tier, fn) => { if (G.manual || G.noRender || !G.fx.prestige) fn(); else G.fx.prestige(tier, fn); };
   G.ascend = () => {
-    const gain = essenceFor(S); if (gain <= 0) return sfx.deny();
+    const gain = G.essenceGain(); if (gain <= 0) return sfx.deny();
+    if (G.resetting) return; G.resetting = true;
+    G.cinematic(2, () => { G.resetting = false; doAscend(gain); });
+  };
+  function doAscend(gain) {
+    S.stats.essenceEarned = (S.stats.essenceEarned || 0) + gain;
+    const marks = G.payMarks(2, gain);
     const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + gain]]);
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
@@ -551,9 +574,58 @@ function start(hotData) {
     closeShop(true); resetWorld(); fade(() => {});
     markRun(); G.showReport(report);
     G.journal('ascend', 1);
-    G.ui.toast(`ASCENSION ${S.asc.n}: +${gain} Void Essence. The Bore is reforged`); sfx.warden(); G.fx.screenFlash = 0.8; G.shake(1);
+    G.headStart(); G.m = computeMods(S);
+    G.ui.toast(`ASCENSION ${S.asc.n}: +${gain} Void Essence${marks ? ` · +${marks} Legacy` : ''}. The Bore is reforged`); sfx.warden(); G.fx.screenFlash = 0.8; G.shake(1);
     G.save();
+  }
+  // ---------------------------------------------------------------- tier 3: Core Breach
+  // Breach the core: wipes Void Essence and the Reforge chart (Rekindle keeps part) for Embers.
+  G.breach = () => {
+    const gain = G.emberGain(); if (gain <= 0) return sfx.deny();
+    if (G.resetting) return; G.resetting = true;
+    G.cinematic(3, () => { G.resetting = false; doBreach(gain); });
   };
+  function doBreach(gain) {
+    const report = G.runReport(`CORE BREACH ${S.breach.n + 1}`, [['Embers gained', '+' + fmt(gain)]]);
+    S.stats.embersEarned = (S.stats.embersEarned || 0) + gain;
+    const marks = G.payMarks(3, gain);
+    const rk = G.m.rekindle || 0, ascUp = {};
+    if (rk) for (const id in S.asc.up) { const l = Math.floor(S.asc.up[id] * 0.25 * rk); if (l > 0) ascUp[id] = l; }
+    const breach = { ...S.breach, n: S.breach.n + 1, embers: S.breach.embers + gain, essAt: S.stats.essenceEarned || 0, ascAt: S.asc.n };
+    const asc = { n: S.asc.n, essence: 0, up: ascUp, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
+    const keep = {
+      asc, breach, legacy: S.legacy, auto: S.auto, forge: S.forge, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
+      tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
+    };
+    Object.assign(S, freshState(), keep);
+    G.m = computeMods(S);
+    S.layer = S.maxLayer = S.startLayer = 1 + G.m.startAdd;
+    G.headStart(); G.m = computeMods(S);
+    ensureContracts(S);
+    closeShop(true); resetWorld(); fade(() => {});
+    markRun(); G.showReport(report);
+    G.ui.toast(`CORE BREACH ${S.breach.n}: +${fmt(gain)} Embers${marks ? ` · +${marks} Legacy` : ''}. The core is open`); sfx.warden(); G.fx.screenFlash = 0.9; G.shake(1.2);
+    G.save();
+  }
+  // Auto-prestige (Echo Protocol, Eternal Return): fire once the target is met and the run has stalled a minute
+  G.autoPrestige = () => {
+    if (G.resetting || S.trial || G.menuOpen || S.boonPick) return;
+    const stall = S.stats.time - (G.lastProgress || S.runStart.time || 0) > 60;
+    if (!stall) return;
+    if (G.m.autoAsc && S.auto.asc && G.emberGain() <= 0 && G.essenceGain() >= Math.max(1, S.auto.ascAt)) { G.ui.toast('ETERNAL RETURN: auto-ascending'); G.ascend(); return; }
+    // never auto-reset away a run that is ready (or one Depth Reset short) to climb a higher tier
+    if (G.essenceGain() > 0 || G.emberGain() > 0) return;
+    if (G.m.autoReset && S.auto.reset && G.shardGain() >= Math.max(1, S.auto.resetAt)) { G.ui.toast('ECHO PROTOCOL: auto Depth Reset'); G.depthReset(); }
+  };
+  // Shard Forge (Reforge chart): presses Core shards while you play and while you are away
+  G.forgeTick = sec => {
+    if (!G.m.shardForge) return 0;
+    S.forge = (S.forge || 0) + sec * G.m.shardForge / 600;
+    const n = Math.floor(S.forge); if (n > 0) { S.forge -= n; S.shards += n; S.stats.shardsForged = (S.stats.shardsForged || 0) + n; }
+    return n;
+  };
+
   function newGame() {
     wipeSave();
     const prefs = { settings: S.settings, muted: S.muted, musicOff: S.musicOff };   // preferences survive a new game
@@ -751,7 +823,7 @@ function start(hotData) {
   const attractYaw = G.player.yaw;
   if (!fromHot && S.savedAt > 0 && S.rate > 0 && (S.up.drone > 0 || S.up.turret > 0 || S.up.autosell > 0)) {
     const away = (Date.now() - S.savedAt) / 1000;
-    const cap = (2 + 2 * S.perks.offline) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
+    const cap = (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
     const got = Math.floor(S.rate * Math.min(away, cap) * frac);
     if (away > 60 && got > 0) {
       G.bootAway = { away, got };   // shown as the welcome-back card once you start
@@ -795,8 +867,9 @@ function start(hotData) {
       const away = G.hiddenAt ? (Date.now() - G.hiddenAt) / 1000 : 0; G.hiddenAt = 0;
       if (away > 60 && G.started && !G.manual) {
         if (S.research.cur) S.research.prog += away * G.m.labSpeed;
+        { const f = G.forgeTick(away); if (f > 0) setTimeout(() => G.ui.toast(`SHARD FORGE: +${f} Core shards while you were away`), 1500); }
         if (S.rate > 0 && (S.up.drone > 0 || S.up.turret > 0 || S.up.autosell > 0)) {
-          const cap = (2 + 2 * S.perks.offline) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
+          const cap = (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
           const got = Math.floor(S.rate * Math.min(away, cap) * frac);
           if (got > 0 || away > 1800) G.welcome(away, got, { daily: true, research: S.research.cur ? 'kept running in the lab' : '' });
         } else if (away > 1800) G.welcome(away, 0, { research: S.research.cur ? 'kept running in the lab' : '' });
@@ -844,6 +917,20 @@ function start(hotData) {
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
     passT += dt; if (passT >= 60) { passT = 0; if (S.stats.blocks > passBlk) G.passXp('minute'); passBlk = S.stats.blocks; }
     tickChips(G, dt); G.supply.update(dt);
+    // Twin Bore (Ember Forge): a shoulder launcher that fires your recipe at the face by itself
+    if (G.m.twinBore && G.player.pos.z < -0.5) {
+      G.twinT = (G.twinT || 0) - gdt;
+      if (G.twinT <= 0) {
+        G.twinT = G.m.fireInterval / [0, 0.35, 0.5, 0.7][Math.min(3, G.m.twinBore)];
+        const tgt = G.layers.exposed(G.layers.front()); const b = tgt[Math.floor(Math.random() * tgt.length)];
+        if (b && G.balls.ownerCount('twin') < 4 + 2 * G.m.twinBore) {
+          const from = G.player.pos.clone(); from.y += 2.1; from.x += 0.45;
+          G.balls.spawn(from, new THREE.Vector3(b.cx, b.cy, b.cz).sub(from).normalize(), { owner: 'twin' });
+        }
+      }
+    }
+    G.forgeTick(dt);
+    G.autoT = (G.autoT || 0) + dt; if (G.autoT > 2) { G.autoT = 0; G.autoPrestige(); }
     achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); G.checkExpeditions(); rollPass(S); } }
     // front cart follows the wall
     // beacon: in camp, mark the station the current order (or a full sack) needs
@@ -882,7 +969,7 @@ function start(hotData) {
   G.api = { unload, ride, openShop, closeShop, resetWorld, newGame, pause, cycleSlotB };
   G.pipeline = pipeline; G.renderer = renderer;
   if (isTouch()) { G.renderer = renderer; initTouch(G, I, G.api); }
-  window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC; window.__boreTrials = TRIALS_MOD; window.__boreBoons = { BOONS, rollBoons };
+  window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC; window.__borePres = PRES; window.__boreTrials = TRIALS_MOD; window.__boreBoons = { BOONS, rollBoons };
 
   function frame(now) {
     requestAnimationFrame(frame);

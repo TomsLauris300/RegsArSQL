@@ -136,7 +136,7 @@ export class Player {
   }
 
   fire() {
-    const G = this.G, S = G.S;
+    const G = this.G, S = G.S; this.orbN = this.orbN || 0;
     const M = G.m; const max = M.maxBalls;
     if (G.balls.playerCount() >= max) return;
     this.cool = M.fireInterval * (G.power.rapid > 0 ? 0.45 : 1) * (G.frenzy > 0 ? 0.6 : 1);
@@ -161,6 +161,8 @@ export class Player {
       if (shots > 1) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), (i - (shots - 1) / 2) * 0.07);
       G.balls.spawn(this.safe, dir, {});
     }
+    // Void Orb (Reforge chart): every Nth shot is a heavy orb that eats filler and pierces
+    if (M.voidOrb && ++this.orbN % (10 - 2 * M.voidOrb) === 0) G.balls.spawn(this.safe, base.clone(), { orb: true, dmgMul: 3, pierce: 2, color: 0xb070ff });
     S.stats.shots++;
     this.recoil = 1; this.muzzleT = 0.045; G.sfx.shoot();
     const c = G.balls.colorFor(G.balls.recipe().mods, G.balls.recipe().fus);

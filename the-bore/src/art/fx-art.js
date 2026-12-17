@@ -197,3 +197,68 @@ export function ringFrames(N = 32) {
     return out;
   });
 }
+
+// ---------------------------------------------------------------- material bits (tinted)
+// crystal shard: a long faceted sliver, 6x12, bright edge on the left, dark facet on the right
+export function shardFrames() {
+  return cached('shard', () => {
+    const F = [
+      ['..W...', '..WA..', '.WWA..', '.WAAB.', '.WAAB.', 'WWAAB.', 'WAAAB.', '.WAAB.', '.WAB..', '.WAB..', '..AB..', '..B...'],
+      ['...W..', '..WA..', '..WAB.', '.WAAB.', 'WWAB..', 'WAAB..', '.WB...', '......', '......', '......', '......', '......'],
+    ];
+    return F.map(rows => paint(rows, { W: '#ffffff', A: '#c8c8c8', B: '#7a7a7a' }));
+  });
+}
+// liquid blob (magma, spore juice, acid): round drop with a highlight, 6x6; second frame a flat splat
+export function blobFrames() {
+  return cached('blob', () => [
+    paint(['.AAA..', 'AWAAA.', 'AAAAB.', 'AAABB.', '.ABB..', '......'], { W: '#ffffff', A: '#d4d4d4', B: '#8a8a8a' }),
+    paint(['......', '......', '..A...', 'AAWAA.', 'ABAABA', '.BBBB.'], { W: '#ffffff', A: '#d4d4d4', B: '#8a8a8a' }),
+  ]);
+}
+// gold glint: a crisp four-point twinkle, 9x9, plus a smaller one
+export function glintFrames() {
+  return cached('glint', () => [
+    paint(['....B....', '....A....', '....W....', '...AWA...', 'BAWWWWWAB', '...AWA...', '....W....', '....A....', '....B....'], { W: '#ffffff', A: '#d8d8d8', B: '#808080' }),
+    paint(['.........', '.........', '....B....', '....A....', '..BAWAB..', '....A....', '....B....', '.........', '.........'], { W: '#ffffff', A: '#d8d8d8', B: '#808080' }),
+  ]);
+}
+// tiny square mote (dust specks, frost motes, embers) and a soft impact flash
+export function moteCanvas() { return cached('mote', () => paint(['WA', 'AB'], { W: '#ffffff', A: '#e0e0e0', B: '#b0b0b0' })); }
+export function flashCanvas() {
+  return cached('flash', () => {
+    const N = 12, c = mk(N, N), g = c.getContext('2d');
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const d = Math.max(Math.abs(x - 5.5), Math.abs(y - 5.5)) / 6, v = 1 - d;
+      if (v < 0.2 && bayer(x, y) > v * 3) continue;
+      const k = Math.round(Math.min(1, v * 1.6) * 255); g.fillStyle = `rgb(${k},${k},${k})`; g.fillRect(x, y, 1, 1);
+    }
+    return c;
+  });
+}
+// impact crack decals: 3 stages, 16x16, dark fissures radiating from the struck point (cutout)
+export function crackFrames() {
+  return cached('crackd', () => {
+    const out = [], N = 16;
+    for (let st = 0; st < 3; st++) {
+      const c = mk(N, N), g = c.getContext('2d'), r = rng(91 + st * 0);
+      const rays = 4 + st * 2;
+      for (let i = 0; i < rays; i++) {
+        let x = 7.5, y = 7.5, a = i / rays * Math.PI * 2 + r() * 0.6; const len = 3 + st * 2 + r() * 2;
+        for (let k = 0; k < len; k++) {
+          g.fillStyle = k < 2 ? '#101010' : '#2a2622'; g.fillRect(x | 0, y | 0, 1, 1);
+          if (k < 2 + st) { g.fillStyle = '#1a1816'; g.fillRect((x + 1) | 0, y | 0, 1, 1); }
+          a += (r() - 0.5) * 0.8; x += Math.cos(a); y += Math.sin(a);
+        }
+      }
+      g.fillStyle = '#060606'; g.fillRect(6, 6, 4, 4); if (st) { g.fillRect(5, 7, 6, 2); g.fillRect(7, 5, 2, 6); }
+      out.push(c);
+    }
+    return out;
+  });
+}
+function paint(rows, pal) {
+  const c = mk(rows[0].length, rows.length), g = c.getContext('2d');
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); }));
+  return c;
+}

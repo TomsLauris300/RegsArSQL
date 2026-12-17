@@ -70,7 +70,7 @@ export class Juice {
     for (let i = 0; i < (G.touch ? 2 : 4); i++) G.fx.dust(this.v.set(6.0 + (Math.random() - 0.5) * 0.9, 2.3 + i * 0.25, 6.4 + (Math.random() - 0.5) * 0.6), this.steam, 0.45 + Math.random() * 0.3, 0.8 + Math.random() * 0.4, i * 0.1);
     // refined goods pop out of the furnace mouth and fly to the STOCK readout
     const at = this.screen(face) || { x: innerWidth * 0.5, y: innerHeight * 0.55 };
-    const ware = () => $('ware');
+    const ware = () => { const w = $('ware'); return w && w.getClientRects().length ? w : $('sack'); };   // the stock drawer may be shut
     let d = 0;
     for (const r in C) {
       if (!(C[r] > 0) || !REFINED[r]) continue;

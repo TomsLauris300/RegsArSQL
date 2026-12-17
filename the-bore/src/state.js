@@ -33,7 +33,12 @@ export function freshState() {
     contracts: [],
     contractSeed: 1,
     stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0, unloads: 0, sold: 0, contracts: 0, events: 0, gremlins: 0, shardsEarned: 0, bestComboToday: 0, bestComboQ: 0, elites: 0 },
-    asc: { n: 0, essence: 0, up: {}, shardsAt: 0 },    // permanent: Ascension
+    asc: { n: 0, essence: 0, up: {}, shardsAt: 0 },    // permanent: Ascension (reset by a Core Breach)
+    breach: { n: 0, embers: 0, up: {}, essAt: 0, ascAt: 0 },   // permanent: Core Breach and the Ember Forge
+    legacy: { marks: 0, total: 0, up: {} },            // permanent forever: Legacy Marks and the Monument
+    auto: { reset: false, resetAt: 10, asc: false, ascAt: 5 },   // permanent: auto-prestige toggles and targets
+    forge: 0,                                          // permanent: Shard Forge progress toward the next shard
+    riftShards: 0,                                     // per run: shards banked from rift geodes
     runStart: { time: 0, blocks: 0, earned: 0, events: 0, gremlins: 0, shots: 0 },  // stats at the start of this run
     records: {},
     trial: null,       // per run: { id, start, goal } while a Trial is active

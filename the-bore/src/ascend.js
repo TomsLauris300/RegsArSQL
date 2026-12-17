@@ -5,10 +5,10 @@ export const ASC_MIN_LAYER = 60;
 export const ASC_MIN_RESETS = 2;   // Depth Resets needed since the last ascension
 export const ascResetsLeft = S => Math.max(0, ASC_MIN_RESETS - ((S.resets || 0) - (S.asc.resetsAt || 0)));
 
-export function essenceFor(S) {
+export function essenceFor(S, mul = 1) {
   if (S.maxLayer < ASC_MIN_LAYER || ascResetsLeft(S) > 0) return 0;
   const shards = Math.max(0, (S.stats.shardsEarned || 0) - (S.asc.shardsAt || 0));  // only shards earned since the last ascension
-  return Math.floor((5 * Math.pow((S.maxLayer - 50) / 10, 1.5) + Math.sqrt(shards) / 2) * Math.pow(1.3, S.asc.n || 0));   // each Ascension pays 30% more than the last
+  return Math.floor((5 * Math.pow((S.maxLayer - 50) / 10, 1.5) + Math.sqrt(shards) / 2) * Math.pow(1.3, S.asc.n || 0) * mul);   // each Ascension pays 30% more than the last
 }
 
 // x/y place each node on the reforge star chart; req is the node(s) it hangs off.
@@ -26,6 +26,11 @@ export const ASC_UPS = [
   A('pack', 'Pack Leader', 4, 3, ['mastery', 'warp'], 2, 8, 3.0, l => `+${l} companion slot${l > 1 ? 's' : ''}`, (m, l) => { m.compSlots += l; }),
   A('oracle', 'Oracle Core', 6, 3, ['warp'], 2, 6, 2.5, l => `Warden Boon drafts show ${3 + l} choices and +${l} reroll`, (m, l) => { m.boonChoices += l; m.boonRerolls += l; }),
   A('singular', 'The Singular Bore', 3, 4, ['tide', 'lure', 'pack'], 1, 40, 1, () => 'Every ball fires as a pair. Capstone', (m, l) => { if (l) m.extraShots += 1; }),
+  // mechanics: automation, a new ball, a new block, an idle station
+  A('autoreset', 'Echo Protocol', 0, 5, ['tide'], 1, 5, 1, () => 'Auto Depth Reset: resets by itself once shards reach your target and the run stalls (toggle in Deep Core)', (m, l) => { m.autoReset = l; }),
+  A('voidorb', 'Void Orb', 2, 5, ['lure'], 3, 4, 2.2, l => l ? `Every ${10 - 2 * l}th shot is a Void Orb: a heavy ball that eats any filler, pierces 2 blocks and pulls drops in` : 'A heavy orb that eats filler', (m, l) => { m.voidOrb = l; }),
+  A('riftveins', 'Rift Veins', 4, 5, ['pack'], 3, 4, 2.2, l => l ? `Rift geodes grow in the veins (${['', 'rare', 'common', 'rich'][l]}): each adds Core shards to your next Depth Reset` : 'Rift geodes in the veins', (m, l) => { m.riftW = 2 * l; }),
+  A('shardforge', 'Shard Forge', 6, 5, ['oracle'], 5, 5, 2.0, l => l ? `A forge in camp presses ${l} Core shard${l > 1 ? 's' : ''} per 10 min of play, plus while you are away` : 'Presses Core shards over time', (m, l) => { m.shardForge = l; }),
 ];
 export function ascCost(u, l) { return Math.round(u.base * Math.pow(u.growth, l)); }
 export function ascAvailable(S, u) { return u.req.every(r => (S.asc.up[r] || 0) > 0); }

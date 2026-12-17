@@ -121,6 +121,14 @@ function installBot(strategy) {
     }
     // ascension grid: cheapest available node first
     if (window.__boreAsc) for (let k = 0; k < 10; k++) { const A = window.__boreAsc; const opts = A.ASC_UPS.filter(u => A.ascAvailable(S, u) && (S.asc.up[u.id] || 0) < u.max).sort((a, b) => A.ascCost(a, S.asc.up[a.id] || 0) - A.ascCost(b, S.asc.up[b.id] || 0)); if (!opts.length || A.ascCost(opts[0], S.asc.up[opts[0].id] || 0) > S.asc.essence) break; ui.act('asc', opts[0].id); }
+    // Ember Forge and Legacy: cheapest first (direct state writes: the UI for these may not be open)
+    const PR = window.__borePres;
+    if (PR) {
+      for (let k = 0; k < 20; k++) { const o = PR.FORGE.filter(u => PR.forgeAvailable(S, u) && (S.breach.up[u.id] || 0) < u.max).sort((a, b) => PR.forgeCost(a, S.breach.up[a.id] || 0) - PR.forgeCost(b, S.breach.up[b.id] || 0))[0]; if (!o) break; const c = PR.forgeCost(o, S.breach.up[o.id] || 0); if (c > S.breach.embers) break; S.breach.embers -= c; S.breach.up[o.id] = (S.breach.up[o.id] || 0) + 1; B.buys['F:' + o.id] = Math.round(B.t); }
+      for (let k = 0; k < 20; k++) { const o = PR.LEGACY.filter(u => (S.legacy.up[u.id] || 0) < u.max).sort((a, b) => PR.legacyCost(a, S.legacy.up[a.id] || 0) - PR.legacyCost(b, S.legacy.up[b.id] || 0))[0]; if (!o) break; const c = PR.legacyCost(o, S.legacy.up[o.id] || 0); if (c > S.legacy.marks) break; S.legacy.marks -= c; S.legacy.up[o.id] = (S.legacy.up[o.id] || 0) + 1; }
+      S.auto.reset = true; S.auto.resetAt = 25; S.auto.asc = true; S.auto.ascAt = 8;
+      G.refresh();
+    }
     if (S.stats.time - (S.quest.since || 0) > 600) ui.act('qskip');
     // prestige perks
     for (const p of window.__boreConfig.PERKS) { for (let k = 0; k < 5; k++) { const c = window.__boreConfig.perkCost(p, S.perks[p.id]); if (S.shards >= c && S.perks[p.id] < p.max) ui.act('perk', p.id); } }
@@ -160,13 +168,18 @@ function installBot(strategy) {
         // go home when full, or every 2 minutes to spend money
         if ((full && !G.m.autochute && !G.comps.list.some(c => c.id === 'hauler')) || B.t - (B.lastTrip || 0) > 120) { B.lastTrip = B.t; homeTrip(); }
         // prestige when stuck: no new layer for 5 minutes and a decent shard gain
-        const ess = window.__boreAsc ? window.__boreAsc.essenceFor(S) : 0;
+        if (S.resets > (B.seenResets || 0)) { B.seenResets = S.resets; mark('reset' + S.resets); }
+        if (S.asc.n > (B.seenAsc || 0)) { B.seenAsc = S.asc.n; mark('ascend' + S.asc.n); }
+        if (S.breach.n > (B.seenBreach || 0)) { B.seenBreach = S.breach.n; mark('breach' + S.breach.n); }
+        const emb = G.emberGain ? G.emberGain() : 0;
+        if (emb >= 3 && B.t - B.lastLayerT > 300) { G.breach(); B.lastLayerT = B.t; shop(); continue; }
+        const ess = G.essenceGain ? G.essenceGain() : 0;
         if (ess >= 3 && B.t - B.lastLayerT > 300) { G.ascend(); B.lastLayerT = B.t; mark('ascend' + S.asc.n); shop(); continue; }
         const gain = G.shardGain();
         if (gain >= 5 && B.t - B.lastLayerT > 300) { const TR = window.__boreTrials; const nextT = S.resets >= 2 && !S.trial && TR ? TR.TRIALS.find(t => !S.trialsDone.includes(t.id)) : null; if (nextT) mark('trial:' + nextT.id); if (S.resets >= 3 && strategy === 'greedy') S.pressureNext = { dense: 1, lean: 1, thin: 1 }; G.depthReset(nextT ? nextT.id : undefined); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
       }
     } catch (e) { B.errors.push(String(e && e.stack || e)); }
-    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events, caches: S.stats.caches || 0, cacheCr: Math.round(S.stats.cacheCr || 0), caroms: S.stats.caroms || 0, items: S.stats.items || 0, finds: S.stats.finds || 0, uniq: S.loot ? Object.keys(S.loot.col).length : 0, boostsGot: S.stats.boostsGot || 0, boostsUsed: S.stats.boostsUsed || 0, dust: S.loot ? S.loot.dust : 0, bestR: S.stats.bestRarity || 0 };
+    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events, caches: S.stats.caches || 0, cacheCr: Math.round(S.stats.cacheCr || 0), caroms: S.stats.caroms || 0, items: S.stats.items || 0, finds: S.stats.finds || 0, uniq: S.loot ? Object.keys(S.loot.col).length : 0, boostsGot: S.stats.boostsGot || 0, boostsUsed: S.stats.boostsUsed || 0, dust: S.loot ? S.loot.dust : 0, bestR: S.stats.bestRarity || 0, asc: S.asc.n, ess: S.asc.essence, breach: S.breach.n, embers: S.breach.embers, marks: S.legacy.marks };
     B.log.push(snap); return snap;
   };
 }

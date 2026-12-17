@@ -560,6 +560,106 @@ const FACES = {
     p.blit(['.w.', 'w.w', '.w.'], { w: A.w }, 14, 14, 'w'); p.set(15, 15, [255, 255, 255], 1);
   },
 
+  rift(p, R, A) {
+    // geode split by a living rift: violet-black rock torn open along a jagged seam, white-hot at
+    // the core, with crystal splinters lifted out of the crack and hanging in the glow beside it
+    const v = p.variant | 0, fx = x => (v & 1 ? 31 - x : x);
+    const O = R.map((c, i) => mul(lerp(c, A.a, 0.22), i < 3 ? 0.8 : 0.92));
+    rock(p, O, SEEDS.crust, { seed: 131, grit: 0.05, crack: 0.8 });
+    // seam centreline: one x per row, a zig-zag of hand-placed kinks (two layouts, mirrored by v&1)
+    const K = v & 4
+      ? [[0, 9], [4, 12], [8, 10], [12, 15], [15, 13], [19, 18], [23, 16], [27, 21], [31, 20]]
+      : [[0, 20], [3, 17], [7, 19], [11, 14], [15, 16], [18, 11], [22, 13], [26, 8], [31, 10]];
+    const cxAt = y => { for (let i = 0; i + 1 < K.length; i++) { const [y0, x0] = K[i], [y1, x1] = K[i + 1]; if (y <= y1) return x0 + (x1 - x0) * (y - y0) / (y1 - y0); } return K[K.length - 1][1]; };
+    // the rift is widest in the middle and pinches shut at both ends
+    const halfW = y => Math.max(0, 2.6 * Math.sin(Math.PI * (y + 0.5) / 32) - 0.35 + ((y * 7) % 3 === 0 ? 0.5 : 0));
+    const dR = (x, y) => Math.abs(fx(x) + 0.5 - cxAt(y)) - halfW(y);
+    const inR = (x, y) => x >= 0 && y >= 0 && x < 32 && y < 32 && dR(x, y) <= 0;
+    // chipped lip: rock along the tear is lit on the side facing the light, shadowed on the other
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const d = dR(x, y); if (d <= 0 || d > 2) continue;
+      const leftSide = fx(x) + 0.5 < cxAt(y);
+      p.set(x, y, d <= 1 ? (leftSide !== !!(v & 1) ? O[0] : lerp(O[4], A.b, 0.35)) : lerp(p.get(x, y), A.a, 0.4));
+    }
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const d = dR(x, y); if (d > 0) continue;
+      p.set(x, y, d < -1.6 ? [255, 246, 255] : d < -0.8 ? A.w : d < -0.2 ? A.d : A.c, 1);
+    }
+    // hairline fractures running off the rift, half of them still lit
+    const H = [[[fx(cxAt(9) | 0), 9], [fx(5), 6], [fx(2), 7]], [[fx(cxAt(22) | 0), 22], [fx(28), 25], [fx(31), 24]], [[fx(cxAt(15) | 0), 15], [fx(24), 13]]];
+    H.forEach((pts, i) => p.poly(pts, i === 2 ? A.b : A.c, i === 2 ? 0 : 1));
+    p.glow(A.c, 0.5, 1, inR);
+    p.glow(A.b, 0.25, 2, inR);
+    // amethyst teeth lining the lips of the tear, pointing into the light (this is a geode, not a bolt)
+    for (let y = 3; y < 30; y += 3) for (const side of [-1, 1]) {
+      const yy = y + (side > 0 ? 1 : 0), e = cxAt(yy) + side * (halfW(yy) + 1.2), x = fx(Math.round(e - 0.5));
+      if (halfW(yy) < 0.8 || inR(x, yy)) continue;
+      p.set(x, yy, A.b); p.set(x, yy - 1, lerp(A.b, O[1], 0.4)); p.set(x - side * (v & 1 ? -1 : 1), yy, A.d, 1);
+    }
+    // floating splinters: small faceted shards beside the seam, tilted, each with a dark gap below
+    const SH = [['..w', '.dc', 'dcb', 'cb.', 'a..'], ['.w.', 'wdc', 'dcb', '.cb', '.a.'], ['w..', 'cd.', 'bcd', '.bc', '..a']];
+    const spots = (v & 2) ? [[4, 3, 0], [24, 4, 2], [5, 24, 1], [25, 22, 0], [14, 27, 2]] : [[6, 2, 1], [22, 6, 0], [3, 15, 2], [26, 17, 1], [10, 26, 0]];
+    const pal = { a: A.a, b: A.b, c: A.c, d: A.d, w: [255, 250, 255] };
+    for (const [sx, sy, k] of spots) {
+      const x = fx(sx) - (v & 1 ? 2 : 0), rows = v & 1 ? flipRows(SH[k]) : SH[k];
+      if (inR(x + 1, sy + 2)) continue;
+      p.blit(rows.map(r => r.replace(/[^.]/g, 'k')), { k: mul(O[0], 0.6) }, x + 1, sy + 1);
+      p.blit(rows, pal, x, sy, 'bcdw');
+    }
+    // motes drifting out of the crack
+    for (const [x, y] of [[cxAt(5) + 3, 5], [cxAt(12) - 4, 12], [cxAt(19) + 4, 19], [cxAt(27) - 3, 27]]) p.set(fx(Math.round(x)), y, A.d, 1);
+  },
+
+  ember(p, R, A) {
+    // charred rock studded with live coals: each nugget glows from a white-yellow heart out through
+    // orange to a dull red rind, flecked with black char; faint seams of heat link them under the crust
+    const v = p.variant | 0, fx = x => (v & 1 ? 31 - x : x), fy = y => (v & 2 ? 31 - y : y);
+    const C = R.map((c, i) => mul(lerp(c, [26, 20, 18], 0.35), 0.75 + i * 0.03));
+    rock(p, C, SEEDS.rubble, { seed: 141, grit: 0.09, crack: 1.1 });
+    const r = rnd(1411 + v * 59);
+    // ash flecks on the char
+    for (let k = 0; k < 9; k++) p.set(Math.floor(r() * 32), Math.floor(r() * 32), lerp(C[4], [150, 140, 130], 0.4));
+    const COALS = v & 4
+      ? [[9, 9, 4.6, 3.8], [22, 7, 3, 2.6], [20, 20, 5.2, 4.2], [6, 24, 3.2, 2.8], [28, 27, 2, 1.8], [13, 16, 1.6, 1.4]]
+      : [[10, 11, 5.2, 4.2], [23, 9, 3.4, 3], [22, 23, 4.4, 3.6], [7, 25, 2.8, 2.4], [27, 17, 1.8, 1.6], [15, 28, 1.8, 1.5]];
+    const coals = COALS.map(([x, y, rx, ry]) => [fx(x), fy(y), rx, ry]);
+    // heat veins first so the coals sit on top of them
+    const hot = lerp(A.a, A.b, 0.5);
+    for (let i = 0; i + 1 < 4; i++) {
+      const [x0, y0] = coals[i], [x1, y1] = coals[i + 1];
+      if (Math.abs(y1 - y0) > 18) continue;
+      const mx = Math.round((x0 + x1) / 2 + (i % 2 ? 3 : -3)), my = Math.round((y0 + y1) / 2);
+      p.poly([[x0 | 0, y0 | 0], [mx, my], [x1 | 0, y1 | 0]], mul(C[0], 0.7));
+      p.poly([[x0 | 0, (y0 | 0) + 1], [mx, my + 1], [x1 | 0, (y1 | 0) + 1]], hot, 1);
+    }
+    // nuggets: lumpy (two overlapping blobs), heat ramp from the centre, char spots on the rind
+    const ramp6 = [A.a, A.b, A.c, lerp(A.c, A.d, 0.6), lift(lerp(A.d, [255, 236, 140], 0.6), 0.3), [255, 252, 220]];
+    const mask = new Uint8Array(32 * 32);
+    coals.forEach(([cx, cy, rx, ry], i) => {
+      const lumps = [[cx, cy, rx, ry], [cx + rx * 0.45 * (i % 2 ? 1 : -1), cy + ry * 0.35, rx * 0.65, ry * 0.7]];
+      for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
+        if (x < 0 || y < 0 || x > 31 || y > 31) continue;
+        let best = 9;
+        for (const [lx, ly, lrx, lry] of lumps) { const nx = (x + 0.5 - lx) / lrx, ny = (y + 0.5 - ly) / lry; best = Math.min(best, Math.sqrt(nx * nx + ny * ny)); }
+        if (best > 1) continue;
+        // heart sits a touch up-left of centre, so the coal reads round and lit
+        const hx = (x + 0.5 - cx + rx * 0.15) / rx, hy = (y + 0.5 - cy + ry * 0.15) / ry, h = Math.sqrt(hx * hx + hy * hy);
+        let k = h < 0.28 ? 5 : h < 0.5 ? 4 : h < 0.7 ? 3 : h < 0.88 ? 2 : 1;
+        if (best > 0.84) k = Math.min(k, 1);
+        if (rx < 2.2) k = Math.min(5, k + 1);
+        // char flecks crusting the rind
+        if (k <= 2 && ((x * 5 + y * 3 + i) % 7 === 0)) { p.set(x, y, mul(C[0], 0.8)); mask[y * 32 + x] = 1; continue; }
+        p.set(x, y, ramp6[k], 1); mask[y * 32 + x] = 1;
+      }
+    });
+    const inC = (x, y) => x >= 0 && y >= 0 && x < 32 && y < 32 && mask[y * 32 + x];
+    p.outline(inC, mul(C[0], 0.55));
+    p.glow(A.c, 0.45, 1, (x, y) => inC(x, y) && p.em(x, y));
+    p.glow(A.a, 0.3, 2, inC);
+    // a couple of loose sparks
+    for (const [x, y] of [[17, 4], [4, 17], [29, 13]]) p.set(fx(x), fy(y), A.d, 1);
+  },
+
   well(p, R, A) {
     // a gravity well: stone collar around a two-armed spiral falling into a white-hot core
     const L = R.map(c => lerp(c, A.c, 0.15));

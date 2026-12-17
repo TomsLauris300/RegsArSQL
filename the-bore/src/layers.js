@@ -9,12 +9,12 @@ import { MineRender } from './mine.js';
 const BOSS_GEO = new THREE.BoxGeometry(1.98, 1.98, 1.98);
 const ACCENT = { stone: 0x9a8e80, ore: 0xff9a2e, crystal: 0x6fe3ff, armor: 0xc9d0d6, tnt: 0xf2e0c0, capsule: 0xfff2a0, lucky: 0x7cff6a, keystone: 0xc8a0ff,
   gold: 0xffd700, mirror: 0xe8f6ff, magma: 0xffb020, ward: 0x9fe8c0, relic: 0xf0e0c0, warden: 0xff3a2a,
-  bumper: 0xffe0f0, prism: 0xffffff, vault: 0xffd700, spore: 0xb8ff6a, void: 0xc8a0ff, well: 0x9a7aff, dirt: 0x8a6a4a, gravel: 0x9a9080, rubble: 0x8a8074 };
+  bumper: 0xffe0f0, prism: 0xffffff, vault: 0xffd700, spore: 0xb8ff6a, void: 0xc8a0ff, well: 0x9a7aff, rift: 0xc07aff, ember: 0xff7a2a, dirt: 0x8a6a4a, gravel: 0x9a9080, rubble: 0x8a8074 };
 const BASE = { ore: 0x6e6155, crystal: 0x3e6b7a, armor: 0x55606a, tnt: 0x8a2a1a, capsule: 0xb08a20, lucky: 0x1e3a22, keystone: 0x4a3e66,
   gold: 0x7a6230, mirror: 0x8aa0b4, magma: 0x5a1a0a, ward: 0x2f5a48, relic: 0x6a5a48, warden: 0x2a1a1a,
-  bumper: 0xd02a78, prism: 0x7aa8c8, vault: 0x4a4038, spore: 0x4a6a2a, void: 0x120a1e, well: 0x1a1230 };
+  bumper: 0xd02a78, prism: 0x7aa8c8, vault: 0x4a4038, spore: 0x4a6a2a, void: 0x120a1e, well: 0x1a1230, rift: 0x1a1030, ember: 0x3a1408 };
 // constant self-light per type (mirrors glint, bumpers glow...): the per-instance emissive rests here
-const BASE_E = { mirror: 0x101820, bumper: 0x30081a, well: 0x1a0a3a, void: 0x14082a, prism: 0x102028 };
+const BASE_E = { rift: 0x1a0830, ember: 0x2a0a00, mirror: 0x101820, bumper: 0x30081a, well: 0x1a0a3a, void: 0x14082a, prism: 0x102028 };
 export const DROP_COLOR = { scrap: 0xb0a490, ore: 0xff9a2e, crystal: 0x6fe3ff, gold: 0xffd700, relic: 0xff6af0 };
 const RARE = ['gold', 'relic', 'lucky', 'capsule', 'crystal', 'keystone'];
 const FILLER = ['dirt', 'gravel', 'rubble'];
@@ -49,6 +49,7 @@ class Layer {
     if (w.capsule) w.capsule *= M.capsuleMul;
     if (w.lucky) w.lucky *= M.capsuleMul;
     if (w.relic) w.relic *= M.fossilMul;
+    if (M.riftW) w.rift = M.riftW; if (M.emberW) w.ember = M.emberW;   // prestige block types (Reforge chart, Ember Forge)
     let seed = (n * 7919 + 13 + S.resets * 104729 + (S.asc?.n || 0) * 7) % 2147483647; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     this.rng = r;
     const boss = isBossLayer(n);
@@ -82,7 +83,7 @@ class Layer {
       if (this.cells[this.idx(row, c, k)]) continue;
       const v = veinAt(row, c, k);
       // the face slice always shows some veins, so every new wall has something worth aiming at
-      const pv = (boss ? 0.55 : 0.1) + 0.8 * v + (k === 0 ? 0.08 : 0);
+      const pv = (boss ? 0.55 : 0.1) + 0.8 * v + (k === 0 ? 0.08 : 0) + (M.veinAdd || 0);
       let type;
       if (r() < pv) { type = pick(w, r()); if (type === 'stone' && r() < 0.35) type = 'rubble'; }
       else {
@@ -276,6 +277,7 @@ export class Layers {
     const G = this.G; const def = BLOCKS[b.type];
     if (b.boss && b.shield > 0) { if (o.show !== false) G.fx.number(this.blockPos(b, new THREE.Vector3()), 0, false, false, b, 'SHIELD'); return false; }
     if (def.armor && !o.pierce && !o.blast && !o.acid) amount *= b.boss ? 0.5 : 0.25;
+    if (b.boss) amount *= G.m.wardenDmg;
     if (!b.ward && !b.filler && this.warded(b)) amount *= 0.5;
     if (b.frozen > 0) amount *= b.frostMul;
     // damage meter: which source did the work (decays in main.tick)
@@ -356,6 +358,7 @@ export class Layers {
         let count = 1; if (G.events?.is('rush')) count *= 2;
         G.drops.spawn(def.drop[0], count, valueScale(L.n) * (o.valueMul || 1) * (G.power.gold > 0 ? 3 : 1), p);
       }
+      if (!o.collapse && G.m.seamChance && Math.random() < G.m.seamChance) this.pending.push({ t: 0.05, fn: () => this.explode(p, 1.4, 6 * hpScale(L.n) * G.m.hpMul, { src: 'Seam charge' }) });
       if (o.collapse) return;
       this.checkCollapse(L); return;
     }
@@ -386,6 +389,8 @@ export class Layers {
     if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8 * G.m.tntRad, 40 * hpScale(L.n) * G.m.tntMul, { tnt: true }) });
     if (def.capsule) G.powerup(p);
     if (def.lucky) G.lucky?.(p, valueScale(L.n) * (o.valueMul || 1));
+    if (def.rift) { S.riftShards = (S.riftShards || 0) + 0.25 * (G.m.riftW / 2); G.fx.sparks(p, 0xc07aff, 18, 6); G.fx.number(p, 0, true, false, null, 'RIFT +SHARDS'); }
+    if (def.ember) { G.drops.spawn('gold', 3, valueScale(L.n) * 5 * (o.valueMul || 1), p); this.pending.push({ t: 0.05, fn: () => this.explode(p, 1.5, 15 * hpScale(L.n), { src: 'Ember burst' }) }); }
     if (def.vault) { S.ware.lens += 3; G.fx.sparks(p, 0xffd700, 20, 7); G.sfx.cash(); }
     if (def.spore) for (const nb of this.blocksInRadius(p, 1.6)) if (!nb.acid && !nb.boss) this.corrode(nb, nb.max * 0.6, 1, false);
     if (b.acid && b.acid.spread) {
@@ -431,6 +436,8 @@ export class Layers {
     let i = 0;
     for (const b of rest) { const k = b; this.pending.push({ t: 0.2 + (i++) * step, fn: () => this.destroy(k, { quiet: i % 3 !== 0, collapse: true }) }); }
     G.fx.collapse?.(L);
+    // The Second Sun (Ember Forge capstone): the collapse erupts into the next face
+    if (G.m.secondSun) this.pending.push({ t: 0.6, fn: () => { const N = this.map.get(L.n + 1); if (N) for (const b of N.blocks) if (!b.dead && b.k === 0 && !b.boss) this.damage(b, b.max * 0.3, { blast: true, show: false, src: 'Second Sun' }); } });
     if (L.ax) G.onAffixBroken?.(L);
     G.onLayerCollapsed(L.n);
   }

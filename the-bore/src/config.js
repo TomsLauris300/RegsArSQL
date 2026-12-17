@@ -53,6 +53,8 @@ export const BLOCKS = {
   vault:    { name: 'Vault',     hp: 70, drop: ['gold', 5, 8], vault: true, armor: true },
   spore:    { name: 'Spore pod', hp: 10, drop: ['ore', 1, 2], spore: true },
   void:     { name: 'Void shard',hp: 16, drop: ['crystal', 3, 5], void: true },
+  rift:     { name: 'Rift geode', hp: 28, drop: ['crystal', 3, 5], rift: true },
+  ember:    { name: 'Ember ore',  hp: 20, drop: ['gold', 2, 3], ember: true },
   well:     { name: 'Gravity well', hp: 22, drop: ['crystal', 2, 4], well: true },
   warden:   { name: 'WARDEN',    hp: 900, drop: ['gold', 10, 14], boss: true, armor: true },
 };
@@ -79,6 +81,8 @@ export const BLOCK_INFO = {
   spore: 'Bursts into acid that eats its neighbours',
   void: 'Swallows any ball that touches it. Drops rich crystal',
   well: 'Bends passing balls toward it: curve shots around armor. Drops crystal',
+  rift: 'Rift geode (Reforge chart): each one adds Core shards to your next Depth Reset',
+  ember: 'Ember ore (Ember Forge): bursts into fire and pays 5x gold',
   warden: 'Boss every 10 layers. Armored core, rebuilds its shell at 66% and 33%. First kill gives a Core shard',
 };
 
@@ -272,6 +276,10 @@ export const PERKS = [
   { id: 'offline', name: 'Night shift',    base: 2, growth: 1.8, max: 10, desc: l => `Earn ${10 + 8 * l}% of your rate while away, up to ${2 + 2 * l} h` },
   { id: 'luck',    name: 'Lucky strata',   base: 2, growth: 1.7, max: 15, desc: l => `+${6 * l}% rare block chance` },
   { id: 'crew',    name: 'Veteran crew',   base: 6, growth: 2.5, max: 3,  desc: l => `Start runs with ${l} drone${l === 1 ? '' : 's'}` },
+  // mechanics, not multipliers: how the bore eats the rock
+  { id: 'tunnel',  name: 'Tunneler',       base: 2, growth: 1.8, max: 6,  desc: l => `Balls chew through ${2 + l} filler blocks per bounce (from 2)` },
+  { id: 'veinsight', name: 'Vein Sight',   base: 3, growth: 2.0, max: 5,  desc: l => `Veins run ${6 * l}% thicker: more ore, crystal and gold, less filler` },
+  { id: 'seams',   name: 'Seam Charges',   base: 3, growth: 1.9, max: 5,  desc: l => `${2 * l}% of broken filler sets off a small blast` },
 ];
 export function seedMoney(l) { return l ? 100 * Math.pow(2.2, l) : 0; }
 export function perkCost(p, l) { return Math.round(p.base * Math.pow(p.growth, l)); }

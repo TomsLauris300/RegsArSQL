@@ -140,7 +140,7 @@ body .ov .card button.rn.rn{min-height:0}.rn{position:absolute;display:grid;alig
 .up.uc{gap:3px;padding:8px 10px}.up.uc .t{font-size:20px}.up.uc .lv{font-size:15px;color:#a8977c}
 .up.uc .pip{height:4px;background:#2a231a}.up.uc .pip i{display:block;height:100%;background:#8a6a3a}
 .up.uc .d{min-height:0;font-size:16px;color:#e8d9c0;line-height:1.2}.up.uc .nx{display:block;font-size:14px;color:#9fcf8a}
-.up.uc .c{margin-top:auto;gap:6px;flex-wrap:nowrap}.up.uc .buy{flex:1;display:flex;gap:8px;justify-content:center;align-items:center}.up.uc .buy .cost{color:inherit}.up.uc .mx{flex:none;padding:8px 10px;font-size:15px}
+.up.uc .c{margin-top:auto;gap:6px;flex-wrap:nowrap}.up.uc .buy{flex:1;display:flex;gap:8px;justify-content:center;align-items:center}.up.uc .buy .cost{color:inherit}.up.uc .mx{flex:none;padding:8px 10px;font-size:15px;min-width:46px}
 .up.uc.can{border-color:#6a5020}.up.uc.can .buy{border-color:var(--acc);background:#2e2210;color:#ffe2a8}.up.uc.can .pip i{background:var(--acc)}
 .up.uc.maxd{opacity:.6}
 .sech{font-weight:400;font-size:16px;letter-spacing:3px;color:#c9b0ff;margin:4px 0 6px}.sech+.grid{margin-bottom:12px}
@@ -171,28 +171,97 @@ body .ov .card button.rn.rn{min-height:0}.rn{position:absolute;display:grid;alig
 #reveal .rk{font-size:13px;letter-spacing:3px;color:#ffd25a}#reveal b{display:block;font-weight:400;font-size:30px;color:#fff2d8;line-height:1}#reveal p{margin:2px 0 0;font-size:16px;color:#d8c8a8}
 @keyframes rvl{0%{opacity:0;transform:translate(-50%,-14px) scale(1.15)}8%{opacity:1;transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0}}
 body.touch #reveal{top:20%}
+/* ---- decluttered HUD: slim chips that expand on tap (or [I]) ---- */
+.dd{pointer-events:auto;cursor:pointer}
+.dd .more{display:none}.dd.open .more{display:grid}
+.chev{display:inline-block;flex:none;width:0;height:0;border:6px solid transparent;border-top-color:var(--mute);margin-top:6px;font-style:normal}
+.dd.open .chev{transform:rotate(180deg);margin-top:-6px}
+.lc{gap:4px}
+#depthP{padding:3px 8px 3px 6px;border-left:5px solid var(--sc,#ffb347)}
+#depthP .lrow{display:flex;align-items:center;gap:7px;justify-content:flex-start}
+#depthP #layer{font-size:24px;line-height:1;color:var(--sc,var(--ink))}
+#depthP .lrow .bar{flex:1;margin:0;height:9px;border:1px solid #000}#depthP .lrow .bar i{height:100%}
+#integP{font-size:17px;min-width:36px;text-align:right;color:var(--ink)}
+#richDot{display:none;width:10px;height:10px;flex:none;background:#ffd700;transform:rotate(45deg);box-shadow:0 0 6px #ffd700}#richDot.on{display:block}
+#depthP .more{gap:1px;margin-top:3px}#depthP #stratum{color:var(--sc,var(--mute));font-size:15px}#depthP #depth{font-size:14px}
+#depthP #richT{margin-top:3px;font-size:14px}
+#quest{padding:4px 8px 5px}
+#quest .qline{display:flex;gap:6px;align-items:flex-start;font-size:17px;line-height:1.15}
+#qS{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#qS em{font-style:normal;color:#c9b0ff;margin-left:4px}
+#quest .bar{height:4px;margin-top:3px}
+#quest{display:grid;align-content:center;position:relative}#quest .qline{order:0}#quest .more{order:1;gap:2px;margin-top:0;padding-right:16px}#quest .bar{order:2}#quest.open .qline #qS{display:none}#quest.open .qline{position:absolute;right:8px;top:6px}
+#quest #goal{margin-top:3px}
+#hud #quest.open #dayT,#hud #quest.open #passT{display:block!important}#dayT:empty,#passT:empty{display:none!important}
+#hint{font-size:16px;line-height:1.15;color:#ffe2a8;background:rgba(12,10,8,.72);padding:2px 8px;border-left:3px solid var(--acc);opacity:0;transition:opacity .6s;max-width:100%}
+#hint span{color:var(--acc)}#hint.on{opacity:1}#hint:empty{display:none}
+#purse{display:grid;gap:4px;justify-items:end}
+.sackr .chev{margin-left:2px;align-self:center;margin-top:4px}#purse.open .sackr .chev{margin-top:-4px}
+#stockD{display:none;gap:4px;justify-items:end}#stockD.open{display:grid}
+#stockE{color:var(--mute);font-size:15px}
+#stockD .row.mini{font-size:15px}
+.fus{max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tgt span{display:block;max-width:300px;white-space:normal}
+body.touch #tgt span{display:none}
+/* touch: every HUD tap target >= 44 real px (the HUD is zoomed .74 / .85) */
+body.touch #depthP,body.touch #quest{min-height:60px;display:grid;align-content:center}
+body.touch #purse{min-height:60px}
+body.touch #xp{padding:30px 0 10px}body.touch #toasts{bottom:158px}
+body.touch #prompt{padding:16px 16px;font-size:22px}
+body.touch .slot{width:64px;height:62px;min-height:0}
+body.touch .lc{width:236px}
+#touch .trow .tb{height:44px!important}
+/* workshop: terse cards, details on tap, collapsible sections */
+.up.tcard{cursor:pointer}.up.tcard .t>span:first-child::after{content:' \25BE';color:#8a7a62;font-size:14px}.up.tcard.open .t>span:first-child::after{content:' \25B4'}
+body.touch .up.tcard .d,body.touch .up.tcard .ex{display:none}body.touch .up.tcard.open .d,body.touch .up.tcard.open .ex{display:block}
+body:not(.touch) .up.tcard .t>span:first-child::after{content:''}
+details.sec{margin:6px 0 4px}details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border:2px solid #3a2f22;background:#14110d;color:var(--acc);font-size:22px;letter-spacing:1px}
+details.sec>summary::-webkit-details-marker{display:none}details.sec>summary::after{content:'\25BE';margin-left:auto;color:var(--mute)}details.sec[open]>summary::after{content:'\25B4'}
+details.sec>summary h2,details.sec>summary h3{font-size:22px;margin:0!important;color:inherit;font-weight:400;letter-spacing:inherit}
+details.sec[open]>summary{margin-bottom:6px;border-color:var(--line)}
+details.inf{margin:0 0 8px}details.inf>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:2px 12px;border:2px solid #3a2f22;border-radius:22px;color:var(--mute);font-size:16px}details.inf>summary::-webkit-details-marker{display:none}
+details.inf>summary b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid var(--ice);color:var(--ice);font-weight:400;font-size:16px}
+details.inf[open]>summary{border-color:var(--line)}details.inf p{margin:6px 0 0!important}
+#shop .top{flex-wrap:nowrap}#shop .top .wallet{flex:1;justify-content:flex-end;align-items:center}
+body.touch #shop .top h2{font-size:28px}body.touch #shop .top{gap:10px}body.touch .wallet{gap:10px;font-size:18px}
+body.touch .up.uc .nx{display:none}body.touch .up.uc.open .nx{display:block}
+body.touch .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+body.touch .up.uc .mx{min-width:60px}
+body.touch .ov .card .up.tcard .c button{min-height:56px}body.touch .up.tcard{gap:4px}body.touch .up.tcard .t{font-size:20px}
 @media(max-width:700px){h1{font-size:64px}.lc{width:200px}.slot{width:64px;font-size:14px}.fus{display:none}}
 </style>
 </head>
 <body>
 <div id="hud" class="off">
   <div class="lc">
-  <div class="tl p" id="depthP">
-    <div class="lrow"><span class="big" id="layer">LAYER 1</span><span class="k" id="stratum">THE QUARRY</span></div>
-    <span class="k" id="depth" style="display:none"></span>
-    <div class="bar"><i id="integ"></i></div>
-    <span class="k" id="integT"></span>
-    <div id="richT" style="display:none">RICH VEIN: this wall is loaded</div>
+  <div class="tl p dd" id="depthP" title="Layer details [I]">
+    <div class="lrow"><span class="big" id="layer">L1</span><div class="bar"><i id="integ"></i></div><span id="integP">100%</span><i class="rv" id="richDot"></i><i class="chev"></i></div>
+    <div class="more">
+      <span class="k" id="stratum">THE QUARRY</span>
+      <span class="k" id="depth"></span>
+      <span class="k" id="integT"></span>
+      <div id="richT" style="display:none">RICH VEIN: this wall is loaded</div>
+    </div>
   </div>
-  <div id="quest" class="p"><div class="qh"><span id="qN">ORDER 1</span><span id="qR"></span></div><div id="qT"></div><div class="bar"><i id="qFill"></i></div><div id="goal"></div><div id="dayT"></div><div id="passT"></div></div>
+  <div id="quest" class="p dd" title="Order details [I]">
+    <div class="qline"><span id="qS"></span><i class="chev"></i></div>
+    <div class="bar"><i id="qFill"></i></div>
+    <div class="more"><div class="qh"><span id="qN">ORDER 1</span><span id="qR"></span></div><div id="qT"></div><div id="goal"></div><div id="dayT"></div><div id="passT"></div></div>
+  </div>
+  <div id="hint"></div>
   <div class="chips"><div id="power" class="p"></div><div id="evT" class="p" style="display:none"><b id="evN"></b><div class="bar"><i id="evFill"></i></div></div><div id="resT" class="p" style="display:none"></div></div>
   </div>
   <div class="tr">
-    <div class="row p money"><span class="k" data-ico="cr">CREDITS</span><b id="cr">0</b></div>
-    <div class="row p sackr"><span class="k">SACK</span><b id="sack">0/30</b></div>
-    <div class="row p mini" id="carryRow" style="display:none"><span data-ico="scrap"></span><b id="cScrap">0</b><span data-ico="ore"></span><b id="cOre">0</b><span data-ico="crystal"></span><b id="cCrys">0</b><span data-ico="gold"></span><b id="cGold">0</b></div>
-    <div class="row p" id="relicRow" style="display:none"><span class="k" id="relics"></span></div>
-    <div class="row p mini" id="wareRow" style="display:none"><span class="k">STOCK</span><b id="ware" style="min-width:0">-</b></div>
+    <div id="purse" class="dd" title="Stock [I]">
+      <div class="row p money"><span class="k" data-ico="cr">CREDITS</span><b id="cr">0</b></div>
+      <div class="row p sackr"><span class="k">SACK</span><b id="sack">0/30</b><i class="chev"></i></div>
+    </div>
+    <div id="stockD">
+      <div class="row p mini" id="carryRow" style="display:none"><span data-ico="scrap"></span><b id="cScrap">0</b><span data-ico="ore"></span><b id="cOre">0</b><span data-ico="crystal"></span><b id="cCrys">0</b><span data-ico="gold"></span><b id="cGold">0</b></div>
+      <div class="row p mini" id="wareRow" style="display:none"><span class="k">STOCK</span><b id="ware" style="min-width:0">-</b></div>
+      <div class="row p mini" id="relicRow" style="display:none"><span class="k" id="relics"></span></div>
+      <div class="row p mini" id="boonT" style="display:none;color:#c07aff"></div>
+      <div class="row p mini" id="stockE">nothing carried</div>
+    </div>
   </div>
   <div id="cross"></div>
   <div id="tgt" style="display:none"></div>
@@ -209,7 +278,6 @@ body.touch #reveal{top:20%}
     <div class="fus p" id="fusion">No fusion</div>
     <div class="abil p" id="abF"></div>
     <div class="abil p" id="abR"></div>
-    <div class="fus p" id="boonT" style="display:none;color:#c07aff"></div>
     <div class="fus p" id="cacheT" style="display:none;color:#ffb020;cursor:pointer;pointer-events:auto"></div>
   </div>
   <div id="xp"><span id="xpT">LV 0</span><div class="bar"><i id="xpFill"></i></div></div>
@@ -269,8 +337,7 @@ body.touch #reveal{top:20%}
 </div></div>
 
 <div class="ov" id="shop"><div class="card p">
-  <div class="top"><h2 id="shopTitle">WORKSHOP</h2><button id="bClose">Close (Tab)</button></div>
-  <div class="wallet" id="wallet"></div>
+  <div class="top"><h2 id="shopTitle">WORKSHOP</h2><div class="wallet" id="wallet"></div><button id="bClose">Close (Tab)</button></div>
   <div class="tabs" id="tabs"></div>
   <div id="shopBody"></div>
 </div></div>

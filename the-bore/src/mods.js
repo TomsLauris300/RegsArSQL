@@ -13,6 +13,7 @@ import { BOONS } from './boons.js';
 import { PRESSURES, pressureBonus } from './pressure.js';
 import { applyLoot } from './items.js';
 import { CACHE_LUCK } from './caches.js';
+import { applyPrestige } from './prestige.js';
 
 export function achPoints(S) { let p = 0; for (const a of ACHIEVEMENTS) if (S.ach.includes(a.id)) p += a.pts; return p; }
 
@@ -26,12 +27,17 @@ export function computeMods(S) {
     companions: [], compSlots: 1, deadeye: false, motherlode: false, overseer: false, chute: false, autochute: false, foreman: false,
     turretAI: false, talentBonus: false, relicDouble: false, boonChoices: 0, wardenRegen: 1, boonLuck: 1, boonRerolls: 1, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, lootLuck: 1, boostTime: 1, dustMul: 1, cacheLuck: 1, rarLuck: 1, hourglass: 0, abilityCd: 1, barrageAdd: 0, chargeTime: 1.1, chargeDmg: 1, chargePierce: 0, hpMul: 1, loneBall: false, noCrew: false, noRico: false, timeLimit: 0,
   };
+  Object.assign(m, { burrow: 0, essMul: 1, emberMul: 1, offlineCapAdd: 0, twinBore: 0, autoAsc: 0, autoReset: 0, rekindle: 0, emberW: 0, riftW: 0,
+    wardenDmg: 1, wardenCaches: 0, secondSun: false, headUps: 0, veinAdd: 0, seamChance: 0, voidOrb: 0, shardForge: 0 });
   const P = S.perks, U = S.up;
   // prestige perks
   m.dmgMul *= 1 + 0.25 * P.might; m.valueMul *= 1 + 0.2 * P.greed; m.rateMul *= 1 + 0.08 * P.haste;
   m.discount += 0.04 * P.thrift; m.rareMul *= 1 + 0.06 * P.luck;
+  m.burrow += P.tunnel || 0; m.veinAdd += 0.06 * (P.veinsight || 0); m.seamChance += 0.02 * (P.seams || 0);
   // ascension (permanent)
   for (const u of ASC_UPS) { const l = S.asc.up[u.id] || 0; if (l) u.eff(m, l); }
+  // Core Breach (Ember Forge) and Legacy Marks: permanent
+  applyPrestige(S, m);
   // trials: permanent rewards, plus the active trial's restriction
   for (const t of TRIALS) if ((S.trialsDone || []).includes(t.id)) t.perm(m);
   if (S.trial) trialById(S.trial.id)?.restrict(m);
