@@ -8,12 +8,12 @@ import { lambert, basic } from './ps1.js';
 const box = (g, w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
 
 export class Companions {
-  constructor(G) { this.G = G; this.list = []; this.v = new THREE.Vector3(); this.v2 = new THREE.Vector3(); }
+  constructor(G) { this.G = G; this.list = []; this.v = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3(); }
 
   sync() {
     const G = this.G, S = G.S;
     const want = S.comp.active.filter(id => (S.comp.lv[id] || 0) > 0 && G.m.companions.includes(id));
-    for (const c of this.list.slice()) if (!want.includes(c.id)) { G.scene.remove(c.g); this.list.splice(this.list.indexOf(c), 1); if (c.carry) for (const d of c.carry) d.claimed = null; }
+    for (const c of this.list.slice()) if (!want.includes(c.id)) { G.scene.remove(c.g); this.list.splice(this.list.indexOf(c), 1); this.release(c); }
     for (const id of want) if (!this.list.find(c => c.id === id)) this.list.push(this.make(id));
   }
 
@@ -50,12 +50,20 @@ export class Companions {
     return c;
   }
 
+  // a companion leaving must let go of what it holds: a claimed drop, or a hauled load
+  release(c) {
+    const S = this.G.S;
+    if (c.target) { c.target.claimed = null; c.target = null; }
+    if (c.cargo) { S.queue.ore += c.cargo.ore; S.queue.crystal += c.cargo.crystal; S.queue.gold += c.cargo.gold; S.ware.scrap += c.cargo.scrap; c.cargo = { scrap: 0, ore: 0, crystal: 0, gold: 0 }; }
+  }
+
   level(id) { return this.G.S.comp.lv[id] || 0; }
 
   // Move toward goal, routing through the tunnel mouth when crossing between camp and tunnel.
   moveTo(c, goal, speed, dt, fly) {
     const p = c.g.position, v = this.v;
     let tgt = goal;
+    if (goal.z < 0) { goal = this.v3.copy(goal); goal.x = Math.max(-TUN.halfW + 0.4, Math.min(TUN.halfW - 0.4, goal.x)); goal.y = Math.min(TUN.h - 0.4, goal.y); tgt = goal; }
     if ((p.z > 0.3) !== (goal.z > 0.3) && (Math.abs(p.x) > 3.2 || p.y > 5)) tgt = this.v2.set(Math.max(-2.5, Math.min(2.5, p.x)), fly ? Math.min(p.y, 4) : 0, p.z > 0.3 ? 1.5 : -1);
     v.copy(tgt).sub(p); if (!fly) v.y = 0;
     const d = v.length();
@@ -119,11 +127,12 @@ export class Companions {
           if (!G.drops.carryFull()) {
             let best = null, bd = range * range;
             for (const d of G.drops.list) { if (d.claimed || d.magnet || d.age < 0.5) continue; const dd = d.m.position.distanceToSquared(pl.pos); if (dd < bd) { bd = dd; best = d; } }
-            if (best) { best.claimed = c; c.target = best; c.state = 'fetch'; }
+            if (best) { best.claimed = c; c.target = best; c.state = 'fetch'; c.fetchT = 0; }
           }
         } else if (c.state === 'fetch') {
           const d = c.target;
           if (!d || !G.drops.list.includes(d)) { c.state = 'follow'; continue; }
+          c.fetchT += dt; if (c.fetchT > 5) { d.claimed = null; c.target = null; c.state = 'follow'; continue; }
           if (this.moveTo(c, d.m.position.clone().add(new THREE.Vector3(0, 0.3, 0)), speed, dt, true)) c.state = 'return';
         } else if (c.state === 'return') {
           const d = c.target;
@@ -131,7 +140,7 @@ export class Companions {
           d.m.position.copy(p).add(new THREE.Vector3(0, -0.3, 0));
           if (this.moveTo(c, pl.chest().clone(), speed, dt, true)) {
             if (G.drops.carryFull()) d.claimed = null; else G.drops.collect(d);
-            if (Math.random() < 0.03 + 0.01 * l) { S.carry.gold += 1; S.carryN++; G.ui.toast('Magpie found a gold nugget'); }
+            if (!G.drops.carryFull() && Math.random() < 0.03 + 0.01 * l) { S.carry.gold += 1; S.carryN++; G.ui.toast('Magpie found a gold nugget'); }
             c.state = 'follow'; c.target = null;
           }
         }
@@ -156,5 +165,5 @@ export class Companions {
     }
   }
 
-  reset() { for (const c of this.list) this.G.scene.remove(c.g); this.list.length = 0; }
+  reset() { for (const c of this.list) { this.G.scene.remove(c.g); this.release(c); } this.list.length = 0; }
 }

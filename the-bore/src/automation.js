@@ -7,7 +7,7 @@ import { lambert, basic } from './ps1.js';
 export function priceOf(G, k) { return PRICES[k] * G.S.market[k] * G.m.valueMul; }
 
 // Sell one good (or all goods when k is null). Selling a lot at once dents the market price.
-export function sell(G, k, minMul = 0) {
+export function sell(G, k, minMul = 0, auto = false) {
   const S = G.S; let total = 0;
   for (const g of k ? [k] : GOODS) {
     const n = Math.floor(S.ware[g]); if (n <= 0 || S.market[g] < minMul) continue;
@@ -16,7 +16,7 @@ export function sell(G, k, minMul = 0) {
     S.market[g] = Math.max(0.5, S.market[g] - Math.min(0.25, value / (2000 * Math.pow(1.1, S.maxLayer))));
   }
   total = Math.floor(total);
-  if (total > 0) { S.credits += total; S.stats.earned += total; G.earned(total); }
+  if (total > 0) { S.credits += total; S.stats.earned += total; S.stats.sold = (S.stats.sold || 0) + 1; G.earned(total, auto); }
   return total;
 }
 export function sellAll(G) { return sell(G, null); }
@@ -31,7 +31,7 @@ export function tickMarket(S, dt) {
 
 export class Automation {
   constructor(G) {
-    this.G = G; this.drones = []; this.turrets = []; this.sellT = 0; this.v = new THREE.Vector3();
+    this.G = G; this.drones = []; this.turrets = []; this.sellT = 0; this.v = new THREE.Vector3(); this.v2 = new THREE.Vector3();
     this.home = new THREE.Vector3(6.0, 2.6, 7.6);
     this.mouth = new THREE.Vector3(0, 3.6, -0.5);
   }
@@ -39,6 +39,10 @@ export class Automation {
   sync() {
     const G = this.G, S = G.S;
     while (this.drones.length < G.m.drones) this.drones.push(this.makeDrone());
+    while (this.drones.length > G.m.drones) {
+      const d = this.drones.pop(); G.scene.remove(d.g); if (d.target) d.target.claimed = null;
+      S.queue.ore += d.cargo.ore; S.queue.crystal += d.cargo.crystal; S.queue.gold += d.cargo.gold; S.ware.scrap += d.cargo.scrap;
+    }
     while (this.turrets.length < G.m.turrets) this.turrets.push(this.makeTurret(this.turrets.length));
     this.placeTurrets(true);
   }
@@ -68,9 +72,10 @@ export class Automation {
 
   placeTurrets(snap) {
     const z = layerZ(this.G.S.layer) + 6.5;
-    const xs = [-3.0, 3.0, -1.9, 1.9];
+    const xs = [-3.0, 3.0, -1.9, 1.9, -3.0, 3.0, 0], zs = [0, 0, 1.6, 1.6, 3.2, 3.2, 3.6];
     for (const t of this.turrets) {
-      const target = new THREE.Vector3(xs[t.i], 0, z + (t.i >= 2 ? 1.6 : 0));
+      const k = t.i % xs.length;
+      const target = new THREE.Vector3(xs[k], 0, z + zs[k]);
       if (snap) t.g.position.copy(target); else t.g.position.lerp(target, 0.05);
       t.dest = target;
     }
@@ -90,7 +95,7 @@ export class Automation {
     const fl = G.world.furnace.material.color; const pulse = busy ? 0.7 + 0.3 * Math.sin(performance.now() / 120) : 0.25; fl.setRGB(1 * pulse, 0.48 * pulse, 0.1 * pulse);
     const q = Math.min(1, (S.queue.ore + S.queue.crystal + S.queue.gold) / 60); G.world.tankGauge.scale.y = Math.max(0.05, q); G.world.tankGauge.position.y = 0.7 + 0.8 * Math.max(0.05, q);
     // auto sell
-    if (S.up.autosell) { this.sellT -= dt; if (this.sellT <= 0) { this.sellT = 4; const got = sell(G, null, [0, 0, 1.0, 1.2][S.up.autosell]); if (got > 0 && S.tutorial === 3) S.tutorial = 4; } }
+    if (S.up.autosell) { this.sellT -= dt; if (this.sellT <= 0) { this.sellT = 4; const got = sell(G, null, [0, 0, 1.0, 1.2][S.up.autosell], true); if (got > 0 && S.tutorial === 3) S.tutorial = 4; } }
     // drones
     const dSpeed = G.m.droneSpeed, cap = G.m.droneCap;
     for (const d of this.drones) {
@@ -99,11 +104,12 @@ export class Automation {
       if (d.state === 'seek') {
         let best = null, bd = 1e9;
         for (const it of G.drops.list) { if (it.claimed || it.magnet || it.age < 0.6) continue; const dd = it.m.position.distanceToSquared(p); if (dd < bd) { bd = dd; best = it; } }
-        if (best) { best.claimed = d; d.target = best; d.state = 'fly'; d.path = p.z > 0 && best.m.position.z < 0 ? [this.mouth.clone()] : []; }
+        if (best) { best.claimed = d; d.target = best; d.state = 'fly'; d.flyT = 0; d.path = p.z > 0 && best.m.position.z < 0 ? [this.mouth.clone()] : []; }
         else if (d.n > 0) this.goHome(d);
         else { this.v.copy(this.home); this.v.y += Math.sin(performance.now() / 700 + d.g.id) * 0.3; this.moveTo(d, this.v, dSpeed * 0.4, dt); }
       } else if (d.state === 'fly') {
         const t = d.target; if (!t || !G.drops.list.includes(t)) { d.state = 'seek'; continue; }
+        d.flyT = (d.flyT || 0) + dt; if (d.flyT > 8) { t.claimed = null; d.target = null; d.state = 'seek'; continue; }
         const goal = d.path[0] || this.v.copy(t.m.position).add({ x: 0, y: 0.45, z: 0 });
         if (this.moveTo(d, goal, dSpeed, dt)) {
           if (d.path.length) d.path.shift();
@@ -150,7 +156,9 @@ export class Automation {
 
   goHome(d) { d.state = 'home'; d.path = d.g.position.z < 0 ? [this.mouth.clone()] : []; }
   moveTo(d, goal, speed, dt) {
-    const p = d.g.position; this.v.copy(goal).sub(p); const dist = this.v.length();
+    const p = d.g.position;
+    if (goal.z < 0) { goal = this.v2.copy(goal); goal.x = Math.max(-TUN.halfW + 0.5, Math.min(TUN.halfW - 0.5, goal.x)); goal.y = Math.min(TUN.h - 0.4, goal.y); }
+    this.v.copy(goal).sub(p); const dist = this.v.length();
     if (dist < 0.25) return true;
     p.addScaledVector(this.v.normalize(), Math.min(dist, speed * dt));
     if (p.z < 0) { p.x = Math.max(-TUN.halfW + 0.5, Math.min(TUN.halfW - 0.5, p.x)); p.y = Math.min(TUN.h - 0.4, p.y); }

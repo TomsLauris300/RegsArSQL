@@ -5,6 +5,7 @@ import {
   carryCap, refineRate, turretInterval, turretDmg, TUN,
 } from './config.js';
 import { TALENTS, RESEARCH, RELICS, ACHIEVEMENTS, relicLevel } from './meta.js';
+import { ASC_UPS } from './ascend.js';
 
 export function achPoints(S) { let p = 0; for (const a of ACHIEVEMENTS) if (S.ach.includes(a.id)) p += a.pts; return p; }
 
@@ -14,14 +15,16 @@ export function computeMods(S) {
     blastRadMul: 1, chainDmgMul: 1, tntMul: 1, tntRad: 1, splashAdd: 0, collapseLoot: 0, armorMul: 1, elemMul: 1, explodeChance: 0,
     carryAdd: 0, magnetMul: 1, valueMul: 1, capsuleMul: 1, dropMul: 1, xpMul: 1, goldChance: 0, rareMul: 1, fossilMul: 1, powerMul: 1,
     refineMul: 1, yieldAdd: 0, droneSpeedMul: 1, droneCargoMul: 1, droneAdd: 0, droneMaxAdd: 0, turretRateMul: 1, turretDmgMul: 1, turretMaxAdd: 0,
-    discount: 0, comboTime: 1, comboMul: 1, collapseAt: TUN.collapseAt, fusionLvl: 3, labSpeed: 1, offlineMul: 1, shardMul: 1,
+    discount: 0, eventRate: 1, gremlinLuck: 1, comboTime: 1, comboMul: 1, collapseAt: TUN.collapseAt, fusionLvl: 3, labSpeed: 1, offlineMul: 1, shardMul: 1,
     companions: [], compSlots: 1, deadeye: false, motherlode: false, overseer: false, chute: false, autochute: false, foreman: false,
-    turretAI: false, talentBonus: false, relicDouble: false,
+    turretAI: false, talentBonus: false, relicDouble: false, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0,
   };
   const P = S.perks, U = S.up;
   // prestige perks
   m.dmgMul *= 1 + 0.25 * P.might; m.valueMul *= 1 + 0.2 * P.greed; m.rateMul *= 1 + 0.08 * P.haste;
   m.discount += 0.04 * P.thrift; m.rareMul *= 1 + 0.06 * P.luck;
+  // ascension (permanent)
+  for (const u of ASC_UPS) { const l = S.asc.up[u.id] || 0; if (l) u.eff(m, l); }
   // talents (per run)
   for (const t of TALENTS) { const r = S.talents[t.id] || 0; if (r) t.eff(m, r); }
   // research (permanent)

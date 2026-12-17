@@ -166,6 +166,14 @@ export class Balls {
         }
       }
     }
+    // event targets (the vault gremlin): moving boxes, swept like blocks
+    const ev = G.events;
+    if (ev && ev.targets.length) for (const tg of ev.targets) {
+      const h = tg.h, cx = tg.x, cy = tg.y, cz = tg.z;
+      if (this.rayBox(p, v, T, r, cx - h, cy - h, cz - h, cx + h, cy + h, cz + h, tmp) && tmp.t < best.t) {
+        best.t = tmp.t; best.axis = tmp.axis; best.sign = tmp.sign; best.kind = 'target'; best.tg = tg; best.inside = tmp.inside; best.face = tmp.face;
+      }
+    }
     return best.t <= T ? best : null;
   }
 
@@ -262,9 +270,30 @@ export class Balls {
       if (h.axis === 2 && h.sign > 0 && b.pos.z < (this.G.fieldZ ?? -BIG) + 1) this.G.world.fieldHit(b.pos);
       this.onWall(b, h); return;
     }
+    if (h.kind === 'target') {
+      h.tg.onHit(b);
+      this.reflect(b, h.axis, h.sign); b.ignore.clear(); return;
+    }
     const blk = h.blk;
     const killed = this.hit(b, blk, h);
     if (!b.alive) return;
+    if (blk.void && !b.rail && !b.fus.voidwalk) {
+      G.fx.sparks(b.pos, 0x9a7aff, 10, 3); G.sfx.fizzle?.(); this.kill(b, false); return;  // the void swallows the ball
+    }
+    if (blk.prism && !b.mini && !blk.dead) {
+      const nrm = this.v2.set(0, 0, 0); nrm[AX[h.axis]] = h.sign;
+      for (let i = 0; i < 2; i++) {
+        const d = b.vel.clone().normalize(); d[AX[h.axis]] = Math.abs(d[AX[h.axis]]) * h.sign;
+        d.x += (Math.random() - 0.5) * 1.2; d.y += (Math.random() - 0.5) * 1.2; d.normalize();
+        this.spawn(b.pos.clone().addScaledVector(nrm, 0.2), d, { mini: true, owner: b.owner, dmgAbs: 0.5 * b.dmg, speedMul: 0.9, recipe: { mods: b.mods, fus: b.fus }, color: 0xffffff });
+      }
+    }
+    if (blk.bumper && !blk.dead) {
+      this.reflect(b, h.axis, h.sign);
+      b.speedMul = Math.min(2.5, b.speedMul * 1.25); b.vel.setLength(b.baseSpeed * b.speedMul);
+      b.ricoMul += 0.35; G.sfx.bounce(b.wallHits + 3, false); G.fx.sparks(b.pos, 0xff4fa0, 6, 5);
+      blk.wob = 1; return;                       // bumpers refund the bounce
+    }
     if (blk.mirror && !blk.dead) {
       this.reflect(b, h.axis, h.sign);
       b.ricoMul += 0.25; G.sfx.mirror();
@@ -274,7 +303,7 @@ export class Balls {
     if (b.rail) pass = true;
     else if (b.pierce > 0) { b.pierce--; pass = true; }
     else if (killed && Math.random() < G.m.overpen) { pass = true; G.fx.sparks(b.pos, 0xffffff, 4, 6); }
-    if (pass) { b.ignore.add(blk); return; }
+    if (pass) { b.ignore.add(blk); if (b.fus.voidwalk) this.seekFrom(b); return; }
     this.reflect(b, h.axis, h.sign);
     this.spend(b);
   }
@@ -335,7 +364,9 @@ export class Balls {
     const o = { pierce: !!m.pierce || b.rail, crit, drillBonus, midas, valueMul: 1 + 0.1 * (m.midas || 0), dir: b.vel, bank: b.wallHits > 0 };
     // frost applies before the damage so the opening hit already benefits
     if (m.frost) L.freeze(blk, 2 + 0.5 * m.frost, 1 + (0.2 + 0.1 * m.frost) * M.elemMul);
-    const killed = L.damage(blk, dmg, o);
+    let killed = L.damage(blk, dmg, o);
+    if (f.pinball) b.ricoMul += M.rico;
+    if (!killed && f.avalanche && blk.frozen > 0 && !blk.boss && blk.hp < blk.max * 0.3) { G.fx.sparks(cp, 0xdff4ff, 14, 6); L.destroy(blk, o); killed = true; }
     if (killed && b.wallHits > 0 && b.owner === 'player') { b.bankKills++; G.contractEvent('bank', b.bankKills); if (b.bankKills > (S.stats.bestBank || 0)) S.stats.bestBank = b.bankKills; }
     // Impact shock: splash to the four touching blocks
     if (M.splash > 0) for (const nb of L.neighbours(blk)) L.damage(nb, dmg * M.splash, { show: false, drillBonus });
@@ -345,7 +376,7 @@ export class Balls {
     const blastL = m.blast || (b.mini && f.cluster ? 1 : 0);
     if (blastL) {
       const rad = (0.9 + 0.25 * blastL) * (f.singularity ? 2 : 1) * M.blastRadMul;
-      L.explode(cp, rad, dmg * (0.4 + 0.1 * blastL) * M.elemMul, { freeze: !!f.permafrost, pull: !!f.singularity, drillBonus });
+      L.explode(cp, rad, dmg * (0.4 + 0.1 * blastL) * M.elemMul, { freeze: !!f.permafrost, pull: !!f.singularity, drillBonus, midas: f.supernova ? 0.12 : 0 });
       if (f.storm) this.chain(cp, null, 3, dmg * 0.5, drillBonus, b);
     }
     if (b.split) {
@@ -372,6 +403,7 @@ export class Balls {
       const bp = L.blockPos(t, new THREE.Vector3()); bp.z += t.half;
       G.fx.bolt(a, bp); G.fx.sparks(bp, 0xbfefff, 3, 3);
       L.damage(t, dmg * (shatter && t.frozen > 0 ? 3 : 1), { chain: true, drillBonus });
+      if (b && b.fus.venom && !t.dead && !t.acid) L.corrode(t, dmg * 1.2 * this.G.m.elemMul, 1, false);
       a = bp;
     }
     if (targets.length) G.sfx.zap();

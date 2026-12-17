@@ -8,9 +8,11 @@ import { lambert, blockTex } from './ps1.js';
 const GEO = new THREE.BoxGeometry(0.98, 0.98, 0.98);
 const BOSS_GEO = new THREE.BoxGeometry(1.98, 1.98, 1.98);
 const ACCENT = { stone: 0x9a8e80, ore: 0xff9a2e, crystal: 0x6fe3ff, armor: 0xc9d0d6, tnt: 0xf2e0c0, capsule: 0xfff2a0, keystone: 0xc8a0ff,
-  gold: 0xffd700, mirror: 0xe8f6ff, magma: 0xffb020, ward: 0x9fe8c0, relic: 0xf0e0c0, warden: 0xff3a2a };
+  gold: 0xffd700, mirror: 0xe8f6ff, magma: 0xffb020, ward: 0x9fe8c0, relic: 0xf0e0c0, warden: 0xff3a2a,
+  bumper: 0xffe0f0, prism: 0xffffff, vault: 0xffd700, spore: 0xb8ff6a, void: 0xc8a0ff };
 const BASE = { ore: 0x6e6155, crystal: 0x3e6b7a, armor: 0x55606a, tnt: 0x8a2a1a, capsule: 0xb08a20, keystone: 0x4a3e66,
-  gold: 0x7a6230, mirror: 0x8aa0b4, magma: 0x5a1a0a, ward: 0x2f5a48, relic: 0x6a5a48, warden: 0x2a1a1a };
+  gold: 0x7a6230, mirror: 0x8aa0b4, magma: 0x5a1a0a, ward: 0x2f5a48, relic: 0x6a5a48, warden: 0x2a1a1a,
+  bumper: 0xd02a78, prism: 0x7aa8c8, vault: 0x4a4038, spore: 0x4a6a2a, void: 0x120a1e };
 export const DROP_COLOR = { scrap: 0xb0a490, ore: 0xff9a2e, crystal: 0x6fe3ff, gold: 0xffd700, relic: 0xff6af0 };
 const RARE = ['gold', 'relic', 'capsule', 'crystal', 'keystone'];
 
@@ -60,6 +62,9 @@ class Layer {
     const base = type === 'stone' ? st.stone : BASE[type];
     const mat = lambert({ map: blockTex(type, base, ACCENT[type]), emissive: 0x000000 });
     if (type === 'mirror') { mat.emissive.setHex(0x101820); }
+    if (type === 'bumper') mat.emissive.setHex(0x30081a);
+    if (type === 'void') mat.emissive.setHex(0x14082a);
+    if (type === 'prism') mat.emissive.setHex(0x102028);
     const mesh = new THREE.Mesh(GEO, mat);
     const x = -TUN.halfW + 0.5 + c, y = 0.5 + row;
     mesh.position.set(x, fallFrom != null ? fallFrom : y, this.z);
@@ -67,7 +72,7 @@ class Layer {
     const def = BLOCKS[type];
     const hp = def.hp * hpScale(this.n);
     const b = { type, hp, max: hp, r: row, c, cx: x, half: BLOCK_HALF, mesh, layer: this, flash: 0, dead: false,
-      mirror: !!def.mirror, ward: !!def.ward, regrow: !!def.regrow, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(),
+      mirror: !!def.mirror, ward: !!def.ward, regrow: !!def.regrow, bumper: !!def.bumper, prism: !!def.prism, void: !!def.void, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(),
       frozen: 0, frostMul: 1, acid: null };
     mesh.userData.block = b;
     this.cells[row * TUN.cols + c] = b;
@@ -227,12 +232,15 @@ export class Layers {
       const [res, a, z] = drop; let count = a + Math.floor(Math.random() * (z - a + 1));
       let mul = (1 + (o.drillBonus || 0)) * G.m.dropMul * (o.collapse ? 1 + G.m.collapseLoot : 1);
       if (Math.random() < G.m.luckDouble) mul *= 2;
+      if (G.events?.is('rush')) mul *= 2;
       if (res !== 'relic') count = Math.max(1, Math.round(count * mul));
       const val = valueScale(L.n) * (o.valueMul || 1) * (G.power.gold > 0 ? 3 : 1);
       G.drops.spawn(res, count, res === 'relic' ? 1 : val, p);
     }
     if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8 * G.m.tntRad, 40 * hpScale(L.n) * G.m.tntMul, { tnt: true }) });
     if (def.capsule) G.powerup(p);
+    if (def.vault) { S.ware.lens += 3; G.fx.sparks(p, 0xffd700, 20, 7); G.sfx.cash(); }
+    if (def.spore) for (const nb of this.blocksInRadius(p, 1.6)) if (!nb.acid && !nb.boss) this.corrode(nb, nb.max * 0.6, 1, false);
     if (b.acid && b.acid.spread) {
       // acid spreads to neighbours when its host dies
       for (const nb of this.blocksInRadius(p, 1.1 * b.acid.spread)) if (!nb.acid) this.corrode(nb, b.acid.dps * 3 * 0.6, b.acid.spread, b.acid.corr);
@@ -254,7 +262,7 @@ export class Layers {
     if (o.pull) G.drops.pullAll(1.5);
     for (const b of this.blocksInRadius(p, rad)) {
       if (o.freeze) this.freeze(b, 3, 1.5);
-      this.damage(b, dmg, { blast: true, crit: false, show: !o.tnt, drillBonus: o.drillBonus, dir: this.tmp.copy(this.blockPos(b, new THREE.Vector3())).sub(p) });
+      this.damage(b, dmg, { blast: true, crit: false, show: !o.tnt, drillBonus: o.drillBonus, midas: o.midas || 0, dir: this.tmp.copy(this.blockPos(b, new THREE.Vector3())).sub(p) });
     }
   }
 

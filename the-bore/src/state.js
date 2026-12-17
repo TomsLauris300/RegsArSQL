@@ -31,7 +31,10 @@ export function freshState() {
     fusionsSeen: [],
     contracts: [],
     contractSeed: 1,
-    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0 },
+    stats: { blocks: 0, earned: 0, shots: 0, time: 0, bestCombo: 0, kinds: {}, bestLevel: 0, bestBank: 0, unloads: 0, sold: 0, contracts: 0, events: 0, gremlins: 0, shardsEarned: 0 },
+    asc: { n: 0, essence: 0, up: {} },    // permanent: Ascension
+    startLayer: 1,     // layer this run started at (shards only pay for progress past it)
+    quest: { i: 0, base: 0, gen: null },  // permanent: Foreman's Orders
     xp: 0, level: 0,                 // per run
     talents: {},                     // per run: talent id -> rank
     research: { done: [], cur: null, prog: 0 },   // permanent
@@ -40,7 +43,7 @@ export function freshState() {
     ach: [],                         // permanent achievements
     foreman: { on: false, tab: 'Launcher' },
     lodeN: 0,
-    rate: 0,           // smoothed credits per second, for offline earnings
+    rate: 0, rateAll: 0,          // smoothed credits per second, for offline earnings
     savedAt: 0,
     pos: null,         // last player position {x,y,z,yaw}
     muted: false,

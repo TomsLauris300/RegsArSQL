@@ -63,6 +63,11 @@ export function blockTex(type, hex, accent) {
   if (type === 'magma') { g.fillRect(2, 7, 5, 1); g.fillRect(6, 4, 1, 4); g.fillRect(6, 4, 6, 1); g.fillRect(11, 4, 1, 8); g.fillRect(4, 11, 8, 1); g.fillStyle = '#ffee80'; g.fillRect(6, 7, 1, 1); g.fillRect(11, 8, 1, 1); }
   if (type === 'ward') { g.fillRect(7, 2, 2, 12); g.fillRect(2, 7, 12, 2); g.fillRect(4, 4, 8, 1); g.fillRect(4, 11, 8, 1); g.fillRect(4, 4, 1, 8); g.fillRect(11, 4, 1, 8); }
   if (type === 'relic') { g.fillRect(4, 7, 8, 2); g.fillRect(3, 5, 2, 2); g.fillRect(3, 9, 2, 2); g.fillRect(11, 5, 2, 2); g.fillRect(11, 9, 2, 2); g.fillRect(7, 4, 2, 2); }
+  if (type === 'bumper') { g.fillRect(4, 4, 8, 8); g.fillStyle = rgb(hex, 0.6); g.fillRect(6, 6, 4, 4); g.fillStyle = '#ffffff'; g.fillRect(5, 5, 2, 1); }
+  if (type === 'prism') { for (let i = 0; i < 6; i++) g.fillRect(7 - i, 3 + i * 2, 2 + i * 2, 2); g.fillStyle = '#ff6a6a'; g.fillRect(12, 9, 3, 1); g.fillStyle = '#6aff8a'; g.fillRect(12, 11, 3, 1); g.fillStyle = '#6a8aff'; g.fillRect(12, 13, 3, 1); }
+  if (type === 'vault') { g.fillRect(2, 2, 12, 2); g.fillRect(2, 12, 12, 2); g.fillRect(2, 2, 2, 12); g.fillRect(12, 2, 2, 12); g.fillRect(6, 6, 4, 4); g.fillStyle = '#2a2018'; g.fillRect(7, 7, 2, 2); }
+  if (type === 'spore') for (const [x, y, s] of [[3, 3, 3], [9, 4, 4], [4, 10, 3], [10, 11, 2], [7, 7, 2]]) { g.fillRect(x, y, s, s); }
+  if (type === 'void') { g.fillRect(6, 6, 4, 4); g.fillRect(7, 2, 2, 3); g.fillRect(7, 11, 2, 3); g.fillRect(2, 7, 3, 2); g.fillRect(11, 7, 3, 2); g.fillStyle = '#000000'; g.fillRect(7, 7, 2, 2); }
   if (type === 'warden') { g.fillRect(3, 5, 3, 3); g.fillRect(10, 5, 3, 3); g.fillStyle = '#ffd0a0'; g.fillRect(4, 6, 1, 1); g.fillRect(11, 6, 1, 1); g.fillStyle = A; g.fillRect(4, 11, 8, 1); for (let i = 0; i < 4; i++) g.fillRect(4 + i * 2, 10, 1, 1); }
   const t = texFromCanvas(c, false); cache.set(key, t); return t;
 }

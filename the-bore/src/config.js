@@ -37,6 +37,11 @@ export const BLOCKS = {
   magma:    { name: 'Magma',     hp: 18, drop: ['ore', 1, 3], regrow: true },
   ward:     { name: 'Ward stone',hp: 20, drop: ['crystal', 2, 3], ward: true },
   relic:    { name: 'Fossil',    hp: 30, drop: ['relic', 1, 1] },
+  bumper:   { name: 'Bumper',    hp: 12, drop: ['scrap', 1, 2], bumper: true },
+  prism:    { name: 'Prism',     hp: 14, drop: ['crystal', 2, 3], prism: true },
+  vault:    { name: 'Vault',     hp: 70, drop: ['gold', 5, 8], vault: true, armor: true },
+  spore:    { name: 'Spore pod', hp: 10, drop: ['ore', 1, 2], spore: true },
+  void:     { name: 'Void shard',hp: 16, drop: ['crystal', 3, 5], void: true },
   warden:   { name: 'WARDEN',    hp: 900, drop: ['gold', 10, 14], boss: true, armor: true },
 };
 export const BLOCK_INFO = {
@@ -49,6 +54,11 @@ export const BLOCK_INFO = {
   keystone: 'Breaking it caves in the whole column',
   tnt: 'Explodes and chains',
   capsule: 'Drops a power-up',
+  bumper: 'Pinball bumper: kicks the ball faster, +35% ricochet, keeps the bounce',
+  prism: 'Splits every full-size ball that hits it into two more',
+  vault: 'Armored strongbox full of gold. Pays 3 lenses',
+  spore: 'Bursts into acid that eats its neighbours',
+  void: 'Swallows any ball that touches it. Drops rich crystal',
   warden: 'Boss every 10 layers. Armored core, rebuilds its shell at 66% and 33%. First kill gives a Core shard',
 };
 
@@ -59,9 +69,15 @@ export const STRATA = [
   { name: 'Magma Veins', rock: 0x3a2620, rock2: 0x2a1d1a, rib: 0x26262a, lamp: 0xff6a2a, fog: 0x2a0b04,
     stone: 0x5e463c, w: { stone: 44, ore: 20, armor: 10, crystal: 4, tnt: 8, capsule: 3, magma: 9, gold: 2, relic: 0.6 } },
   { name: 'Crystal Caves', rock: 0x2e2860, rock2: 0x241f50, rib: 0x6a66a8, lamp: 0x9ff4ff, fog: 0x0e0b26,
-    stone: 0x5a5490, w: { stone: 40, ore: 12, armor: 10, crystal: 16, tnt: 5, capsule: 4, mirror: 8, ward: 3, gold: 2, relic: 0.8 } },
+    stone: 0x5a5490, w: { stone: 40, ore: 12, armor: 10, crystal: 16, tnt: 5, capsule: 4, mirror: 8, ward: 3, bumper: 3, gold: 2, relic: 0.8 } },
   { name: 'Sunken Ruins', rock: 0x3c4436, rock2: 0x2c3428, rib: 0x7a6a4a, lamp: 0xc8ff8a, fog: 0x0b120a,
-    stone: 0x6a7262, w: { stone: 36, ore: 16, armor: 16, crystal: 8, tnt: 5, capsule: 4, mirror: 4, ward: 6, magma: 3, gold: 4, relic: 1.5 } },
+    stone: 0x6a7262, w: { stone: 36, ore: 16, armor: 16, crystal: 8, tnt: 5, capsule: 4, mirror: 4, ward: 6, magma: 3, gold: 4, relic: 1.5, prism: 3, vault: 1 } },
+  { name: 'Frozen Abyss', rock: 0x2a3a48, rock2: 0x1e2c38, rib: 0x8ab0c8, lamp: 0xbfe8ff, fog: 0x0a1420,
+    stone: 0x7a96aa, w: { stone: 34, ore: 12, armor: 12, crystal: 12, tnt: 4, capsule: 4, mirror: 6, bumper: 8, prism: 5, gold: 3, relic: 1.5 } },
+  { name: 'Fungal Hollows', rock: 0x30283a, rock2: 0x241e2c, rib: 0x6a4a7a, lamp: 0xd08aff, fog: 0x120a18,
+    stone: 0x5e5068, w: { stone: 32, ore: 14, armor: 12, crystal: 8, tnt: 5, capsule: 4, spore: 10, magma: 4, bumper: 4, vault: 2, gold: 4, relic: 1.8 } },
+  { name: 'The Void Seam', rock: 0x16121e, rock2: 0x0e0b14, rib: 0x4a3a6a, lamp: 0x9a7aff, fog: 0x06040a,
+    stone: 0x3a344a, w: { stone: 28, ore: 12, armor: 16, crystal: 10, tnt: 5, capsule: 4, void: 6, prism: 5, ward: 6, bumper: 4, vault: 3, gold: 5, relic: 2 } },
 ];
 export function stratumOf(n) { return STRATA[Math.floor((n - 1) / 10) % STRATA.length]; }
 
@@ -110,6 +126,11 @@ export const FUSIONS = [
   { id: 'railgun',    name: 'Railgun',        a: 'heavy',  b: 'pierce', color: 0xffffff, desc: 'Pierces every block in a straight line until a wall' },
   { id: 'singularity',name: 'Singularity',    a: 'heavy',  b: 'blast',  color: 0x6a4aff, desc: 'Blasts double in radius and pull drops to you' },
   { id: 'goldrush',   name: 'Gold Rush',      a: 'midas',  b: 'drill',  color: 0xffe066, desc: 'Midas triggers 3x as often' },
+  { id: 'pinball',    name: 'Pinball Wizard', a: 'bounce', b: 'seeker', color: 0xff4fa0, desc: 'Every block hit also counts as a bank shot for Ricochet' },
+  { id: 'voidwalk',   name: 'Voidwalker',     a: 'pierce', b: 'seeker', color: 0xb08aff, desc: 'Void shards cannot swallow it, and it seeks after each pierce' },
+  { id: 'supernova',  name: 'Supernova',      a: 'blast',  b: 'midas',  color: 0xffc04a, desc: 'Blasts turn blocks to gold 12% of the time' },
+  { id: 'venom',      name: 'Venom Arc',      a: 'chain',  b: 'acid',   color: 0x8aff6a, desc: 'Lightning leaves acid on every block it hits' },
+  { id: 'avalanche',  name: 'Avalanche',      a: 'frost',  b: 'heavy',  color: 0xdff4ff, desc: 'Frozen blocks under 30% health shatter on impact' },
   { id: 'meteor',     name: 'Meteor',         a: 'heavy',  b: 'seeker', color: 0xff8a4a, desc: 'Seeks after every bounce and grows heavier each hit' },
 ];
 export function fusionsOf(recipe, mods, lvl = FUSION_LVL) {

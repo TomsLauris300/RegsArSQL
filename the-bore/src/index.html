@@ -37,6 +37,7 @@ canvas{display:block;width:100vw;height:100vh}
 .toast{padding:4px 14px;color:var(--acc);font-size:22px;text-align:center;animation:tin .25s}
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
 #goal{padding:6px 12px;font-size:18px;width:100%}
+#quest{padding:6px 12px;width:100%;border-color:#c9b0ff55}#quest .qh{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#c9b0ff}#quest #qT{font-size:18px;margin:2px 0 4px}#quest .bar{height:6px}#quest .bar i{background:#c9b0ff}#quest.flash{animation:qf .6s 2}@keyframes qf{50%{border-color:#fff;background:#c9b0ff33}}
 #goal span{color:var(--acc)}
 #power{padding:2px 10px;color:var(--acc)}
 #nums{position:absolute;inset:0;overflow:hidden}
@@ -79,6 +80,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
 @keyframes pulse{to{color:#fff}}
 #resT{padding:3px 10px;font-size:16px;color:#c9b0ff}
 #frenzy{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-size:40px;color:#ff6a3a;text-shadow:3px 3px 0 #000;animation:pulse .2s infinite alternate}
+#evT{padding:4px 10px;width:100%;border-color:#ffd70088}#evT b{font-weight:400;color:#ffd700;font-size:20px}#evT .bar{height:5px;margin-top:3px}#evT .bar i{background:#ffd700}
 #richT{padding:3px 10px;color:#ffd700;font-size:17px}
 .up.lockd{opacity:.55}
 .scroll{overflow:auto;max-width:100%}
@@ -86,6 +88,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
 .rn{position:absolute;display:grid;align-content:center;gap:2px;padding:3px 6px;text-align:left;font-size:14px;line-height:1.05;min-height:0;overflow:hidden}
 .rn b{font-weight:400}.rn i{position:absolute;left:0;bottom:0;height:4px;background:var(--acc)}
 .rn.done{border-color:var(--acc);color:var(--acc)}.rn.lock{opacity:.45}.rn.cur{border-color:#c9b0ff;color:#c9b0ff}.rn.sel{outline:2px solid #fff}
+.rn.asc{font-size:14px;gap:2px;align-content:start;padding-top:6px}.rn.asc b{font-size:15px}.rn.asc.done{border-color:#b98aff;color:#d6b8ff}.rn.asc.av:not(:disabled){border-color:#8a6ab8}.rn.asc:disabled{cursor:default}
 .trees{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .tree{border:2px solid color-mix(in srgb,var(--tc) 50%,transparent);padding:8px;background:#14110d;display:grid;gap:6px;align-content:start}
 .th{display:grid;color:var(--tc);font-size:24px}.th b{font-weight:400}
@@ -109,9 +112,11 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
     <span class="k" id="integT">Wall integrity 100%</span>
   </div>
   <div id="power" class="p"></div>
+  <div id="quest" class="p"><div class="qh"><span id="qN">ORDER 1</span><span id="qR"></span></div><div id="qT"></div><div class="bar"><i id="qFill"></i></div></div>
   <div id="goal" class="p"></div>
   <div id="resT" class="p" style="display:none"></div>
   <div id="richT" class="p" style="display:none">RICH VEIN: this wall is loaded</div>
+  <div id="evT" class="p" style="display:none"><b id="evN"></b><div class="bar"><i id="evFill"></i></div></div>
   </div>
   <div class="tr">
     <div class="row p"><span class="k">CREDITS</span><b id="cr">0</b></div>

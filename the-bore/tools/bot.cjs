@@ -23,13 +23,17 @@ function installBot(strategy) {
   const mark = (k) => { if (!(k in B.milestones)) B.milestones[k] = Math.round(B.t); };
   function check() {
     if (S.layer !== B.lastLayer) { B.lastLayer = S.layer; B.lastLayerT = B.t; }
-    for (const L of [5, 10, 11, 15, 20, 25, 30, 40, 50]) if (S.maxLayer >= L) mark('layer' + L);
+    for (const L of [5, 10, 11, 15, 20, 25, 30, 40, 50, 60, 70]) if (S.maxLayer >= L) mark('layer' + L);
     if (S.wardens > 0) mark('firstWarden');
     if (S.level >= 10) mark('level10'); if (S.level >= 25) mark('level25');
     if (S.research.done.length >= 1) mark('research1'); if (S.research.done.length >= 5) mark('research5');
     if (S.up.drone > 0) mark('firstDrone'); if (S.up.turret > 0) mark('firstTurret');
     if (Object.keys(S.comp.lv).length) mark('firstCompanion');
     if (S.fusionsSeen.length) mark('firstFusion');
+    for (const n of [5, 10, 15, 20, 25, 30, 35, 40]) if (S.quest.i >= n) mark('order' + n);
+    if (S.asc && S.asc.n >= 1) mark('ascend1');
+    if ((S.stats.gremlins || 0) >= 1) mark('gremlin1');
+    if ((S.stats.events || 0) >= 1) mark('event1');
   }
   function aimAt(p) {
     const eye = new V(P.pos.x, P.pos.y + 1.6, P.pos.z);
@@ -47,7 +51,9 @@ function installBot(strategy) {
       B.aim = (pri.length && Math.random() < 0.5 ? pri : alive)[Math.floor(Math.random() * (pri.length && Math.random() < 0.5 ? pri : alive).length)];
       B.aimT = 1.5;
     }
-    if (B.aim) { aimAt(new V(B.aim.cx, B.aim.mesh.position.y, B.aim.layer.z)); I.fire = true; }
+    const gr = G.events && G.events.is('gremlin') && G.events.gr;
+    if (gr) { aimAt(new V(gr.x + gr.vx * 0.15, gr.y + 0.25, gr.z)); I.fire = true; }
+    else if (B.aim) { aimAt(new V(B.aim.cx, B.aim.mesh.position.y, B.aim.layer.z)); I.fire = true; }
     // walk toward nearby drops, otherwise the standing spot
     const F2 = G.layers.front();
     const stand = new V(Math.sin(B.t * 0.3) * 2.5, 0, F2.z + 5.5);
@@ -103,6 +109,9 @@ function installBot(strategy) {
       if (!best) break;
       ui.act('up', best.id); B.buys[best.id] = (B.buys[best.id] || 0) + 1;
     }
+    // ascension grid: cheapest available node first
+    if (window.__boreAsc) for (let k = 0; k < 10; k++) { const A = window.__boreAsc; const opts = A.ASC_UPS.filter(u => A.ascAvailable(S, u) && (S.asc.up[u.id] || 0) < u.max).sort((a, b) => A.ascCost(a, S.asc.up[a.id] || 0) - A.ascCost(b, S.asc.up[b.id] || 0)); if (!opts.length || A.ascCost(opts[0], S.asc.up[opts[0].id] || 0) > S.asc.essence) break; ui.act('asc', opts[0].id); }
+    if (S.stats.time - (S.quest.since || 0) > 600) ui.act('qskip');
     // prestige perks
     for (const p of window.__boreConfig.PERKS) { for (let k = 0; k < 5; k++) { const c = window.__boreConfig.perkCost(p, S.perks[p.id]); if (S.shards >= c && S.perks[p.id] < p.max) ui.act('perk', p.id); } }
   }
@@ -134,11 +143,13 @@ function installBot(strategy) {
         // go home when full, or every 2 minutes to spend money
         if ((full && !G.m.autochute && !G.comps.list.some(c => c.id === 'hauler')) || B.t - (B.lastTrip || 0) > 120) { B.lastTrip = B.t; homeTrip(); }
         // prestige when stuck: no new layer for 5 minutes and a decent shard gain
-        const gain = window.__boreConfig.shardsFor(S.maxLayer, S.wardens);
+        const ess = window.__boreAsc ? window.__boreAsc.essenceFor(S) : 0;
+        if (ess >= 3 && B.t - B.lastLayerT > 300) { G.ascend(); B.lastLayerT = B.t; mark('ascend' + S.asc.n); shop(); continue; }
+        const gain = G.shardGain();
         if (gain >= 5 && B.t - B.lastLayerT > 300) { G.depthReset(); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
       }
     } catch (e) { B.errors.push(String(e && e.stack || e)); }
-    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0) };
+    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events };
     B.log.push(snap); return snap;
   };
 }

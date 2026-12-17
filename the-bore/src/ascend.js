@@ -1,0 +1,28 @@
+// Ascension: the second prestige layer. Break layer 60 in one run, then reforge the Bore.
+// Ascending wipes Core shards, perks and everything a Depth Reset wipes. It keeps research,
+// companions, relics, milestones and orders, and pays Void Essence for the Reforge grid.
+export const ASC_MIN_LAYER = 60;
+
+export function essenceFor(S) {
+  if (S.maxLayer < ASC_MIN_LAYER) return 0;
+  const shards = S.stats.shardsEarned || 0;
+  return Math.floor(3 * Math.pow((S.maxLayer - 50) / 10, 1.5) + Math.sqrt(shards) / 4);
+}
+
+// x/y place each node on the reforge star chart; req is the node(s) it hangs off.
+const A = (id, name, x, y, req, max, base, growth, desc, eff) => ({ id, name, x, y, req, max, base, growth, desc, eff });
+export const ASC_UPS = [
+  A('core', 'Void Core', 3, 0, [], 25, 1, 1.6, l => `x${Math.pow(2, l)} all damage`, (m, l) => { m.dmgMul *= Math.pow(2, l); }),
+  A('gild', 'Gilded Strata', 1, 1, ['core'], 25, 1, 1.6, l => `x${Math.pow(2, l)} sale value`, (m, l) => { m.valueMul *= Math.pow(2, l); }),
+  A('echo', 'Shard Echo', 5, 1, ['core'], 10, 2, 1.8, l => `+${50 * l}% Core shards`, (m, l) => { m.shardMul *= 1 + 0.5 * l; }),
+  A('head', 'Head Start', 0, 2, ['gild'], 5, 3, 2.0, l => `Depth Resets start at layer ${1 + 5 * l} (stacks with Express)`, (m, l) => { m.startAdd = 5 * l; }),
+  A('keepauto', 'Standing Crew', 2, 2, ['gild'], 3, 4, 2.5, l => l ? `Keep ${['', 'drones', 'drones and turrets', 'all automation upgrades'][l]} through Depth Resets` : 'Automation resets', (m, l) => { m.keepAuto = l; }),
+  A('mastery', 'Mod Mastery', 4, 2, ['echo'], 5, 3, 2.0, l => `Mods level to ${8 + 2 * l} (from 8)`, (m, l) => { m.modMaxAdd = 2 * l; }),
+  A('warp', 'Time Warp', 6, 2, ['echo'], 5, 2, 1.9, l => `Research x${(1 + 0.5 * l).toFixed(1)} faster`, (m, l) => { m.labSpeed *= 1 + 0.5 * l; }),
+  A('tide', 'Eternal Tide', 1, 3, ['head', 'keepauto'], 5, 4, 2.0, l => `Combo never drops below x${10 * l}`, (m, l) => { m.comboFloor = 10 * l; }),
+  A('lure', 'Gremlin Lure', 3, 3, ['keepauto', 'mastery'], 5, 3, 1.8, l => `Tunnel events ${Math.round(25 * l)}% more often, gremlins drop relics ${30 * l}% more`, (m, l) => { m.eventRate *= 1 + 0.25 * l; m.gremlinLuck *= 1 + 0.3 * l; }),
+  A('pack', 'Pack Leader', 5, 3, ['mastery', 'warp'], 2, 8, 3.0, l => `+${l} companion slot${l > 1 ? 's' : ''}`, (m, l) => { m.compSlots += l; }),
+  A('singular', 'The Singular Bore', 3, 4, ['tide', 'lure', 'pack'], 1, 40, 1, () => 'Every ball fires as a pair. Capstone', (m, l) => { if (l) m.extraShots += 1; }),
+];
+export function ascCost(u, l) { return Math.round(u.base * Math.pow(u.growth, l)); }
+export function ascAvailable(S, u) { return u.req.every(r => (S.asc.up[r] || 0) > 0); }

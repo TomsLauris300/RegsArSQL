@@ -15,11 +15,15 @@ import { Automation } from './automation.js';
 import { ensureContracts, contractEvent } from './contracts.js';
 import { computeMods } from './mods.js';
 import { Companions } from './companions.js';
+import { Events } from './events.js';
+import { essenceFor } from './ascend.js';
+import { QUESTS, questAt, questValue, questProgress, rewardText } from './quests.js';
 import { xpNeed, TALENTS, RESEARCH, ACHIEVEMENTS, rollRelic, relicLevel, RARITY } from './meta.js';
 import { UPGRADES, upgradeCost } from './config.js';
 import * as CFG from './config.js';
 import * as META from './meta.js';
 import * as AUTO from './automation.js';
+import * as ASC from './ascend.js';
 
 const $ = id => document.getElementById(id);
 
@@ -60,6 +64,7 @@ function start(hotData) {
   G.player = new Player(G);
   G.auto = new Automation(G);
   G.comps = new Companions(G);
+  G.events = new Events(G);
   G.refresh = () => { G.m = computeMods(S); if (S.comp.active.length > G.m.compSlots) { S.comp.active = S.comp.active.slice(-G.m.compSlots); G.m = computeMods(S); } G.auto.sync(); G.comps.sync(); };
 
   // ---------------------------------------------------------------- XP, talents, relics, achievements
@@ -85,6 +90,20 @@ function start(hotData) {
     for (const a of ACHIEVEMENTS) if (!S.ach.includes(a.id) && a.check(S)) { S.ach.push(a.id); got = true; G.ui.toast(`ACHIEVEMENT: ${a.name} (+${a.pts * 2}% damage and value)`); }
     if (got) { sfx.buy(); G.refresh(); }
   };
+  // ---------------------------------------------------------------- Foreman's Orders
+  G.quest = () => S.quest.i < QUESTS.length ? QUESTS[S.quest.i] : (S.quest.gen || (S.quest.gen = questAt(S.quest.i, S)));
+  G.questCredits = q => Math.max(q.reward.cr || 0, Math.floor(Math.max(S.rate || 0, S.rateAll || 0) * (q.reward.secs || 0)));
+  G.checkQuest = () => {
+    const q = G.quest(); if (questProgress(q, S) < q.need) return;
+    const r = q.reward, cr = G.questCredits(q);
+    S.credits += cr; S.stats.earned += cr;
+    S.ware.lens += r.lens || 0; S.ware.bar += r.bar || 0; S.shards += r.shards || 0;
+    G.ui.toast(`ORDER DONE: ${q.text}. ${rewardText(r, cr, fmt)}`); sfx.levelup(); G.fx.screenFlash = 0.2;
+    if (r.relic) G.findRelic(r.relic);
+    G.nextQuest();
+  };
+  G.nextQuest = () => { S.quest.i++; S.quest.gen = null; S.quest.since = S.stats.time; S.quest.base = questValue(G.quest(), S); G.ui.questFlash = 1.2; };
+  G.skipQuest = () => { G.ui.toast('Order skipped'); sfx.ui(); G.nextQuest(); };
   G.frontCart = G.world.makeCart(0, layerZ(S.layer) + 7.5);
 
   G.save = () => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
@@ -104,11 +123,12 @@ function start(hotData) {
   G.claimContract = i => {
     const c = S.contracts[i]; if (!c) return;
     if (c.k === 'deliver') { if (S.ware[c.t] < c.need) return sfx.deny(); S.ware[c.t] -= c.need; } else if (!c.done) return sfx.deny();
-    S.credits += c.reward; S.stats.earned += c.reward; S.ware.lens += c.lens; c.claimed = true;
+    S.credits += c.reward; S.stats.earned += c.reward; S.ware.lens += c.lens; c.claimed = true; S.stats.contracts++;
     ensureContracts(S); sfx.cash(); G.ui.toast(`Contract paid ${fmt(c.reward)} cr${c.lens ? ` + ${c.lens} lenses` : ''}`);
   };
-  let earnAcc = 0, earnT = 0;
-  G.earned = n => { earnAcc += n; };
+  // two income rates: automatic income only (offline earnings) and a slow average of all sales (order rewards)
+  let earnAcc = 0, allAcc = 0, earnT = 0;
+  G.earned = (n, auto) => { allAcc += n; if (auto) earnAcc += n; };
 
   G.powerup = p => {
     const pu = POWERUPS[Math.floor(Math.random() * POWERUPS.length)];
@@ -142,7 +162,7 @@ function start(hotData) {
   function resetWorld() {
     for (const b of G.balls.pool) if (b.alive) G.balls.kill(b);
     for (const d of G.drops.list.slice()) G.drops.remove(d);
-    G.layers.reset(); G.auto.reset(); G.comps.reset();
+    G.layers.reset(); G.auto.reset(); G.comps.reset(); G.events.reset();
     G.m = computeMods(S);
     G.layers.ensure(); G.auto.sync(); G.comps.sync();
     G.player.pos.set(0, 0, 9); G.player.yaw = 0; G.player.pitch = 0;
@@ -150,24 +170,46 @@ function start(hotData) {
     G.power = { multi: 0, over: 0, vacuum: 0, rapid: 0, laser: 0, gold: 0 }; G.comboN = 0;
   }
   G.depthReset = () => {
-    const gain = Math.floor(shardsFor(S.maxLayer, S.wardens) * G.m.shardMul); if (gain <= 0) return sfx.deny();
+    const gain = G.shardGain(); if (gain <= 0) return sfx.deny();
+    S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
       shards: S.shards + gain, resets: S.resets + 1, perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman,
+      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc,
     };
-    const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC;
+    const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
     Object.assign(S, freshState(), keep);
     if (mem > 0) for (const id in MODS) if (oldMods[id] > 0) S.mods[id] = mem >= 4 ? oldMods[id] : Math.max(1, Math.min(oldMods[id], mem));
     if (mem >= 2) S.slotC = oldC;
     S.recipe = oldRecipe.map((id, i) => id && S.mods[id] > 0 && (i < 2 || S.slotC) ? id : null);
     if (!S.recipe.some(Boolean)) S.recipe[0] = 'bounce';
     S.credits = seedMoney(S.perks.seed);
-    S.layer = S.maxLayer = 1 + 3 * S.perks.express;
+    S.layer = S.maxLayer = S.startLayer = 1 + 3 * S.perks.express + startAdd;
     S.up.drone = S.perks.crew;
+    if (keepAuto >= 1) S.up.drone = Math.max(S.up.drone, oldUp.drone);
+    if (keepAuto >= 2) for (const k of ['turret', 'trate', 'tdmg']) S.up[k] = oldUp[k];
+    if (keepAuto >= 3) for (const u of UPGRADES) if (u.cat === 'Automation') S.up[u.id] = oldUp[u.id];
     ensureContracts(S);
-    closeShop(true); fade(() => resetWorld());
+    closeShop(true); resetWorld(); fade(() => {});
     G.ui.toast(`DEPTH RESET #${S.resets}: +${gain} Core shards`); sfx.collapse();
+    G.save();
+  };
+  // shards only pay for progress past the layer this run started at (Express shaft can't farm them)
+  G.shardGain = () => Math.max(0, Math.floor((shardsFor(S.maxLayer, S.wardens) - shardsFor(S.startLayer || 1, 0)) * G.m.shardMul));
+  G.ascend = () => {
+    const gain = essenceFor(S); if (gain <= 0) return sfx.deny();
+    const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up };
+    const keep = {
+      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted,
+      tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets,
+    };
+    Object.assign(S, freshState(), keep);
+    G.m = computeMods(S);
+    S.layer = S.maxLayer = S.startLayer = 1 + G.m.startAdd;
+    ensureContracts(S);
+    closeShop(true); resetWorld(); fade(() => {});
+    G.ui.toast(`ASCENSION ${S.asc.n}: +${gain} Void Essence. The Bore is reforged`); sfx.warden(); G.fx.screenFlash = 0.8; G.shake(1);
     G.save();
   };
   function newGame() {
@@ -193,7 +235,7 @@ function start(hotData) {
     if (how === 'chute') G.fx.sparks(G.player.chest(), 0xffb347, 10, 4);
     S.queue.ore += S.carry.ore; S.queue.crystal += S.carry.crystal; S.queue.gold += S.carry.gold; S.ware.scrap += S.carry.scrap;
     G.ui.toast(how === 'auto' ? `Pneumatic line: ${S.carryN} items sent to the refinery` : how === 'chute' ? `Chute: ${S.carryN} items sent to the refinery` : `Unloaded ${S.carryN} items`);
-    S.carry = { scrap: 0, ore: 0, crystal: 0, gold: 0 }; S.carryN = 0;
+    S.carry = { scrap: 0, ore: 0, crystal: 0, gold: 0 }; S.carryN = 0; S.stats.unloads++;
     if (S.tutorial === 2) S.tutorial = 3;
     sfx.cash(); G.save();
   }
@@ -311,15 +353,15 @@ function start(hotData) {
   let last = performance.now(), saveT = 0;
   const fogTarget = new THREE.Color();
   // One simulation step. The render loop calls it; bots call it directly to fast-forward.
-  let achT = 0, foreT = 0;
+  let achT = 0, achN = 0, foreT = 0;
   G.tick = dt => {
     // hit-stop slows the world, not the camera
     const gdt = G.hs > 0 ? dt * 0.06 : dt; G.hs -= dt;
     S.stats.time += dt;
     G.player.update(dt);
-    G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt);
+    G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt); G.events.update(gdt);
     for (const k in G.power) if (G.power[k] > 0) G.power[k] = Math.max(0, G.power[k] - gdt);
-    G.comboT -= gdt; if (G.comboT <= 0) G.comboN = 0;
+    G.comboT -= gdt; if (G.comboT <= 0) G.comboN = Math.min(G.comboN, G.m.comboFloor);
     G.frenzy = Math.max(0, G.frenzy - gdt); G.frenzyCd -= gdt;
     G.shakeAmt = Math.max(0, G.shakeAmt - dt * 2.5);
     // safety net: the front wall must exist and be standing
@@ -342,11 +384,11 @@ function start(hotData) {
     // foreman auto-buy
     foreT += dt;
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
-    achT += dt; if (achT > 2) { achT = 0; G.checkAch(); }
+    achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); if (++achN % 4 === 0) G.checkAch(); }
     // front cart follows the wall
     const fz = layerZ(S.layer) + 7.5; G.frontCart.position.z += (fz - G.frontCart.position.z) * Math.min(1, dt * 2);
     // income rate for offline earnings
-    earnT += dt; if (earnT >= 10) { S.rate = S.rate * 0.7 + 0.3 * earnAcc / earnT; earnAcc = 0; earnT = 0; }
+    earnT += dt; if (earnT >= 10) { S.rate = S.rate * 0.7 + 0.3 * earnAcc / earnT; S.rateAll = (S.rateAll || 0) * 0.95 + 0.05 * allAcc / earnT; earnAcc = 0; allAcc = 0; earnT = 0; }
     saveT += dt; if (saveT > 10) { saveT = 0; if (!G.manual) G.save(); }
     G.fx.update(dt, camera, innerWidth, innerHeight);
   };
@@ -356,7 +398,7 @@ function start(hotData) {
     if (opts.length && S.credits >= opts[0][0]) { S.credits -= opts[0][0]; S.up[opts[0][1].id]++; G.refresh(); }
   };
   G.api = { unload, ride, openShop, closeShop, resetWorld, newGame };
-  window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO;
+  window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC;
 
   function frame(now) {
     requestAnimationFrame(frame);
