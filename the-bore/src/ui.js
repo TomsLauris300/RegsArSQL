@@ -17,7 +17,7 @@ import { achPoints } from './mods.js';
 import { questProgress, rewardText } from './quests.js';
 import { EVENTS } from './events.js';
 import { dailyProgress, dailyMod, dailyReward } from './daily.js';
-import { ASC_UPS, ascCost, ascAvailable, ASC_MIN_LAYER, ascResetsLeft } from './ascend.js';
+import { ASC_UPS, ascCost, ascAvailable, ASC_MIN_LAYER, ascResetsLeft, ascResetsNeed } from './ascend.js';
 import { ladder, confirmCard, autoControls, breachTab, legacyTab, prestigeAct, readyLine, PRESTIGE_CSS } from './prestige-ui.js';
 import { TRIALS, trialById } from './trials.js';
 import { boonById, BOONS, BOON_RARITY } from './boons.js';
@@ -137,8 +137,8 @@ export class UI {
     const G = this.G, S = G.S, q = G.quest(), inCamp = G.player.pos.z > 0.5;
     // the hint always follows the active order, so tip and objective never disagree
     // stalled with a good reset available: say so before anything else
-    const stall = S.stats.time - (G.lastProgress ?? S.stats.time), sgN = G.shardGain();
-    if (!S.trial && stall > 240 && sgN >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Progress is slowing (no new layer for ${Math.floor(stall / 60)} min). A <span>Depth Reset</span> now pays <span>${sgN} Core shards</span>: Workshop [Tab] > Deep Core`;
+    const sgN = G.shardGain();
+    if (!S.trial && G.stalled(240) && sgN >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Progress is slowing. A <span>Depth Reset</span> now pays <span>${sgN} Core shards</span>: Workshop [Tab] > Deep Core`;
     const full = S.carryN >= G.m.carry ? `<span>SACK FULL</span>: ${inCamp ? 'unload at the <span>REFINERY [E]</span>' : 'ride the <span>cart [E]</span> back to camp'}<br>` : '';
     const hints = {
       blocks: S.stats.blocks < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Balls bounce at a perfect mirror angle') : null,
@@ -175,8 +175,8 @@ export class UI {
   // A few words for the screen; the full how-to sits in the order's drawer (tap it, or [I]).
   shortHint() {
     const G = this.G, S = G.S, q = G.quest(), inCamp = G.player.pos.z > 0.5, T = G.touch;
-    const stall = S.stats.time - (G.lastProgress ?? S.stats.time), sg = G.shardGain();
-    if (!S.trial && stall > 240 && sg >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Depth Reset pays <span>${fmt(sg)} shards</span>`;
+    const sg = G.shardGain();
+    if (!S.trial && G.stalled(240) && sg >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Depth Reset pays <span>${fmt(sg)} shards</span>`;
     if (S.carryN >= G.m.carry) return inCamp ? '<span>Sack full</span>: unload at REFINERY' : '<span>Sack full</span>: ride the cart [E]';
     if (isBossLayer(S.layer) && G.player.pos.z < 0.5) return `<span>WARDEN</span>: ${wardenOf(S.layer).name}`;
     if (S.trial) return `<span>TRIAL</span>: reach layer ${S.trial.goal}`;
@@ -637,7 +637,7 @@ export class UI {
   ascension() {
     const G = this.G, S = G.S, A = S.asc, gain = G.essenceGain();
     let html = ladder(G) + autoControls(G, 2) + (this.confirmAsc && gain > 0 ? confirmCard(G, 2, gain) : '') + `<div class="up" style="margin-bottom:10px;border-color:#b98aff"><div class="t"><span style="color:#d6b8ff">ASCENSION ${A.n ? '· ' + A.n + ' done' : ''}</span><span class="small">${A.essence} Void Essence</span></div>
-      <div class="d">Do ${2} Depth Resets, then break layer ${ASC_MIN_LAYER} in one run, and reforge the Bore.${ascResetsLeft(S) ? ` <b style="color:var(--acc)">${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''} needed.</b>` : ''} Ascending wipes Core shards and perks on top of a Depth Reset. Research, companions, relics, milestones and orders stay.<br>
+      <div class="d">Do ${ascResetsNeed(S)} Depth Reset${ascResetsNeed(S) > 1 ? 's' : ''}, then break layer ${ASC_MIN_LAYER} in one run, and reforge the Bore.${ascResetsLeft(S) ? ` <b style="color:var(--acc)">${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''} needed.</b>` : ''} Ascending wipes Core shards and perks on top of a Depth Reset. Research, companions, relics, milestones and orders stay.<br>
       Essence = 5 x ((deepest - 50) / 10)^1.5 + sqrt(shards earned since your last Ascension) / 2, x1.3 for every Ascension already done. Deepest this run: layer ${S.maxLayer}. Ascend now for <b style="color:#d6b8ff">${gain}</b>.</div>
       <div class="c"><button class="go" data-act="ascend" ${gain > 0 ? '' : 'disabled'}>${this.confirmAsc ? (this.G.touch ? 'Tap' : 'Click') + ' again: this wipes shards and perks' : gain > 0 ? 'Ascend' : ascResetsLeft(S) ? `${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''}` : `Reach layer ${ASC_MIN_LAYER}`}</button></div></div>`;
     const W = 205, H = 84, SX = 112, SY = 100;

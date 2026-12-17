@@ -261,12 +261,13 @@ export function upgradeCost(u, lvl, disc = 0) { return Math.round(u.base * Math.
 
 // ---------------------------------------------------------------- prestige: Depth Reset -> Core shards
 export const PRESTIGE_MIN_LAYER = 15;
+const fmtMight = l => { const v = Math.pow(1.2, l); return v < 100 ? v.toFixed(2) : v < 1e6 ? Math.round(v).toLocaleString('en-US') : v.toExponential(1); };
 export function shardsFor(maxLayer, wardens) {
   if (maxLayer < PRESTIGE_MIN_LAYER) return 0;
-  return Math.floor(Math.pow((maxLayer - 10) / 2, 1.3)) + wardens * 2;
+  return Math.floor(Math.pow((maxLayer - 10) / 2, 1.3) * Math.pow(1.02, maxLayer - 15)) + wardens * 2;   // deep runs pay: the best shard rate sits at the natural wall
 }
 export const PERKS = [
-  { id: 'might',   name: 'Core Might',     base: 1, growth: 1.5, max: 50, desc: l => `x${(1 + 0.25 * l).toFixed(2)} all damage` },
+  { id: 'might',   name: 'Core Might',     base: 1, growth: 1.5, max: 50, desc: l => `x${fmtMight(l)} all damage` },
   { id: 'greed',   name: 'Deep Greed',     base: 1, growth: 1.5, max: 50, desc: l => `x${(1 + 0.2 * l).toFixed(2)} all sale value` },
   { id: 'haste',   name: 'Overclock',      base: 2, growth: 1.6, max: 20, desc: l => `x${(1 + 0.08 * l).toFixed(2)} fire rate` },
   { id: 'thrift',  name: 'Thrift',         base: 3, growth: 1.8, max: 10, desc: l => `Workshop upgrades ${4 * l}% cheaper` },

@@ -31,7 +31,7 @@ export function computeMods(S) {
     wardenDmg: 1, wardenCaches: 0, secondSun: false, headUps: 0, veinAdd: 0, seamChance: 0, voidOrb: 0, shardForge: 0 });
   const P = S.perks, U = S.up;
   // prestige perks
-  m.dmgMul *= 1 + 0.25 * P.might; m.valueMul *= 1 + 0.2 * P.greed; m.rateMul *= 1 + 0.08 * P.haste;
+  m.dmgMul *= Math.pow(1.2, P.might); m.valueMul *= 1 + 0.2 * P.greed; m.rateMul *= 1 + 0.08 * P.haste;
   m.discount += 0.04 * P.thrift; m.rareMul *= 1 + 0.06 * P.luck;
   m.burrow += P.tunnel || 0; m.veinAdd += 0.06 * (P.veinsight || 0); m.seamChance += 0.02 * (P.seams || 0);
   // ascension (permanent)

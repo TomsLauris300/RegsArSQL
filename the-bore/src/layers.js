@@ -68,7 +68,7 @@ class Layer {
       const cx = 0, cy = 3, cz = this.z - 0.5;
       mesh.position.set(cx, cy, cz); G.scene.add(mesh);
       // a player's very first Warden is a gentler fight (8-12 minutes in, not a wall)
-      const hp = def.hp * hpScale(n) * G.m.hpMul * (WV.hpMul || 1) * (!S.wardensEver.length && !S.resets ? 0.6 : 1);
+      const hp = def.hp * hpScale(n) * G.m.hpMul * (WV.hpMul || 1) * (!S.wardensEver.length && !S.resets ? 0.4 : 1);
       const b = this.boss = { type: 'warden', hp, max: hp, r: 2, c: 3, k: 0, cx, cy, cz, half: 1.0, mesh, layer: this, flash: 0, dead: false, anchored: true, boss: true, phase: 0, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(), frozen: 0, frostMul: 1, acid: null, exp: true, slot: -1, ec: 0, baseE: 0, bri: 1 };
       mesh.userData.block = b;
       for (const [rr, cc, kk] of [[2, 3, 0], [2, 4, 0], [3, 3, 0], [3, 4, 0], [2, 3, 1], [2, 4, 1], [3, 3, 1], [3, 4, 1]]) this.cells[this.idx(rr, cc, kk)] = b;
@@ -390,7 +390,7 @@ export class Layers {
     if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8 * G.m.tntRad, 40 * hpScale(L.n) * G.m.tntMul, { tnt: true }) });
     if (def.capsule) G.powerup(p);
     if (def.lucky) G.lucky?.(p, valueScale(L.n) * (o.valueMul || 1));
-    if (def.rift) { S.riftShards = (S.riftShards || 0) + 0.25 * (G.m.riftW / 2); G.fx.sparks(p, 0xc07aff, 18, 6); G.fx.number(p, 0, true, false, null, 'RIFT +SHARDS'); }
+    if (def.rift) { S.riftShards = (S.riftShards || 0) + 0.25 * (G.m.riftW / 2) * Math.max(1, (S.stats.lastShardGain || 0) / 40); G.fx.sparks(p, 0xc07aff, 18, 6); G.fx.number(p, 0, true, false, null, 'RIFT +SHARDS'); }
     if (def.ember) { G.drops.spawn('gold', 3, valueScale(L.n) * 5 * (o.valueMul || 1), p); this.pending.push({ t: 0.05, fn: () => this.explode(p, 1.5, 15 * hpScale(L.n), { src: 'Ember burst' }) }); }
     if (def.vault) { S.ware.lens += 3; G.fx.sparks(p, 0xffd700, 20, 7); G.sfx.cash(); }
     if (def.spore) for (const nb of this.blocksInRadius(p, 1.6)) if (!nb.acid && !nb.boss) this.corrode(nb, nb.max * 0.6, 1, false);
@@ -404,7 +404,7 @@ export class Layers {
       for (let k = 0; k < D; k++) for (let row = 0; row < R; row++) { const nb = L.at(row, b.c, k); if (nb && !nb.boss) { const q = nb; this.pending.push({ t: 0.05 + (i++) * 0.03, fn: () => this.destroy(q, { quiet: true }) }); } }
       G.hitstop(0.06); G.shake(0.35);
     }
-    if (b.boss) { G.onWardenKilled(L.n, p); this.collapse(L); return; }
+    if (b.boss) { G.fx.wardenDeath?.(p, wardenOf(L.n).accent || 0xff3a2a); G.onWardenKilled(L.n, p); this.collapse(L); return; }
     if (o.collapse) return;
     this.checkCollapse(L);
   }
@@ -413,7 +413,7 @@ export class Layers {
     const G = this.G;
     G.fx.explosion(p, rad, o.freeze ? 0x9fe8ff : o.pull ? 0x8a6aff : 0xff9a2e);
     G.sfx.boom(); G.shake(o.tnt ? 0.5 : 0.22);
-    if (o.tnt) G.hitstop(0.05);
+    if (o.tnt) { G.hitstop(0.05); G.fx.tntRain?.(p); }
     if (o.pull) G.drops.pullAll(1.5);
     for (const b of this.blocksInRadius(p, rad)) {
       if (o.freeze) this.freeze(b, 3, 1.5);

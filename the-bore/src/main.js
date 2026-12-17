@@ -245,8 +245,18 @@ function start(hotData) {
       S.journal.push(j.id); setTimeout(() => G.ui.toast(`JOURNAL PAGE: "${j.title}" (Workshop > Codex)`), 2200);
     }
   };
+  // A run has stalled when no new layer came for `sec` seconds, or when it only creeps
+  // (fewer than 2 new layers in the last 5 minutes): a crawl is a stall too.
+  G.layerHist = [];
+  G.stalled = (sec = 60) => {
+    const t = S.stats.time, since = t - (G.lastProgress ?? S.runStart.time ?? 0);
+    if (since > sec) return true;
+    if (t - (S.runStart.time || 0) < 300) return false;
+    let n = 0; for (const h of G.layerHist) if (t - h <= 300) n++;
+    return n < 2;
+  };
   G.onLayerCollapsed = n => {
-    if (n + 1 > S.maxLayer) G.lastProgress = S.stats.time;
+    if (n + 1 > S.maxLayer) { G.lastProgress = S.stats.time; G.layerHist.push(S.stats.time); if (G.layerHist.length > 24) G.layerHist.shift(); }
     if (n !== S.layer) return;
     // balls can slip through holes and collapse deeper walls early: skip past any of those
     do { S.layer++; } while (G.layers.map.get(S.layer)?.collapsed);
@@ -508,11 +518,11 @@ function start(hotData) {
   G.depthReset = (trial) => {
     const gain = G.shardGain(); if (gain <= 0 && !trial) return sfx.deny();
     if (G.resetting) return; G.resetting = true;
-    G.cinematic(1, () => { G.resetting = false; doDepthReset(trial, gain); });
+    G.cinematic(1, () => { G.resetting = false; doDepthReset(trial, gain); }, { gain });
   };
   function doDepthReset(trial, gain) {
     const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + gain], ...(pressureBonus(S.pressure) ? [['Pressure bonus', `+${Math.round(pressureBonus(S.pressure) * 100)}%`]] : [])]);
-    S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
+    S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain; if (gain > 0) S.stats.lastShardGain = gain;
     const marks = G.payMarks(1, gain);
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
@@ -551,11 +561,11 @@ function start(hotData) {
   // every run starts with a few Workshop levels from Old Hands (Legacy)
   G.headStart = () => { const h = G.m.headUps || 0; if (h) for (const k of ['dmg', 'rate', 'balls']) S.up[k] = Math.max(S.up[k] || 0, h); };
   // the prestige cinematic swaps the world at its peak (instant for bots)
-  G.cinematic = (tier, fn) => { if (G.manual || G.noRender || !G.fx.prestige) fn(); else G.fx.prestige(tier, fn); };
+  G.cinematic = (tier, fn, o) => { if (G.manual || G.noRender || !G.fx.prestige) fn(); else G.fx.prestige(tier, fn, o); };
   G.ascend = () => {
     const gain = G.essenceGain(); if (gain <= 0) return sfx.deny();
     if (G.resetting) return; G.resetting = true;
-    G.cinematic(2, () => { G.resetting = false; doAscend(gain); });
+    G.cinematic(2, () => { G.resetting = false; doAscend(gain); }, { gain });
   };
   function doAscend(gain) {
     S.stats.essenceEarned = (S.stats.essenceEarned || 0) + gain;
@@ -583,13 +593,13 @@ function start(hotData) {
   G.breach = () => {
     const gain = G.emberGain(); if (gain <= 0) return sfx.deny();
     if (G.resetting) return; G.resetting = true;
-    G.cinematic(3, () => { G.resetting = false; doBreach(gain); });
+    G.cinematic(3, () => { G.resetting = false; doBreach(gain); }, { gain });
   };
   function doBreach(gain) {
     const report = G.runReport(`CORE BREACH ${S.breach.n + 1}`, [['Embers gained', '+' + fmt(gain)]]);
     S.stats.embersEarned = (S.stats.embersEarned || 0) + gain;
     const marks = G.payMarks(3, gain);
-    const rk = G.m.rekindle || 0, ascUp = {};
+    const rk = (G.m.rekindle || 0) + 1, ascUp = {};   // a Breach always keeps a quarter of the chart; Rekindle keeps more
     if (rk) for (const id in S.asc.up) { const l = Math.floor(S.asc.up[id] * 0.25 * rk); if (l > 0) ascUp[id] = l; }
     const breach = { ...S.breach, n: S.breach.n + 1, embers: S.breach.embers + gain, essAt: S.stats.essenceEarned || 0, ascAt: S.asc.n };
     const asc = { n: S.asc.n, essence: 0, up: ascUp, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
@@ -611,8 +621,7 @@ function start(hotData) {
   // Auto-prestige (Echo Protocol, Eternal Return): fire once the target is met and the run has stalled a minute
   G.autoPrestige = () => {
     if (G.resetting || S.trial || G.menuOpen || S.boonPick) return;
-    const stall = S.stats.time - (G.lastProgress || S.runStart.time || 0) > 60;
-    if (!stall) return;
+    if (!G.stalled(60)) return;
     if (G.m.autoAsc && S.auto.asc && G.emberGain() <= 0 && G.essenceGain() >= Math.max(1, S.auto.ascAt)) { G.ui.toast('ETERNAL RETURN: auto-ascending'); G.ascend(); return; }
     // never auto-reset away a run that is ready (or one Depth Reset short) to climb a higher tier
     if (G.essenceGain() > 0 || G.emberGain() > 0) return;
@@ -621,7 +630,7 @@ function start(hotData) {
   // Shard Forge (Reforge chart): presses Core shards while you play and while you are away
   G.forgeTick = sec => {
     if (!G.m.shardForge) return 0;
-    S.forge = (S.forge || 0) + sec * G.m.shardForge / 600;
+    S.forge = (S.forge || 0) + sec * G.m.shardForge * Math.max(1, 0.02 * (S.stats.lastShardGain || 0)) / 600;   // keeps pace with your reset size
     const n = Math.floor(S.forge); if (n > 0) { S.forge -= n; S.shards += n; S.stats.shardsForged = (S.stats.shardsForged || 0) + n; }
     return n;
   };

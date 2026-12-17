@@ -113,7 +113,7 @@ function installBot(strategy) {
     for (const id of pair) if (id && S.mods[id] < 5) { const c = window.__boreConfig.modCost(id, S.mods[id]); if (ui.canPay(c) && S.credits > c[0] * 1.5) ui.act('mod', id); }
     if (!S.slotC && ui.canPay(window.__boreConfig.SLOT_C_COST) && S.credits > 20000) ui.act('slotC');
     // upgrades: best priority per credit, repeatedly
-    for (let k = 0; k < 60; k++) {
+    for (let k = 0; k < 500; k++) {
       let best = null, bs = 0;
       for (const u of UP()) { if (u.id === 'slug' || (u.req && !u.req(S))) continue; const w = PRIO[u.id] || 0.2; if (S.up[u.id] >= ui.maxFor(u)) continue; const c = cost(u); if (c > S.credits) continue; const sc = w / c; if (sc > bs) { bs = sc; best = u; } }
       if (!best) break;
@@ -126,7 +126,7 @@ function installBot(strategy) {
     if (PR) {
       for (let k = 0; k < 20; k++) { const o = PR.FORGE.filter(u => PR.forgeAvailable(S, u) && (S.breach.up[u.id] || 0) < u.max).sort((a, b) => PR.forgeCost(a, S.breach.up[a.id] || 0) - PR.forgeCost(b, S.breach.up[b.id] || 0))[0]; if (!o) break; const c = PR.forgeCost(o, S.breach.up[o.id] || 0); if (c > S.breach.embers) break; S.breach.embers -= c; S.breach.up[o.id] = (S.breach.up[o.id] || 0) + 1; B.buys['F:' + o.id] = Math.round(B.t); }
       for (let k = 0; k < 20; k++) { const o = PR.LEGACY.filter(u => (S.legacy.up[u.id] || 0) < u.max).sort((a, b) => PR.legacyCost(a, S.legacy.up[a.id] || 0) - PR.legacyCost(b, S.legacy.up[b.id] || 0))[0]; if (!o) break; const c = PR.legacyCost(o, S.legacy.up[o.id] || 0); if (c > S.legacy.marks) break; S.legacy.marks -= c; S.legacy.up[o.id] = (S.legacy.up[o.id] || 0) + 1; }
-      S.auto.reset = true; S.auto.resetAt = 25; S.auto.asc = true; S.auto.ascAt = 8;
+      S.auto.reset = true; S.auto.resetAt = Math.max(25, Math.round((B.lastResetGain || 0) * 0.5)); S.auto.asc = true; S.auto.ascAt = 8;
       G.refresh();
     }
     if (S.stats.time - (S.quest.since || 0) > 600) ui.act('qskip');
@@ -171,12 +171,13 @@ function installBot(strategy) {
         if (S.resets > (B.seenResets || 0)) { B.seenResets = S.resets; mark('reset' + S.resets); }
         if (S.asc.n > (B.seenAsc || 0)) { B.seenAsc = S.asc.n; mark('ascend' + S.asc.n); }
         if (S.breach.n > (B.seenBreach || 0)) { B.seenBreach = S.breach.n; mark('breach' + S.breach.n); }
+        const stuck = () => B.t - B.lastLayerT > 300 || (G.stalled && G.stalled(300));
         const emb = G.emberGain ? G.emberGain() : 0;
-        if (emb >= 3 && B.t - B.lastLayerT > 300) { G.breach(); B.lastLayerT = B.t; shop(); continue; }
+        if (emb >= 3 && stuck()) { G.breach(); B.lastLayerT = B.t; shop(); continue; }
         const ess = G.essenceGain ? G.essenceGain() : 0;
-        if (ess >= 3 && B.t - B.lastLayerT > 300) { G.ascend(); B.lastLayerT = B.t; mark('ascend' + S.asc.n); shop(); continue; }
+        if (ess >= 3 && stuck()) { G.ascend(); B.lastLayerT = B.t; mark('ascend' + S.asc.n); shop(); continue; }
         const gain = G.shardGain();
-        if (gain >= 5 && B.t - B.lastLayerT > 300) { const TR = window.__boreTrials; const nextT = S.resets >= 2 && !S.trial && TR ? TR.TRIALS.find(t => !S.trialsDone.includes(t.id)) : null; if (nextT) mark('trial:' + nextT.id); if (S.resets >= 3 && strategy === 'greedy') S.pressureNext = { dense: 1, lean: 1, thin: 1 }; G.depthReset(nextT ? nextT.id : undefined); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
+        if (gain >= 5 && stuck()) { const TR = window.__boreTrials; const nextT = S.resets >= 2 && !S.trial && TR ? TR.TRIALS.find(t => !S.trialsDone.includes(t.id)) : null; if (nextT) mark('trial:' + nextT.id); B.lastResetGain = gain; G.depthReset(nextT ? nextT.id : undefined); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
       }
     } catch (e) { B.errors.push(String(e && e.stack || e)); }
     const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events, caches: S.stats.caches || 0, cacheCr: Math.round(S.stats.cacheCr || 0), caroms: S.stats.caroms || 0, items: S.stats.items || 0, finds: S.stats.finds || 0, uniq: S.loot ? Object.keys(S.loot.col).length : 0, boostsGot: S.stats.boostsGot || 0, boostsUsed: S.stats.boostsUsed || 0, dust: S.loot ? S.loot.dust : 0, bestR: S.stats.bestRarity || 0, asc: S.asc.n, ess: S.asc.essence, breach: S.breach.n, embers: S.breach.embers, marks: S.legacy.marks };

@@ -3,12 +3,9 @@
 // the sack has room); the Magnet stat widens the instant-grab radius. A full sack visibly rejects loot.
 import * as THREE from 'three';
 import { TUN, ARENA } from './config.js';
-import { basic } from './ps1.js';
 import { DROP_COLOR } from './layers.js';
-import { iconCanvas } from './art/icons.js';
 import { flyIcon, bump, shake, popText } from './anim.js';
 
-const GEO = new THREE.OctahedronGeometry(0.13, 0);
 const MAX = 200;            // hard cap on loose drops; past it new ones merge into a resting pile of the same kind
 const AUTO_T = 2.2;         // seconds on the floor before a drop drifts to you on its own (sack has room)
 const AUTO_R = 32;          // ...from at most this far away (the whole wall face, not the far end of the tunnel)
@@ -17,16 +14,9 @@ const backOut = t => { const c = 2.2; return 1 + (c + 1) * Math.pow(t - 1, 3) + 
 
 export class Drops {
   constructor(G) {
-    this.G = G; this.list = []; this.mats = {}; this.red = {};
-    // drops are billboard sprites of their pixel-art icons (the PS1 way), with the old gem as fallback
-    for (const k in DROP_COLOR) {
-      const c = iconCanvas(k);
-      if (c) {
-        const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
-        this.mats[k] = new THREE.SpriteMaterial({ map: t, alphaTest: 0.5, fog: true });
-        this.red[k] = new THREE.SpriteMaterial({ map: t, alphaTest: 0.5, fog: false, color: REJ });   // "no room" flash
-      } else this.mats[k] = this.red[k] = basic({ color: DROP_COLOR[k] });
-    }
+    this.G = G; this.list = [];
+    // drops are billboards of their pixel-art icons (the PS1 way), all drawn in one batch by the FX layer
+    // (draw() below). d.m is a plain transform holding position/scale; material.color is its tint.
     this.tmp = new THREE.Vector3(); this.scr = new THREE.Vector3(); this.fullWarn = 0; this.pickT = 0; this.streak = 0; this.streakT = 0; this.flyT = 0; this.fullT = 0;
   }
   spawn(res, count, amt, p) {
@@ -35,16 +25,15 @@ export class Drops {
         const same = this.list.find(d => d.res === res && !d.claimed && !d.magnet) || this.list.find(d => d.res === res && !d.claimed);
         if (same) { same.amt += amt; same.n = (same.n || 1) + 1; same.pop = Math.min(same.pop, 0.55); continue; }
       }
-      const mat = this.mats[res], m = mat.isSpriteMaterial ? new THREE.Sprite(mat) : new THREE.Mesh(GEO, mat);
-      const s0 = res === 'relic' ? 0.42 : 0.3; if (m.isSprite) m.scale.setScalar(0.01);
+      const m = { position: new THREE.Vector3(), scale: new THREE.Vector3(0.01, 0.01, 1), material: { color: new THREE.Color(DROP_COLOR[res] ?? 0xffffff) }, isSprite: true };
+      const s0 = res === 'relic' ? 0.42 : 0.3;
       m.position.copy(p).add(this.tmp.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0.6));
-      this.G.scene.add(m);
       // pop out toward the shooter in a fountain arc
       const ang = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.2;
       this.list.push({ res, amt, m, s0, v: new THREE.Vector3(Math.cos(ang) * sp, 3.2 + Math.random() * 2.6, 2 + Math.random() * 2.4), claimed: null, magnet: false, age: 0, pop: 0, sq: 0, mt: 0, rej: 0, ph: Math.random() * 6.28, rest: false, n: 1, base: s0 });
     }
   }
-  remove(d) { this.G.scene.remove(d.m); const i = this.list.indexOf(d); if (i >= 0) this.list.splice(i, 1); }
+  remove(d) { const i = this.list.indexOf(d); if (i >= 0) this.list.splice(i, 1); }
   carryFull() { return this.G.S.carryN >= this.G.m.carry; }
   pullAll(t) { this.pullT = Math.max(this.pullT || 0, t); }
   collect(d) {
@@ -85,7 +74,6 @@ export class Drops {
     this.tmp.copy(d.m.position).sub(pp).setY(0); if (this.tmp.lengthSq() < 1e-4) this.tmp.set(0, 0, -1);
     this.tmp.normalize().multiplyScalar(2.6);
     d.v.set(this.tmp.x, 4.2, this.tmp.z); d.rej = 1.4; d.rest = false;
-    if (d.m.isSprite) d.m.material = this.red[d.res];
     this.fullPing();
   }
   fullPing() {
@@ -105,8 +93,18 @@ export class Drops {
         const b = L[j]; if (b.res !== a.res || !b.rest || b.claimed || b.age < 5) continue;
         if (Math.abs(a.m.position.x - b.m.position.x) > 1.1 || Math.abs(a.m.position.z - b.m.position.z) > 1.1) continue;
         a.amt += b.amt; a.n += b.n; a.pop = 0.55; a.s0 = a.base * Math.min(1.7, 1 + 0.2 * Math.log2(a.n));
-        this.G.scene.remove(b.m); L.splice(j, 1); j--;
+        L.splice(j, 1); j--;
       }
+    }
+  }
+
+  // one billboard per drop in the FX cutout batch; a rejected drop flashes red ("no room")
+  draw(fx) {
+    const cut = fx.cut, I = fx.F.icon;
+    for (const d of this.list) {
+      const m = d.m, p = m.position, f = I[d.res];
+      if (f) { const red = d.rej > 0.9; cut.push(p.x, p.y, p.z, m.scale.x, m.scale.y, 0, red ? REJ.r : 1, red ? REJ.g : 1, red ? REJ.b : 1, 1, f); }
+      else { const c = m.material.color; cut.push(p.x, p.y, p.z, m.scale.x * 0.6, m.scale.y * 0.6, 0, c.r, c.g, c.b, 1, fx.F.chunk[0]); }
     }
   }
 
@@ -123,8 +121,8 @@ export class Drops {
         d.sq = Math.max(0, d.sq - dt * 6);
         const s = d.s0 * (d.pop < 1 ? Math.max(0.05, backOut(d.pop)) : 1) * Math.max(0.2, Math.min(1, d.m.position.distanceTo(G.camera.position) / (d.magnet ? 2.2 : 1.6)));   // shrink as it nears the lens
         d.m.scale.set(s * (1 + 0.3 * d.sq), s * (1 - 0.35 * d.sq), 1);
-        if (d.rej > 0) { d.rej -= dt; if (d.rej <= 0.9 && d.m.material !== this.mats[d.res]) d.m.material = this.mats[d.res]; }
-      } else d.m.rotation.y += dt * 3;
+        if (d.rej > 0) d.rej -= dt;
+      }
       if (d.claimed) continue; // a drone is moving it
       const relic = d.res === 'relic';
       const dist = p.distanceTo(pp);

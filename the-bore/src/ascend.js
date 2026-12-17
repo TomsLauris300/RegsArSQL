@@ -3,7 +3,8 @@
 // companions, relics, milestones and orders, and pays Void Essence for the Reforge grid.
 export const ASC_MIN_LAYER = 60;
 export const ASC_MIN_RESETS = 2;   // Depth Resets needed since the last ascension
-export const ascResetsLeft = S => Math.max(0, ASC_MIN_RESETS - ((S.resets || 0) - (S.asc.resetsAt || 0)));
+export const ascResetsNeed = S => (S.asc.n > 0 || (S.breach && S.breach.n > 0)) ? 1 : ASC_MIN_RESETS;   // the first Ascension takes two Depth Resets, later ones one
+export const ascResetsLeft = S => Math.max(0, ascResetsNeed(S) - ((S.resets || 0) - (S.asc.resetsAt || 0)));
 
 export function essenceFor(S, mul = 1) {
   if (S.maxLayer < ASC_MIN_LAYER || ascResetsLeft(S) > 0) return 0;
@@ -30,7 +31,7 @@ export const ASC_UPS = [
   A('autoreset', 'Echo Protocol', 0, 5, ['tide'], 1, 5, 1, () => 'Auto Depth Reset: resets by itself once shards reach your target and the run stalls (toggle in Deep Core)', (m, l) => { m.autoReset = l; }),
   A('voidorb', 'Void Orb', 2, 5, ['lure'], 3, 4, 2.2, l => l ? `Every ${10 - 2 * l}th shot is a Void Orb: a heavy ball that eats any filler, pierces 2 blocks and pulls drops in` : 'A heavy orb that eats filler', (m, l) => { m.voidOrb = l; }),
   A('riftveins', 'Rift Veins', 4, 5, ['pack'], 3, 4, 2.2, l => l ? `Rift geodes grow in the veins (${['', 'rare', 'common', 'rich'][l]}): each adds Core shards to your next Depth Reset` : 'Rift geodes in the veins', (m, l) => { m.riftW = 2 * l; }),
-  A('shardforge', 'Shard Forge', 6, 5, ['oracle'], 5, 5, 2.0, l => l ? `A forge in camp presses ${l} Core shard${l > 1 ? 's' : ''} per 10 min of play, plus while you are away` : 'Presses Core shards over time', (m, l) => { m.shardForge = l; }),
+  A('shardforge', 'Shard Forge', 6, 5, ['oracle'], 5, 5, 2.0, l => l ? `A forge in camp presses ${l} Core shard${l > 1 ? 's' : ''} per 10 min (more as your resets grow), plus while you are away` : 'Presses Core shards over time', (m, l) => { m.shardForge = l; }),
 ];
 export function ascCost(u, l) { return Math.round(u.base * Math.pow(u.growth, l)); }
 export function ascAvailable(S, u) { return u.req.every(r => (S.asc.up[r] || 0) > 0); }

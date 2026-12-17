@@ -42,7 +42,7 @@ export class Debris {
   get alive() { return this.list.length; }
   // size: cube edge in metres; col: THREE.Color (linear); glow 0..1 makes it a hot ember chunk
   spawn(x, y, z, vx, vy, vz, size, col, life, glow = 0) {
-    let c = this.free.pop();
+    let c = this.list.length < (this.limit || this.cap) ? this.free.pop() : null;
     if (!c) { c = this.list[(Math.random() * this.list.length) | 0]; if (!c) return; }   // full: recycle a random live chunk
     else this.list.push(c);
     c.x = x; c.y = y; c.z = z; c.vx = vx; c.vy = vy; c.vz = vz;
@@ -77,7 +77,7 @@ export class Debris {
       if (c.x > lim) { c.x = lim; c.vx *= -0.45; } else if (c.x < -lim) { c.x = -lim; c.vx *= -0.45; }
       if (inT && c.y > TUN.h - h) { c.y = TUN.h - h; if (c.vy > 0) c.vy *= -0.3; }
       if (c.z > ARENA.maxZ) { c.z = ARENA.maxZ; c.vz *= -0.4; }
-      c.glow *= Math.exp(-dt * 1.2);
+      c.glow *= Math.exp(-dt * 2.5);
     }
   }
   sync() {

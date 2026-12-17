@@ -8,26 +8,15 @@
 import * as THREE from 'three';
 import { TUN, ARENA, MODS, fusionsOf } from './config.js';
 import { sweepBox, sweepGrid } from './collide.js';
-import { basic, canvasTex } from './ps1.js';
-import { ballCanvas, glowCanvas } from './art/props.js';
-import { ringFrames, RING_FRAMES } from './art/fx-art.js';
 import { TRAIL_MAX, trailById, TRAILS } from './cosmetics.js';
 
-// balls are camera-facing pixel sprites (a shaded 16px ball tinted per mod) with a dithered additive glow;
-// the sprite quad is doubled so scale == radius, exactly like the old unit sphere
-const SPR = (() => { const g = new THREE.Sprite().geometry.clone(); g.scale(2, 2, 2); return g; })();
-let BALL_T = null, GLOW_T = null;
-const ballTex = () => BALL_T || (BALL_T = canvasTex(ballCanvas(), false));
-const glowTex = () => GLOW_T || (GLOW_T = canvasTex(glowCanvas(), false));
-// impact shock ring: a pixel ring texture on a quad laid flat against the struck surface
-const RING = new THREE.PlaneGeometry(2, 2);
-let RING_T = null;
-const ringTex = () => RING_T || (RING_T = ringFrames(16).map(c => canvasTex(c, false)));
+// balls, halos, trails and impact rings are drawn by the FX batches (src/batch.js): one draw call each
+// kind for every ball in play. A ball's quad is 2r across, squashed along the contact normal on impact.
 const TRAIL_N = TRAIL_MAX;
-const TC = new THREE.Color();
+const TC = new THREE.Color(), MC = new THREE.Color();
+const FL = { chain: [0.75, 0.93, 1], frost: [0.75, 0.95, 1], pierce: [1, 1, 1], heavy: [0.55, 0.55, 0.6], echo: [0.75, 0.6, 1], seeker: [1, 0.42, 0.84], drill: [1, 0.7, 0.28], midas: [1, 0.85, 0.2] };
 const MAX_ITER = 12;
 const BIG = 1e4;
-const AX = ['x', 'y', 'z'];
 
 // Solid boxes that never move: the pit wall around the mouth doubles as the tunnel walls and roof.
 const STATIC = [
@@ -42,29 +31,15 @@ export class Balls {
     this.hit0 = { t: 0, axis: 0, sign: 0, blk: null, kind: '' };
     this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3();
     for (let i = 0; i < 110; i++) this.addSlot();
-    this.rings = [];
-    for (let i = 0; i < 40; i++) {
-      const m = new THREE.Mesh(RING, basic({ map: ringTex()[0], color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      m.visible = false; this.G.scene.add(m); this.rings.push({ m, life: 0, size: 1, f: 0 });
-    }
-    this.ri = 0;
+    this.du = new THREE.Vector3(); this.dw = new THREE.Vector3(); this.dd = new THREE.Vector3();
   }
   // the pool starts at 110 balls and grows on demand up to 240 (late-game volleys, splits, echoes)
   addSlot() {
-    const G = this.G;
-    {
-      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: ballTex(), color: 0xffffff, alphaTest: 0.5 })); m.geometry = SPR; m.visible = false; G.scene.add(m);
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffffff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
-      halo.geometry = SPR; m.add(halo); halo.scale.setScalar(2.4);
-      const tg = new THREE.BufferGeometry();
-      tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
-      tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
-      const trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      trail.frustumCulled = false; trail.visible = false; G.scene.add(trail);
-      const hist = []; for (let k = 0; k < TRAIL_N; k++) hist.push(new THREE.Vector3());
-      const slot = { m, halo, trail, hist, hn: 0, alive: false, pos: m.position, vel: new THREE.Vector3(), col: new THREE.Color(), ignore: new Set() };
-      this.pool.push(slot); return slot;
-    }
+    // m is a plain transform (not in the scene): its position is the ball's position, events may set its scale
+    const m = new THREE.Object3D();
+    const hist = []; for (let k = 0; k < TRAIL_N; k++) hist.push(new THREE.Vector3());
+    const slot = { m, hist, hn: 0, alive: false, pos: m.position, vel: new THREE.Vector3(), col: new THREE.Color(), ignore: new Set(), emit: 0 };
+    this.pool.push(slot); return slot;
   }
 
   // ------------------------------------------------------------ recipe & stats
@@ -107,17 +82,15 @@ export class Balls {
     b.orb = !!o.orb; if (b.orb) b.r *= 1.8;
     b.pos.copy(origin); b.vel.copy(dir).normalize().multiplyScalar(b.baseSpeed);
     b.col.setHex(o.color || this.colorFor(mods, fus));
-    b.m.material.color.copy(b.col); b.halo.material.color.copy(b.col);
-    b.m.scale.setScalar(b.r); b.m.visible = true;
+    b.m.scale.setScalar(b.r);
     for (const h of b.hist) h.copy(origin); b.hn = 0;
-    b.trail.visible = true;
     return b;
   }
 
   kill(b, fizzle) {
     if (b.orb && b.alive) this.G.drops.pullAll?.(1.2);
     if (fizzle) { this.G.fx.sparks(b.pos, b.col.getHex(), 5, 2.5); this.ring(b.pos, 1, 0.25, b.col.getHex()); }
-    b.alive = false; b.m.visible = false; b.trail.visible = false;
+    b.alive = false;
   }
 
   // ------------------------------------------------------------ swept collision
@@ -208,22 +181,10 @@ export class Balls {
       }
       if (!b.alive) continue;
       this.pushHist(b, true);
-      // squash on impact: flatten along the contact normal, bulge sideways
+      // squash on impact decays (drawn in draw())
       b.sq = Math.max(0, b.sq - dt * 10);
-      const k = b.sq, r = b.r;
-      b.m.scale.set(r, r, r);
-      if (k > 0) { b.m.scale.multiplyScalar(1 + 0.25 * k); b.m.scale[AX[b.sqAxis]] = r * (1 - 0.5 * k); }
-      b.halo.material.opacity = (0.2 + 0.25 * k) * (b.slug ? Math.min(1, b.age * 6) * 0.6 : 1) + 0.12 * (b.carom || 0);
-      this.drawTrail(b);
     }
     this.caroms();
-    for (const e of this.rings) {
-      if (e.life <= 0) continue;
-      e.life -= dt; const k = 1 - e.life / e.max;
-      e.m.scale.setScalar(e.size * (0.25 + 0.95 * Math.sqrt(k)));
-      const f = Math.min(RING_FRAMES - 1, (k * RING_FRAMES) | 0); if (f !== e.f) { e.f = f; e.m.material.map = ringTex()[f]; }
-      if (e.life <= 0) e.m.visible = false;
-    }
   }
 
   pushHist(b, frame) {
@@ -232,18 +193,82 @@ export class Balls {
     if (!frame && last.distanceToSquared(b.pos) < 1e-6) return;
     H[b.hn % TRAIL_N].copy(b.pos); b.hn++;
   }
-  drawTrail(b) {
-    const pos = b.trail.geometry.attributes.position.array, col = b.trail.geometry.attributes.color.array;
-    const n = Math.min(b.hn, TRAIL_N);
-    const st = b.owner === 'player' ? trailById(this.G.S.trail) : TRAILS[0], L = Math.min(n, st.len), t = performance.now() / 1000;
-    for (let i = 0; i < TRAIL_N; i++) {
-      const src = b.hist[(b.hn - 1 - Math.min(i, n - 1) + TRAIL_N * 4) % TRAIL_N];
-      pos[i * 3] = src.x; pos[i * 3 + 1] = src.y; pos[i * 3 + 2] = src.z;
-      const f = Math.max(0, 1 - i / L) * 0.9;
-      if (f > 0) st.col(TC, f, i, b, t); else TC.setRGB(0, 0, 0);
-      col[i * 3] = TC.r; col[i * 3 + 1] = TC.g; col[i * 3 + 2] = TC.b;
+  // ------------------------------------------------------------ drawing (FX batches, render time only)
+  draw(fx, rdt, t) {
+    const F = fx.F, cut = fx.cut, add = fx.add, L = fx.lines;
+    const stP = trailById(this.G.S.trail);
+    const budget = fx.q();
+    for (const b of this.pool) {
+      if (!b.alive) continue;
+      const p = b.pos, r = b.r, k = b.sq;
+      // squash: flatten along the contact normal, bulge sideways (a camera-facing quad shows x and y)
+      let sx = r, sy = r;
+      if (k > 0) { sx = sy = r * (1 + 0.25 * k); if (b.sqAxis === 0) sx = r * (1 - 0.5 * k); else if (b.sqAxis === 1) sy = r * (1 - 0.5 * k); }
+      const c = b.col;
+      cut.push(p.x, p.y, p.z, 2 * sx, 2 * sy, 0, c.r, c.g, c.b, 1, F.ball);
+      const ha = (0.2 + 0.25 * k) * (b.slug ? Math.min(1, b.age * 6) * 0.6 : 1) + 0.12 * (b.carom || 0);
+      add.push(p.x, p.y, p.z, 4.8 * sx, 4.8 * sy, 0, c.r, c.g, c.b, ha, F.glow);
+      this.drawTrail(b, b.owner === 'player' ? stP : TRAILS[0], L, t);
+      if (!b.mini || Math.random() < 0.3) this.drawMods(b, fx, L, rdt, t, budget);
     }
-    b.trail.geometry.attributes.position.needsUpdate = true; b.trail.geometry.attributes.color.needsUpdate = true;
+  }
+  // the cosmetic trail: history holds every frame position and bounce point, so it bends exactly at contacts
+  drawTrail(b, st, L, t) {
+    const n = Math.min(b.hn, TRAIL_N), len = Math.min(n, st.len);
+    if (len < 2) return;
+    const H = b.hist, base = b.hn - 1 + TRAIL_N * 4;
+    let a = H[base % TRAIL_N];
+    st.col(TC, 0.9, 0, b, t); let r0 = TC.r, g0 = TC.g, b0 = TC.b;
+    for (let i = 1; i < len; i++) {
+      const q = H[(base - i) % TRAIL_N];
+      const f = Math.max(0, 1 - i / len) * 0.9;
+      if (f > 0) st.col(TC, f, i, b, t); else TC.setRGB(0, 0, 0);
+      L.seg(a.x, a.y, a.z, q.x, q.y, q.z, r0, g0, b0, TC.r, TC.g, TC.b);
+      a = q; r0 = TC.r; g0 = TC.g; b0 = TC.b;
+    }
+  }
+  // mod flavour on top of the cosmetic trail: lightning, frost, embers, drips, a white-hot pierce core...
+  drawMods(b, fx, L, rdt, t, budget) {
+    const m = b.mods; if (!m) return;
+    const n = Math.min(b.hn, TRAIL_N); if (n < 3) return;
+    const H = b.hist, base = b.hn - 1 + TRAIL_N * 4, r = b.r;
+    const seg = Math.min(n, 9);
+    // perpendicular frame from the newest trail direction
+    const d = this.dd.copy(H[base % TRAIL_N]).sub(H[(base - 2) % TRAIL_N]); if (d.lengthSq() < 1e-8) d.copy(b.vel);
+    d.normalize();
+    const u = this.du.set(0, 1, 0).cross(d); if (u.lengthSq() < 1e-4) u.set(1, 0, 0); u.normalize();
+    const w = this.dw.copy(d).cross(u);
+    const line = (key, off, every, jitter, helix) => {
+      const C = FL[key]; let px = 0, py = 0, pz = 0;
+      for (let i = 0; i < seg; i++) {
+        const q = H[(base - i) % TRAIL_N], f = (1 - i / seg) * 0.85;
+        let ox = 0, oy = 0, oz = 0;
+        if (off) { ox = u.x * off; oy = u.y * off; oz = u.z * off; }
+        if (jitter && i) { const j1 = (Math.random() - 0.5) * jitter, j2 = (Math.random() - 0.5) * jitter; ox += u.x * j1 + w.x * j2; oy += u.y * j1 + w.y * j2; oz += u.z * j1 + w.z * j2; }
+        if (helix) { const a = t * 18 + i * 1.1 + helix; const cs = Math.cos(a) * r * 1.3, sn = Math.sin(a) * r * 1.3; ox += u.x * cs + w.x * sn; oy += u.y * cs + w.y * sn; oz += u.z * cs + w.z * sn; }
+        const x = q.x + ox, y = q.y + oy, z = q.z + oz;
+        if (i && (!every || i % every)) { const fp = (1 - (i - 1) / seg) * 0.85; L.seg(px, py, pz, x, y, z, C[0] * fp, C[1] * fp, C[2] * fp, C[0] * f, C[1] * f, C[2] * f); }
+        px = x; py = y; pz = z;
+      }
+    };
+    const fl = 0.6 + 0.4 * Math.sin(t * 40 + b.age * 7);
+    if (m.chain) { if (Math.random() < 0.7 * fl + 0.3) line('chain', 0, 0, r * 2.2); }
+    if (m.pierce) line('pierce', 0, 0, 0);
+    if (m.heavy) { line('heavy', r * 0.7, 0, 0); line('heavy', -r * 0.7, 0, 0); }
+    if (m.frost) line('frost', r * 0.9 * Math.sin(t * 6), 2, 0);
+    if (m.echo) line('echo', -r * 1.2, 3, 0);
+    if (m.seeker) line('seeker', 0, 2, r * 0.8);
+    if (m.drill) { line('drill', 0, 0, 0, 1e-3); line('drill', 0, 0, 0, Math.PI); }
+    // particle flavour, rate-limited per ball and scaled by the FX budget
+    b.emit += rdt * 22 * budget;
+    if (b.emit < 1) return;
+    b.emit -= 1; if (b.emit > 2) b.emit = 0;
+    const p = H[(base - 1) % TRAIL_N];
+    if (m.blast) fx.part({ frame: fx.F.mote, add: true, x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 1.5, vy: 0.5 + Math.random(), vz: (Math.random() - 0.5) * 1.5, grav: 4, drag: 1, life: 0.35 + Math.random() * 0.3, size: 0.07, col: MC.setHex(Math.random() < 0.5 ? 0xffa030 : 0xff5a10) });
+    else if (m.frost && Math.random() < 0.6) fx.part({ frame: fx.F.mote, x: p.x + (Math.random() - 0.5) * r * 2, y: p.y, z: p.z, vy: -0.4, drag: 0.5, life: 0.5 + Math.random() * 0.4, size: 0.05, col: MC.setHex(0xdff4ff) });
+    else if (m.acid && Math.random() < 0.6) fx.part({ frames: fx.F.blob, x: p.x, y: p.y - r * 0.5, z: p.z, vy: -0.5, grav: 10, bounce: -1, life: 0.9, size: 0.07, col: MC.setHex(0x9cff3a) });
+    else if (m.midas && Math.random() < 0.4) fx.part({ frames: fx.F.glint, add: true, x: p.x + (Math.random() - 0.5) * r * 3, y: p.y + (Math.random() - 0.5) * r * 3, z: p.z, life: 0.35, size: 0.22, twinkle: 1, col: MC.setHex(0xffd84a) });
+    else if (m.quake && Math.random() < 0.3) fx.part({ frame: fx.F.mote, x: p.x, y: p.y, z: p.z, vy: 0.2, grav: 8, bounce: 0.2, life: 0.6, size: 0.06, col: MC.setHex(0xd08a50) });
   }
 
   // mirror reflection about the contact normal: only the normal component flips, speed is kept
@@ -255,13 +280,7 @@ export class Balls {
     b.burrow = b.burrowMax;
   }
 
-  ring(p, axis, size, color) {
-    const e = this.rings[this.ri++ % this.rings.length];
-    e.m.position.copy(p); e.m.rotation.set(axis === 1 ? Math.PI / 2 : 0, axis === 0 ? Math.PI / 2 : 0, 0);
-    e.m.material.color.setHex(color); e.size = size; e.max = e.life = 0.22; e.m.visible = true; e.m.scale.setScalar(0.01);
-    e.f = 0; e.m.material.map = ringTex()[0];
-    e.m.position.z += axis === 2 ? 0.02 : 0;   // keep it off the face it hit
-  }
+  ring(p, axis, size, color) { this.G.fx.ring(p, axis, size, color); }   // flat on the struck surface (no-op headless)
 
   contactPoint(b, h, out) { return out.set(b.pos.x - h.nx * b.r, b.pos.y - h.ny * b.r, b.pos.z - h.nz * b.r); }
 
@@ -433,7 +452,7 @@ export class Balls {
     G.sfx.hit(G.comboN, b.owner !== 'player'); if (crit) G.sfx.crit();
     G.fx.sparks(cp, crit ? 0xffffff : 0xffd9a0, crit ? 8 : 4, crit ? 7 : 4);
     this.ring(cp, h.axis, crit ? 0.9 : 0.55, crit ? 0xffffff : b.col.getHex());
-    if (crit && dmg > blk.hp * 0.5) G.hitstop(0.03);
+    if (crit && dmg > blk.hp * 0.5) G.fx.punch(0.03);   // rate-limited hit-stop (none headless)
     const o = { src: b.owner === 'turret' ? 'Turrets' : b.cue ? 'Cue ball' : b.mini ? 'Mini balls' : undefined, pierce: !!m.pierce || b.rail, crit, drillBonus, midas, valueMul: 1 + 0.1 * (m.midas || 0), dir: b.vel, bank: b.wallHits > 0 };
     // frost applies before the damage so the opening hit already benefits
     if (m.frost) L.freeze(blk, 2 + 0.5 * m.frost, 1 + (0.2 + 0.1 * m.frost) * M.elemMul);

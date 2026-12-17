@@ -29,7 +29,7 @@ export const breachAscLeft = S => Math.max(0, BREACH_MIN_ASC - ((S.asc.n || 0) -
 export function embersFor(S, mul = 1) {
   if (S.maxLayer < BREACH_MIN_LAYER || breachAscLeft(S) > 0) return 0;
   const ess = Math.max(0, (S.stats.essenceEarned || 0) - (S.breach.essAt || 0));
-  return Math.floor((3 * Math.pow((S.maxLayer - 80) / 20, 1.4) + Math.sqrt(ess) / 3) * Math.pow(1.25, S.breach.n || 0) * mul);
+  return Math.floor((5 * Math.pow((S.maxLayer - 80) / 20, 1.4) + Math.sqrt(ess) / 3) * Math.pow(1.25, S.breach.n || 0) * mul);
 }
 
 const F = (id, name, x, y, req, max, base, growth, desc, eff) => ({ id, name, x, y, req, max, base, growth, desc, eff });
@@ -38,7 +38,7 @@ export const FORGE = [
   F('twin', 'Twin Bore', 1, 1, ['heat'], 3, 2, 2.5, l => l ? `A second launcher on your shoulder fires your recipe on its own at ${[0, 35, 50, 70][l]}% of your rate` : 'A second launcher that fires by itself', (m, l) => { m.twinBore = l; }),
   F('magma', 'Magma Core', 5, 1, ['heat'], 3, 2, 2.5, l => l ? `Balls melt through ${l >= 3 ? 'unlimited' : 4 * l} filler blocks per bounce; armor takes +${50 * l}% damage` : 'Balls melt filler and armor', (m, l) => { m.burrow += l >= 3 ? 99 : 4 * l; m.armorMul *= 1 + 0.5 * l; }),
   F('autoasc', 'Eternal Return', 0, 2, ['twin'], 1, 4, 1, () => 'Auto-Ascend: ascends by itself once Void Essence reaches your target and the run stalls', (m, l) => { m.autoAsc = l; }),
-  F('rekindle', 'Rekindle', 2, 2, ['twin'], 4, 3, 2.0, l => `Keep ${25 * l}% of every Reforge chart level through a Breach`, (m, l) => { m.rekindle = l; }),
+  F('rekindle', 'Rekindle', 2, 2, ['twin'], 3, 3, 2.0, l => `Keep ${25 * (l + 1)}% of every Reforge chart level through a Breach (25% without it)`, (m, l) => { m.rekindle = l; }),
   F('seams', 'Ember Seams', 4, 2, ['magma'], 3, 3, 2.2, l => l ? `Ember ore runs through the veins (${['', 'rare', 'common', 'rich'][l]}): each one bursts into fire and pays 5x gold` : 'Ember ore in the veins', (m, l) => { m.emberW = 2.5 * l; }),
   F('stoke', 'Stoked Shards', 6, 2, ['magma'], 10, 2, 1.8, l => `x${1 + l} Core shards and x${(1 + 0.5 * l).toFixed(1)} Void Essence`, (m, l) => { m.shardMul *= 1 + l; m.essMul *= 1 + 0.5 * l; }),
   F('deeptime', 'Deep Time', 1, 3, ['autoasc', 'rekindle'], 5, 3, 2.0, l => `Away earnings x${(1 + 0.5 * l).toFixed(1)}, kept up to ${4 * l} h longer; the lab runs x${(1 + 0.2 * l).toFixed(1)} faster`, (m, l) => { m.offlineMul *= 1 + 0.5 * l; m.offlineCapAdd += 4 * l; m.labSpeed *= 1 + 0.2 * l; }),
