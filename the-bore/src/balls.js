@@ -84,7 +84,7 @@ export class Balls {
     b.rail = !!fus.railgun;
     b.split = !o.mini && !!mods.split;
     b.seek = !!o.seek || (o.mini && !!fus.swarm);
-    b.slug = false; b.carom = 0; b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1; b.deadeyeAt = -1;
+    b.slug = false; b.carom = 0; b.cue = false; b.mass = 0; b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1; b.deadeyeAt = -1;
     b.age = 0; b.sq = 0; b.sqAxis = 0; b.ignore.clear();
     b.pos.copy(origin); b.vel.copy(dir).normalize().multiplyScalar(b.baseSpeed);
     b.col.setHex(o.color || this.colorFor(mods, fus));
@@ -199,7 +199,7 @@ export class Balls {
     for (const b of this.pool) {
       if (!b.alive) continue;
       b.age += dt;
-      if (b.age > 14) { this.kill(b, true); continue; }
+      if (b.age > 14 && !b.cue) { this.kill(b, true); continue; }
       let t = dt, iter = 0;
       while (t > 1e-7 && b.alive && iter++ < MAX_ITER) {
         const h = this.sweep(b.pos, b.vel, t, b.r, b);
@@ -387,10 +387,11 @@ export class Balls {
         const dist = Math.sqrt(d2); d.set(dx / dist, dy / dist, dz / dist);
         const rel = (a.vel.x - b.vel.x) * d.x + (a.vel.y - b.vel.y) * d.y + (a.vel.z - b.vel.z) * d.z;
         if (rel <= 0) continue;   // already separating
-        const ma = a.r * a.r * a.r, mb = b.r * b.r * b.r, J = 2 * rel / (ma + mb);
+        const ma = a.mass || a.r * a.r * a.r, mb = b.mass || b.r * b.r * b.r, J = 2 * rel / (ma + mb);
         a.vel.addScaledVector(d, -J * mb); b.vel.addScaledVector(d, J * ma);
         const push = (rr - dist) / 2 + 1e-4; a.pos.addScaledVector(d, -push); b.pos.addScaledVector(d, push);
         a.carom = Math.min(4, (a.carom || 0) + 1); b.carom = Math.min(4, (b.carom || 0) + 1);
+        if (a.cue || b.cue) { const c = a.cue ? a : b, o = a.cue ? b : a; if (o.owner === 'player') G.events.cueHit(c); }
         a.sq = b.sq = 1; a.sqAxis = b.sqAxis = Math.abs(d.x) > Math.abs(d.z) ? 0 : 2;
         G.S.stats.caroms = (G.S.stats.caroms || 0) + 1;
         if (G.S.stats.caroms === 3 && G.started) G.ui.toast('CAROM! Balls that hit each other charge +25% damage for their next block');
@@ -421,7 +422,7 @@ export class Balls {
     G.fx.sparks(cp, crit ? 0xffffff : 0xffd9a0, crit ? 8 : 4, crit ? 7 : 4);
     this.ring(cp, h.axis, crit ? 0.9 : 0.55, crit ? 0xffffff : b.col.getHex());
     if (crit && dmg > blk.hp * 0.5) G.hitstop(0.03);
-    const o = { src: b.owner === 'turret' ? 'Turrets' : b.mini ? 'Mini balls' : undefined, pierce: !!m.pierce || b.rail, crit, drillBonus, midas, valueMul: 1 + 0.1 * (m.midas || 0), dir: b.vel, bank: b.wallHits > 0 };
+    const o = { src: b.owner === 'turret' ? 'Turrets' : b.cue ? 'Cue ball' : b.mini ? 'Mini balls' : undefined, pierce: !!m.pierce || b.rail, crit, drillBonus, midas, valueMul: 1 + 0.1 * (m.midas || 0), dir: b.vel, bank: b.wallHits > 0 };
     // frost applies before the damage so the opening hit already benefits
     if (m.frost) L.freeze(blk, 2 + 0.5 * m.frost, 1 + (0.2 + 0.1 * m.frost) * M.elemMul);
     let killed = L.damage(blk, dmg, o);

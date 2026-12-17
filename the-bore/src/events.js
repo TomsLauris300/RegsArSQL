@@ -12,6 +12,7 @@ export const EVENTS = {
   rain:    { name: 'CRYSTAL RAIN', w: 2, dur: 9,  desc: 'Crystals fall from the ceiling' },
   blackout:{ name: 'BLACKOUT',     w: 2, dur: 15, desc: 'The lamps die. +30% crit chance in the dark' },
   meteor:  { name: 'METEOR STRIKE',w: 2, dur: 25, desc: 'Pound the meteor for ore and ingots' },
+  cue:     { name: 'CUE BALL',     w: 2, dur: 24, desc: 'A heavy cue ball rolls in. Hit it with your balls: every carom speeds it up and makes it hit harder' },
 };
 const GREM_HITS = 8, MET_HITS = 14;
 
@@ -46,6 +47,24 @@ export class Events {
     if (id === 'surge') { G.power.rapid = Math.max(G.power.rapid, def.dur); G.power.multi = Math.max(G.power.multi, def.dur); }
     if (id === 'gremlin') this.spawnGremlin();
     if (id === 'meteor') this.spawnMeteor();
+    if (id === 'cue') this.spawnCue();
+  }
+
+  // Cue Ball: a heavy white ball inside the containment zone. It never fizzles while the event runs.
+  // Player balls that carom into it push it (it weighs 4 balls), speed it up and raise its damage.
+  spawnCue() {
+    const G = this.G, L = G.layers.front(); if (!L) return this.end(true);
+    const dir = new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.4, -1).normalize();
+    const b = G.balls.spawn(new THREE.Vector3(0, 2.2, L.z + 1.2), dir, { owner: 'cue', dmgAbs: G.m.dmg * 4, speedMul: 0.45, color: 0xffffff, recipe: { mods: {}, fus: {} } });
+    if (!b) return this.end(true);
+    b.r = 0.42; b.m.scale.setScalar(b.r); b.mass = Math.pow(G.m.radius, 3) * 4; b.cue = true; b.bounces = 1e9;
+    this.cue = { b, hits: 0, base: b.dmg, speed0: b.vel.length() };
+  }
+  cueHit(b) {
+    const q = this.cue; if (!q || q.b !== b) return;
+    q.hits++; b.dmg = Math.min(q.base * 5, b.dmg * 1.08);
+    const sp = b.vel.length(), cap = q.speed0 * 4; if (sp > cap) b.vel.multiplyScalar(cap / sp);
+    if (q.hits % 5 === 0) { this.G.fx.number(b.pos, 0, true, false, null, `CUE x${(b.dmg / q.base).toFixed(1)}`); this.G.sfx.crit(); }
   }
 
   spawnMeteor() {
@@ -78,6 +97,7 @@ export class Events {
     }
     if (c.id === 'meteor') { this.met.visible = false; this.targets.length = 0; if (escaped) G.ui.toast('The meteor cooled into plain rock'); }
     if (c.id === 'blackout') G.world.dim = 1;
+    if (c.id === 'cue' && this.cue) { const q = this.cue; if (q.b.alive && q.b.cue) { G.fx.explosion(q.b.pos, 1.2, 0xffffff); G.balls.kill(q.b); } G.ui.toast(`CUE BALL DONE: ${q.hits} carom${q.hits === 1 ? '' : 's'}`); this.cue = null; }
     G.S.stats.events = (G.S.stats.events || 0) + 1; G.contractEvent?.('event', 1); G.passXp?.('event');
     this.cur = null; this.next = (85 + Math.random() * 60) / (G.m.eventRate || 1);
   }
@@ -163,5 +183,5 @@ export class Events {
     if (c.t <= 0) this.end(c.id === 'gremlin' || c.id === 'meteor');
   }
 
-  reset() { if (this.cur) { this.grem.visible = false; this.met.visible = false; this.targets.length = 0; this.cur = null; this.G.world.dim = 1; } this.next = (75 + Math.random() * 45) / (this.G.m?.eventRate || 1); }
+  reset() { this.cue = null; if (this.cur) { this.grem.visible = false; this.met.visible = false; this.targets.length = 0; this.cur = null; this.G.world.dim = 1; } this.next = (75 + Math.random() * 45) / (this.G.m?.eventRate || 1); }
 }
