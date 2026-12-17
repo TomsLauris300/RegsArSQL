@@ -42,6 +42,9 @@ export class UI {
   goal() {
     const G = this.G, S = G.S, q = G.quest(), inCamp = G.player.pos.z > 0.5;
     // the hint always follows the active order, so tip and objective never disagree
+    // stalled with a good reset available: say so before anything else
+    const stall = S.stats.time - (G.lastProgress ?? S.stats.time), sgN = G.shardGain();
+    if (!S.trial && stall > 240 && sgN >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Progress is slowing (no new layer for ${Math.floor(stall / 60)} min). A <span>Depth Reset</span> now pays <span>${sgN} Core shards</span>: Workshop [Tab] > Deep Core`;
     if (S.carryN >= G.m.carry) return `<span>SACK FULL</span>: new drops stay on the floor. ${inCamp ? 'Unload at the <span>REFINERY [E]</span> (follow the arrow)' : 'Ride the <span>cart [E]</span> behind you back to camp'}`;
     const hints = {
       blocks: S.stats.blocks < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Balls bounce at a perfect mirror angle') : null,

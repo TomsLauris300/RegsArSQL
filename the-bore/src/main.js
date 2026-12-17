@@ -168,6 +168,7 @@ function start(hotData) {
   };
 
   G.onLayerCollapsed = n => {
+    if (n + 1 > S.maxLayer) G.lastProgress = S.stats.time;
     if (n !== S.layer) return;
     // balls can slip through holes and collapse deeper walls early: skip past any of those
     do { S.layer++; } while (G.layers.map.get(S.layer)?.collapsed);
