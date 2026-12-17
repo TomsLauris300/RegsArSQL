@@ -254,7 +254,7 @@ export class UI {
     const G = this.G, S = G.S, st = G.world.stations;
     if (!this.tagEls) {
       this.tagV = new Vector3(); this.tagEls = {};
-      for (const k of ['workshop', 'refinery', 'exchange', 'lab', 'campCart', 'frontCart']) { const d = document.createElement('div'); d.className = 'tag'; $('tags').appendChild(d); this.tagEls[k] = d; }
+      for (const k of ['workshop', 'refinery', 'exchange', 'lab', 'campCart', 'frontCart', 'supply']) { const d = document.createElement('div'); d.className = 'tag'; $('tags').appendChild(d); this.tagEls[k] = d; }
     }
     const inCamp = G.player.pos.z > 0.5, full = S.carryN >= G.m.carry, on = !G.menuOpen && (inCamp || full);
     if (this.cache.tagsOn !== on) { this.cache.tagsOn = on; $('tags').style.display = on ? '' : 'none'; }
@@ -274,13 +274,15 @@ export class UI {
         lab: ['LAB', !G.isUnlocked('lab') ? 'locked · opens soon' : r ? `${r.name} ${Math.floor(100 * S.research.prog / r.time)}%` : 'research · companions'],
         campCart: ['CART', `ride to layer ${S.layer}`],
         frontCart: ['CART', 'ride back to camp [E]'],
+        supply: ['SUPPLY DROP', 'walk up and open it'],
       };
     }
     const cam = G.camera, w = innerWidth, h = innerHeight, hot = G.world.beaconTarget;
     for (const k in this.tagEls) {
-      const el = this.tagEls[k], p = k === 'frontCart' ? G.frontCart.position : st[k];
+      const el = this.tagEls[k], p = k === 'frontCart' ? G.frontCart.position : k === 'supply' ? G.supply.pos : st[k];
+      if (k === 'supply' && !(S.supply && S.supply.ready && G.supply.fall === 0)) { if (el.style.display !== 'none') el.style.display = 'none'; continue; }
       if ((k === 'frontCart') === inCamp) { if (el.style.display !== 'none') el.style.display = 'none'; continue; }
-      const v = this.tagV.set(p.x, p.y + (k === 'campCart' || k === 'frontCart' ? 1.6 : k === 'refinery' ? 3.4 : 2.3), p.z);
+      const v = this.tagV.set(p.x, p.y + (k === 'campCart' || k === 'frontCart' || k === 'supply' ? 1.6 : k === 'refinery' ? 3.4 : 2.3), p.z);
       const dist = v.distanceTo(G.player.pos);
       v.project(cam);
       const vis = v.z < 1 && v.x > -0.55 && v.x < 0.62 && Math.abs(v.y) < 0.9 && dist > 1.5;   // keep clear of the HUD columns

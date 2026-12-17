@@ -41,6 +41,7 @@ import * as ASC from './ascend.js';
 import * as TRIALS_MOD from './trials.js';
 import { checkUnlocks, isUnlocked } from './unlocks.js';
 import { tickChips } from './autopilot.js';
+import { Supply } from './supply.js';
 
 const $ = id => document.getElementById(id);
 
@@ -506,7 +507,8 @@ function start(hotData) {
   // stations that are still locked say so instead of opening
   for (const st of stations) if (st.locked) { const l = st.label, u = st.use; st.label = () => st.locked() ? st.lockText : l(); st.use = () => { if (st.locked()) { G.ui.toast(st.lockText); sfx.deny(); return; } u(); }; }
   const chuteSt = { pos: new THREE.Vector3(), label: () => S.carryN ? `Ore chute: send ${S.carryN} items to the refinery` : 'Ore chute (sack empty)', use: () => unload('chute') };
-  G.stations = () => { front.copy(G.frontCart.position); if (G.m.chute) { chuteSt.pos.set(-2.4, 0, front.z); return [...stations, chuteSt]; } return stations; };
+  G.supply = new Supply(G);
+  G.stations = () => { front.copy(G.frontCart.position); const sp = G.supply.stations(); if (G.m.chute) { chuteSt.pos.set(-2.4, 0, front.z); return [...stations, chuteSt, ...sp]; } return sp.length ? [...stations, ...sp] : stations; };
   function unload(how) {
     if (S.carryN <= 0) return sfx.deny();
     if (how === 'chute') G.fx.sparks(G.player.chest(), 0xffb347, 10, 4);
@@ -770,7 +772,7 @@ function start(hotData) {
     foreT += dt;
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
     passT += dt; if (passT >= 60) { passT = 0; if (S.stats.blocks > passBlk) G.passXp('minute'); passBlk = S.stats.blocks; }
-    tickChips(G, dt);
+    tickChips(G, dt); G.supply.update(dt);
     achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); G.checkExpeditions(); rollPass(S); } }
     // front cart follows the wall
     // beacon: in camp, mark the station the current order (or a full sack) needs
