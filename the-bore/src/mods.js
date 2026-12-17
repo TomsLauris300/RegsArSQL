@@ -54,7 +54,7 @@ export function computeMods(S) {
   if (S.comp.active.includes('hauler')) m.carryAdd += 20 * (S.comp.lv.hauler || 0);
 
   // derived values
-  m.dmg = baseDmg(U.dmg) * m.dmgMul;
+  m.dmg = baseDmg(U.dmg) * m.dmgMul * Math.pow(1.06, U.overdrive || 0);
   m.fireInterval = fireInterval(U.rate) / m.rateMul;
   m.speed = ballSpeed(U.speed) * m.speedMul;
   m.radius = ballRadius(U.size);

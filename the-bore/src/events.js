@@ -59,7 +59,7 @@ export class Events {
     const dir = new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.4, -1).normalize();
     const b = G.balls.spawn(new THREE.Vector3(0, 2.2, L.z + 1.2), dir, { owner: 'cue', dmgAbs: G.m.dmg * 4, speedMul: 0.45, color: 0xffffff, recipe: { mods: {}, fus: {} } });
     if (!b) return this.end(true);
-    b.r = 0.42; b.m.scale.setScalar(b.r); b.mass = Math.pow(G.m.radius, 3) * 4; b.cue = true; b.bounces = 1e9;
+    b.r = 0.55; b.m.scale.setScalar(b.r); b.mass = Math.pow(G.m.radius, 3) * 4; b.cue = true; b.bounces = 1e9;
     this.cue = { b, hits: 0, base: b.dmg, speed0: b.vel.length() };
   }
   cueHit(b) {
@@ -71,9 +71,9 @@ export class Events {
 
   spawnMeteor() {
     const G = this.G, L = G.layers.front(); if (!L) return this.end(true);
-    this.mt = { x: (Math.random() - 0.5) * (TUN.halfW * 1.2), y: TUN.h + 1, z: L.z + 1.6, vy: -2, hits: 0, landed: false, flash: 0 };
+    this.mt = { x: (Math.random() - 0.5) * (TUN.halfW * 1.2), y: TUN.h + 1, z: L.z + 1.0, vy: -2, hits: 0, landed: false, flash: 0 };
     this.met.visible = true; this.targets.length = 0;
-    this.targets.push({ h: 0.6, get x() { return this.o.mt.x; }, get y() { return this.o.mt.y; }, get z() { return this.o.mt.z; }, o: this, onHit: () => this.hitMeteor() });
+    this.targets.push({ h: 0.8, get x() { return this.o.mt.x; }, get y() { return this.o.mt.y; }, get z() { return this.o.mt.z; }, o: this, onHit: () => this.hitMeteor() });
   }
 
   hitMeteor() {
@@ -83,9 +83,9 @@ export class Events {
     G.drops.spawn(Math.random() < 0.25 ? 'gold' : 'ore', 2, val * 1.5, p); G.fx.sparks(p, 0xff7a1a, 10, 6); G.sfx.hit(m.hits);
     G.fx.number(p, 0, true, false, null, `${m.hits}/${MET_HITS}`);
     if (m.hits >= MET_HITS) {
-      const ing = 2 + Math.floor(n / 8);
+      const ing = 3 + Math.floor(n / 5);
       G.S.ware.ingot += ing; G.drops.spawn('gold', 8, val * 3, p); G.drops.spawn('ore', 12, val * 2, p);
-      G.ui.toast(`METEOR CRACKED! +${ing} ingots and a pile of ore`); G.grantCache('iron'); G.fx.explosion(p, 2, 0xff7a1a);
+      G.ui.toast(`METEOR CRACKED! +${ing} ingots and a pile of ore`); G.grantCache('silver'); G.fx.explosion(p, 2, 0xff7a1a);
       G.fx.screenFlash = 0.35; G.hitstop(0.08); G.shake(0.6); G.sfx.boom();
       this.end(false);
     }
@@ -133,6 +133,13 @@ export class Events {
 
   update(dt) {
     const G = this.G;
+    // the cue ball stays in the cage: an invisible bumper 5.5 m in front of the wall sends it back,
+    // and it never slows below its starting speed
+    if (this.cue && this.cue.b.alive) {
+      const q = this.cue, b = q.b, L = G.layers.front();
+      if (L && b.pos.z > L.z + 5.5 && b.vel.z > 0) { b.vel.z = -Math.abs(b.vel.z); b.pos.z = L.z + 5.5; }
+      const sp = b.vel.length(); if (sp < q.speed0 * 0.9) { if (sp < 1e-3) b.vel.set(0, 0, -1); b.vel.setLength(q.speed0); if (b.vel.z > 0 && L && b.pos.z > L.z + 4) b.vel.z *= -1; }
+    }
     if (!this.cur) {
       // events only roll while someone is digging at the front
       if (G.player.pos.z < -2 || G.S.up.turret > 0) this.next -= dt;
@@ -176,8 +183,8 @@ export class Events {
     if (c.id === 'blackout') G.world.dim = Math.min(1, c.dur - c.t < 0.6 ? 1 - (c.dur - c.t) / 0.6 * 0.85 : c.t < 1 ? 1 - 0.85 * c.t : 0.15 + (Math.random() < 0.03 ? 0.5 : 0));
     if (c.id === 'meteor' && this.mt) {
       const m = this.mt, L = G.layers.front();
-      if (!m.landed) { m.vy -= 14 * dt; m.y += m.vy * dt; if (m.y <= 0.55) { m.y = 0.55; m.landed = true; G.shake(0.7); G.sfx.boom(); G.fx.explosion(this.tmp.set(m.x, 0.5, m.z), 1.6, 0xff7a1a); } }
-      if (L) m.z = L.z + 1.6;
+      if (!m.landed) { m.vy -= 14 * dt; m.y += m.vy * dt; if (m.y <= 1.7) { m.y = 1.7; m.landed = true; G.shake(0.7); G.sfx.boom(); G.fx.explosion(this.tmp.set(m.x, m.y, m.z), 1.6, 0xff7a1a); } }  // lodges in the wall face, at eye height
+      if (L) m.z = L.z + 1.0;
       m.flash = Math.max(0, m.flash - dt);
       this.met.position.set(m.x, m.y, m.z); this.met.rotation.x += dt * 0.7; this.met.rotation.y += dt;
       this.met.scale.setScalar(1 + m.flash * 1.5); this.metGlow.material.opacity = 0.12 + 0.08 * Math.sin(G.S.stats.time * 6);

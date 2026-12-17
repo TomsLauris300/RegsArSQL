@@ -89,9 +89,9 @@ export const WARDENS = [
   { name: 'Stone Warden',   shell: 'armor',  tip: 'Rebuilds an armored shell. Blast, Pierce and Acid hit its core in full' , accent: 0xff3a2a, base: 0x2a1a1a },
   { name: 'Molten Warden',  shell: 'magma',  tip: 'Its shell regrows. It heals twice as fast when left alone: keep the pressure on', regen: 2 , accent: 0xffb020, base: 0x3a0e04 },
   { name: 'Prism Warden',   shell: 'mirror', tip: 'Mirrors and wards guard it. Mirrors add ricochet: bank your shots', ward: true , accent: 0xbfe8ff, base: 0x1a2430 },
-  { name: 'Ancient Warden', shell: 'armor',  tip: 'Raises an immune shield every 9 s. Hold fire, then burst', shield: true , accent: 0xf0e0a0, base: 0x2a2418 },
+  { name: 'Ancient Warden', hpMul: 0.65, shell: 'armor',  tip: 'Raises an immune shield every 9 s. Hold fire, then burst', shield: true , accent: 0xf0e0a0, base: 0x2a2418 },
   { name: 'Glacier Warden', shell: 'bumper', tip: 'Blizzards slow every ball. Bumpers in its shell kick them back to speed', blizzard: true , accent: 0x8fe8ff, base: 0x0e2230 },
-  { name: 'Spore Mother',   shell: 'spore',  tip: 'Heals while spore pods touch it. Pop the pods: their acid eats the shell', spore: true , accent: 0xb8ff5a, base: 0x1a2a0e },
+  { name: 'Spore Mother',   hpMul: 0.55, shell: 'spore',  tip: 'Heals while spore pods touch it. Pop the pods: their acid eats the shell', spore: true , accent: 0xb8ff5a, base: 0x1a2a0e },
   { name: 'Void Warden',    shell: 'void',   tip: 'Void shards swallow balls. Pierce through with Railgun or Voidwalker', accent: 0xc07aff, base: 0x140a22 },
 ];
 // Past the last stratum the Bore cycles: deeper cycles get a numeral, a redder cast, and Elder Wardens.
@@ -190,6 +190,7 @@ export const UPGRADES = [
   { id: 'crit',   cat: 'Launcher', name: 'Crit chance',     base: 80,  growth: 1.6,  max: 20, desc: l => `${critChance(l)}% chance to crit` },
   { id: 'critd',  cat: 'Launcher', name: 'Crit damage',     base: 120, growth: 1.65, max: 20, desc: l => `Crits deal x${critMul(l).toFixed(1)}` },
   { id: 'slug',   cat: 'Launcher', name: 'Slug chamber',    base: 300, growth: 1.7,  max: 20, desc: l => `Charge shot (hold right mouse): x${(1 + 0.25 * l).toFixed(2)} damage, ${(1.1 * Math.pow(0.95, l)).toFixed(2)} s to full${l >= 10 ? ', +1 pierce' : ''}${l >= 20 ? ', +2 pierce' : ''}` },
+  { id: 'overdrive', cat: 'Launcher', name: 'Overdrive', base: 50000, growth: 1.35, max: 400, req: S => S.deepest >= 25 || S.resets > 0, desc: l => `x${Math.pow(1.06, l).toFixed(2)} damage (+6% per level, compounding). The endless credit sink` },
   { id: 'size',   cat: 'Ballistics', name: 'Ball caliber',  base: 90,  growth: 1.8,  max: 10, desc: l => `${(ballRadius(l) * 200).toFixed(0)} cm balls` },
   { id: 'rubber', cat: 'Ballistics', name: 'Rubber core',   base: 40,  growth: 1.55, max: 20, desc: l => `${6 + l} base bounces before a ball fizzles` },
   { id: 'mom',    cat: 'Ballistics', name: 'Momentum',      base: 100, growth: 1.7,  max: 15, desc: l => `+${(3 * l)}% speed per bounce (max x2.5)` },
@@ -212,7 +213,7 @@ export const UPGRADES = [
 ];
 export const UPGRADE_TABS = ['Launcher', 'Ballistics', 'Suit', 'Automation'];
 
-function fmtN(n) { return n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : n.toFixed(1); }
+function fmtN(n) { return n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Number.isInteger(n) || n >= 100 ? Math.round(n).toString() : n.toFixed(1); }
 export function baseDmg(l) { return 4 * (1 + 0.35 * l) * Math.pow(2, Math.floor(l / 10)); }
 export function fireInterval(l) { return 0.34 * Math.pow(0.91, l); }
 export function ballSpeed(l) { return 24 * (1 + 0.07 * l); }

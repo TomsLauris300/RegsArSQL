@@ -353,7 +353,7 @@ function start(hotData) {
   function renderCacheIdle(fresh) {
     const t = nextCache(S), n = cacheCount(S);
     if (fresh) { $('cacheH').textContent = t ? CACHE_TIERS[t].name.toUpperCase() : 'NO CACHES LEFT'; $('cacheH').style.color = t ? CACHE_TIERS[t].color : ''; }
-    $('cacheN').textContent = (fresh ? '' : t ? `Next: ${CACHE_TIERS[t].name} · ` : 'All caches opened · ') + ['core', 'silver', 'iron'].filter(k => S.caches[k]).map(k => `${CACHE_TIERS[k].name} x${S.caches[k]}`).join(' · ');
+    $('cacheN').textContent = (t ? (fresh ? '' : 'Left: ') : 'All caches opened') + ['core', 'silver', 'iron'].filter(k => S.caches[k]).map(k => `${CACHE_TIERS[k].name} x${S.caches[k]}`).join(' · ');
     $('bCacheGo').textContent = t ? (G.touch ? 'Open' : 'Open [Space]') : 'Close'; $('bCacheGo').disabled = false;
     $('bCacheAll').style.display = n > 1 ? '' : 'none';
     if (fresh) for (let i = 0; i < 3; i++) { const r = $('reel' + i); r.className = 'reel'; r.innerHTML = `<b>?</b>`; }
@@ -778,7 +778,7 @@ function start(hotData) {
   };
   G.foremanBuy = () => {
     const tab = S.foreman.tab;
-    const opts = UPGRADES.filter(u => (tab === 'All' || u.cat === tab) && S.up[u.id] < G.ui.maxFor(u)).map(u => [upgradeCost(u, S.up[u.id], G.m.discount), u]).sort((a, b) => a[0] - b[0]);
+    const opts = UPGRADES.filter(u => (tab === 'All' || u.cat === tab) && S.up[u.id] < G.ui.maxFor(u) && (!u.req || u.req(S))).map(u => [upgradeCost(u, S.up[u.id], G.m.discount), u]).sort((a, b) => a[0] - b[0]);
     if (opts.length && S.credits >= opts[0][0]) { S.credits -= opts[0][0]; S.up[opts[0][1].id]++; G.refresh(); }
   };
   G.api = { unload, ride, openShop, closeShop, resetWorld, newGame, pause, cycleSlotB };

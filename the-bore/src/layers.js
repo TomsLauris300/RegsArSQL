@@ -47,7 +47,7 @@ class Layer {
       const mesh = new THREE.Mesh(BOSS_GEO, lambert({ map: blockTex('warden', WV.base || BASE.warden, WV.accent || ACCENT.warden), emissive: 0x000000 }));
       const cx = -TUN.halfW + 4, cy = 2.5;
       mesh.position.set(cx, cy, this.z); G.scene.add(mesh);
-      const hp = def.hp * hpScale(n) * G.m.hpMul;
+      const hp = def.hp * hpScale(n) * G.m.hpMul * (WV.hpMul || 1);
       const b = this.boss = { type: 'warden', hp, max: hp, r: 2, c: 3, cx, half: 0.99, mesh, layer: this, flash: 0, dead: false, anchored: true, boss: true, phase: 0, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(), base: new THREE.Vector3(cx, cy, this.z), frozen: 0, frostMul: 1, acid: null };
       mesh.userData.block = b;
       for (const [rr, cc] of [[2, 3], [2, 4], [3, 3], [3, 4]]) this.cells[rr * TUN.cols + cc] = b;
