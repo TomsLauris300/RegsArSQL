@@ -32,6 +32,7 @@ canvas{display:block;width:100vw;height:100vh}
 .bc b{font-weight:400;font-size:32px;color:var(--acc)}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:2px solid rgba(255,217,160,.5);border-radius:50%;transition:width .06s,height .06s}
 #cross.chg{border-color:#ffb020;border-width:3px;transition:none}#cross.chg.full{border-color:#fff;box-shadow:0 0 8px #fff}
+#tgt{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:14px;text-align:center;color:#e8d9c0;text-shadow:0 1px 0 #000,0 0 3px #000;pointer-events:none;white-space:nowrap}#tgt b{font-weight:400;color:#fff2d8}#tgt i{display:inline-block;width:46px;height:5px;background:linear-gradient(90deg,#ffb020 var(--p),#3a3226 var(--p));vertical-align:middle;border:1px solid #000}#tgt span{font-size:12px;color:#a8977c}
 #cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:var(--ink)}
 #prompt{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:3px 12px;white-space:nowrap}
 #prompt b{color:var(--acc);font-weight:400}
@@ -154,6 +155,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
     <div class="row p"><span class="k">WAREHOUSE</span><b id="ware" style="min-width:0">-</b></div>
   </div>
   <div id="cross"></div>
+  <div id="tgt" style="display:none"></div>
   <div id="tags"></div>
   <div id="banner"><b id="banT"></b><span id="banS"></span></div>
   <div id="prompt" class="p"></div>

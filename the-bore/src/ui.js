@@ -132,6 +132,22 @@ export class UI {
     this.show('power', act.length > 0); this.set('power', act.join(' · '));
     const pr = G.input.fire && G.player.pos.z < 0 ? '' : G.player.prompt;  // don't cover the wall while shooting
     this.show('prompt', !!pr); if (pr) this.set('prompt', pr, 'innerHTML');
+    // target readout: what the crosshair is on (name, HP; a one-line explainer while the type is new)
+    this.tgtT = (this.tgtT || 0) - 1;
+    if (this.tgtT <= 0) {
+      this.tgtT = 6; let txt = '';
+      if (!G.menuOpen && G.player.pos.z < 0.5 && !(G.S.settings && G.S.settings.noTarget)) {
+        const cam = G.camera, dir = this.tgtDir || (this.tgtDir = new Vector3()); cam.getWorldDirection(dir);
+        const fz = G.fieldZ; G.fieldZ = undefined;   // look through the containment field
+        const h = G.balls.sweep(cam.position, dir.multiplyScalar(60), 1, 0, null), blk = h && h.blk; G.fieldZ = fz;
+        if (blk && !blk.dead && BLOCKS[blk.type]) {
+          const def = BLOCKS[blk.type], nm = blk.boss ? wardenOf(blk.layer.n).name : def.name, pct = Math.max(0, Math.ceil(100 * blk.hp / blk.max));
+          const fresh = (S.stats.kinds[blk.type] || 0) < 15 && blk.type !== 'stone';
+          txt = `<b>${nm}</b> <i style="--p:${pct}%"></i> ${pct}%${fresh && BLOCK_INFO[blk.type] ? `<br><span>${BLOCK_INFO[blk.type]}</span>` : ''}`;
+        }
+      }
+      if (this.cache.tgt !== txt) { this.cache.tgt = txt; $('tgt').innerHTML = txt; $('tgt').style.display = txt ? '' : 'none'; }
+    }
     // crosshair opens with the real spread cone
     const fov = G.camera.fov * Math.PI / 360;
     const px = Math.round(Math.tan(G.player.spreadNow() * Math.PI / 180) / Math.tan(fov) * innerHeight / 2);
