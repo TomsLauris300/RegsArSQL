@@ -11,7 +11,7 @@ export const DAILY_MODS = [
 ];
 const GOALS = [
   { v: 'blocks', base: 600, text: n => `Break ${n} blocks today` },
-  { v: 'earned', base: 20000, text: n => `Earn ${n.toLocaleString('en')} credits today`, scale: true },
+  { v: 'earned', base: 4000, text: n => `Earn ${n.toLocaleString('en')} credits today`, scale: true },
   { v: 'events', base: 2, text: n => `Survive ${n} tunnel events today` },
   { v: 'combo', base: 60, text: n => `Reach a x${n} combo today`, abs: true },
 ];

@@ -46,7 +46,7 @@ function start(hotData) {
   const camp = new THREE.Color(0x261d15);
   scene.background = camp.clone();
   scene.fog = new THREE.Fog(camp.clone(), 10, 48);
-  scene.add(new THREE.HemisphereLight(0xffe0c0, 0x201810, 1.1));
+  const hemi = new THREE.HemisphereLight(0xffe0c0, 0x201810, 1.1); scene.add(hemi);
   const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 140);
   scene.add(camera);
   function resize() { renderer.setSize(innerWidth, innerHeight); pipeline.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -176,8 +176,9 @@ function start(hotData) {
     if (n % 10 === 0) G.split(n, G.manual);
     G.layers.ensure(); G.auto.placeTurrets(false);
     const st = stratumOf(S.layer);
-    if (G.layers.front()?.rich) setTimeout(() => G.ui.toast('RICH VEIN AHEAD: ore, crystal and gold'), 1200);
-    const fx = G.layers.front()?.ax; if (fx) setTimeout(() => G.ui.toast(`ELITE WALL: ${fx.name.toUpperCase()} (${fx.desc})`), 1200);
+    const ln = S.layer;  // delayed toasts are dropped if that layer is already gone
+    if (G.layers.front()?.rich) setTimeout(() => { if (S.layer === ln) G.ui.toast('RICH VEIN AHEAD: ore, crystal and gold'); }, 1200);
+    const fx = G.layers.front()?.ax; if (fx) setTimeout(() => { if (S.layer === ln) G.ui.toast(`ELITE WALL: ${fx.name.toUpperCase()} (${fx.desc})`); }, 1200);
     G.ui.toast(S.layer % 10 === 1 && S.layer > 1 ? `NEW STRATUM: ${st.name.toUpperCase()}` : S.layer % 10 === 0 ? `LAYER ${n} BROKEN. THE ${CFG.wardenOf(n + 1).name.toUpperCase()} STIRS AHEAD` : `LAYER ${n} BROKEN`);
     G.save();
   };
@@ -216,7 +217,7 @@ function start(hotData) {
     G.drops.spawn('relic', 1, 2, p);
     // Warden Boon draft: pick one of three run-only boons
     const pick = rollBoons(S, 3 + G.m.boonChoices, G.m.boonLuck);
-    if (pick.length) { S.boonPick = pick; S.boonRerolls = G.m.boonRerolls; }
+    if (pick.length) { S.boonPick = pick; S.boonRerolls = G.m.boonRerolls; S.boonFrom = `${CFG.wardenOf(n).name.toUpperCase()} DESTROYED`; }
   };
   // ---------------------------------------------------------------- Warden Boons
   G.pickBoon = i => {
@@ -226,7 +227,8 @@ function start(hotData) {
     G.refresh(); closeBoon(); G.save();
   };
   G.rerollBoon = () => {
-    if (!S.boonPick || S.boonRerolls <= 0) return sfx.deny();
+    if (!S.boonPick) return;
+    if (S.boonRerolls <= 0) { $('bBoonRe').textContent = 'No rerolls left'; return sfx.deny(); }
     S.boonRerolls--; S.boonPick = rollBoons(S, S.boonPick.length, G.m.boonLuck); sfx.ui(); renderBoon();
   };
   let boonOpen = false;
@@ -235,6 +237,7 @@ function start(hotData) {
       const b = boonById(id), R = BOON_RARITY[b.rarity], have = S.boons[id] || 0;
       return `<button class="bcard" data-i="${i}" style="border-color:${R.color}"><span class="k">${i + 1}</span><span class="r" style="color:${R.color}">${R.label}</span><b>${b.name}</b><span class="d">${b.desc(have + 1)}</span><span class="small">${have ? `stack ${have} → ${have + 1} of ${b.max}` : b.max > 1 ? `stacks up to ${b.max}` : 'unique'}</span></button>`;
     }).join('');
+    $('boonH').textContent = S.boonFrom ? S.boonFrom + ' · CHOOSE A BOON' : 'WARDEN BOON';
     $('bBoonRe').textContent = `Reroll [X] (${S.boonRerolls} left)`; $('bBoonRe').disabled = S.boonRerolls <= 0;
   }
   function openBoon() {
@@ -526,7 +529,7 @@ function start(hotData) {
       else if (['research', 'researchDone', 'comp1', 'comp3'].includes(q.v)) bt = st.lab;
       else if (S.stats.time < 3600 && !G.shopOpen) bt = st.campCart;
     }
-    if (!G.noRender) G.world.updateBeacon(bt, S.stats.time);
+    if (!G.noRender) G.world.updateBeacon(bt, S.stats.time, G.player.pos);
     const fz = layerZ(S.layer) + 7.5; G.frontCart.position.z += (fz - G.frontCart.position.z) * Math.min(1, dt * 2);
     // music follows the stratum and how hot the fight is
     if (!G.noRender) { music.stratum = Math.floor((S.layer - 1) / 10); const want = G.player.pos.z > 0.5 ? 0 : G.layers.boss() ? 0.95 : G.events.cur ? 0.65 : Math.min(0.75, G.comboN / 50); music.intensity += (want - music.intensity) * Math.min(1, dt * 0.6); }
@@ -550,7 +553,7 @@ function start(hotData) {
     if (G.started && !G.paused && !G.shopOpen && S.boonPick && !boonOpen && !$('report').classList.contains('on')) openBoon();
     if (G.started && !G.paused) G.tick(dt);
     else { G.player.update(0); G.fx.update(dt, camera, innerWidth, innerHeight); }
-    G.world.updateLights(G.player.pos);
+    G.world.updateLights(G.player.pos); hemi.intensity = 1.1 * (G.player.pos.z < 0 ? Math.max(0.1, G.world.dim ?? 1) : 1);
     // fog colour follows the stratum you stand in
     const pz = G.player.pos.z;
     if (pz < 0) { const n = Math.max(1, Math.floor((TUN.firstZ - pz) / TUN.gap) + 2); fogTarget.setHex(stratumOf(n).fog); } else fogTarget.copy(camp);

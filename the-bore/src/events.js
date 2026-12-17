@@ -10,8 +10,10 @@ export const EVENTS = {
   tremor:  { name: 'TREMOR',       w: 2, dur: 5,  desc: 'The wall cracks by itself' },
   surge:   { name: 'POWER SURGE',  w: 2, dur: 14, desc: 'Rapid fire and multiball' },
   rain:    { name: 'CRYSTAL RAIN', w: 2, dur: 9,  desc: 'Crystals fall from the ceiling' },
+  blackout:{ name: 'BLACKOUT',     w: 2, dur: 15, desc: 'The lamps die. +30% crit chance in the dark' },
+  meteor:  { name: 'METEOR STRIKE',w: 2, dur: 25, desc: 'Pound the meteor for ore and ingots' },
 };
-const GREM_HITS = 8;
+const GREM_HITS = 8, MET_HITS = 14;
 
 export class Events {
   constructor(G) {
@@ -28,6 +30,11 @@ export class Events {
     const glow = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6), basic({ color: 0xffd700, transparent: true, opacity: 0.12, depthWrite: false }));
     g.add(body, head, sack, glow); g.visible = false; G.scene.add(g);
     this.gremGlow = glow;
+    // the meteor: a glowing rock that drops through the ceiling
+    const mg = this.met = new THREE.Group();
+    mg.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0), lambert({ color: 0x3a2a22, emissive: 0x5a1a00 })));
+    this.metGlow = new THREE.Mesh(new THREE.SphereGeometry(1.0, 8, 6), basic({ color: 0xff7a1a, transparent: true, opacity: 0.15, depthWrite: false }));
+    mg.add(this.metGlow); mg.visible = false; G.scene.add(mg);
   }
 
   is(id) { return this.cur && this.cur.id === id; }
@@ -38,6 +45,29 @@ export class Events {
     G.ui.toast(`${def.name}! ${def.desc}`); G.sfx.power(); G.fx.screenFlash = 0.3; G.shake(0.3);
     if (id === 'surge') { G.power.rapid = Math.max(G.power.rapid, def.dur); G.power.multi = Math.max(G.power.multi, def.dur); }
     if (id === 'gremlin') this.spawnGremlin();
+    if (id === 'meteor') this.spawnMeteor();
+  }
+
+  spawnMeteor() {
+    const G = this.G, L = G.layers.front(); if (!L) return this.end(true);
+    this.mt = { x: (Math.random() - 0.5) * (TUN.halfW * 1.2), y: TUN.h + 1, z: L.z + 1.6, vy: -2, hits: 0, landed: false, flash: 0 };
+    this.met.visible = true; this.targets.length = 0;
+    this.targets.push({ h: 0.6, get x() { return this.o.mt.x; }, get y() { return this.o.mt.y; }, get z() { return this.o.mt.z; }, o: this, onHit: () => this.hitMeteor() });
+  }
+
+  hitMeteor() {
+    const G = this.G, m = this.mt; if (!m || m.hits >= MET_HITS) return;
+    m.hits++; m.flash = 0.12;
+    const p = this.tmp.set(m.x, m.y + 0.4, m.z), n = G.S.layer, val = valueScale(n);
+    G.drops.spawn(Math.random() < 0.25 ? 'gold' : 'ore', 2, val * 1.5, p); G.fx.sparks(p, 0xff7a1a, 10, 6); G.sfx.hit(m.hits);
+    G.fx.number(p, 0, true, false, null, `${m.hits}/${MET_HITS}`);
+    if (m.hits >= MET_HITS) {
+      const ing = 2 + Math.floor(n / 8);
+      G.S.ware.ingot += ing; G.drops.spawn('gold', 8, val * 3, p); G.drops.spawn('ore', 12, val * 2, p);
+      G.ui.toast(`METEOR CRACKED! +${ing} ingots and a pile of ore`); G.fx.explosion(p, 2, 0xff7a1a);
+      G.fx.screenFlash = 0.35; G.hitstop(0.08); G.shake(0.6); G.sfx.boom();
+      this.end(false);
+    }
   }
 
   end(escaped) {
@@ -46,6 +76,8 @@ export class Events {
       this.grem.visible = false; this.targets.length = 0;
       if (escaped) G.ui.toast('The gremlin escaped with its sack');
     }
+    if (c.id === 'meteor') { this.met.visible = false; this.targets.length = 0; if (escaped) G.ui.toast('The meteor cooled into plain rock'); }
+    if (c.id === 'blackout') G.world.dim = 1;
     G.S.stats.events = (G.S.stats.events || 0) + 1;
     this.cur = null; this.next = (85 + Math.random() * 60) / (G.m.eventRate || 1);
   }
@@ -119,8 +151,17 @@ export class Events {
       this.grem.scale.setScalar(1 + gr.flash * 2);
       this.gremGlow.material.opacity = 0.1 + 0.08 * Math.sin(G.S.stats.time * 8);
     }
-    if (c.t <= 0) this.end(c.id === 'gremlin');
+    if (c.id === 'blackout') G.world.dim = Math.min(1, c.dur - c.t < 0.6 ? 1 - (c.dur - c.t) / 0.6 * 0.85 : c.t < 1 ? 1 - 0.85 * c.t : 0.15 + (Math.random() < 0.03 ? 0.5 : 0));
+    if (c.id === 'meteor' && this.mt) {
+      const m = this.mt, L = G.layers.front();
+      if (!m.landed) { m.vy -= 14 * dt; m.y += m.vy * dt; if (m.y <= 0.55) { m.y = 0.55; m.landed = true; G.shake(0.7); G.sfx.boom(); G.fx.explosion(this.tmp.set(m.x, 0.5, m.z), 1.6, 0xff7a1a); } }
+      if (L) m.z = L.z + 1.6;
+      m.flash = Math.max(0, m.flash - dt);
+      this.met.position.set(m.x, m.y, m.z); this.met.rotation.x += dt * 0.7; this.met.rotation.y += dt;
+      this.met.scale.setScalar(1 + m.flash * 1.5); this.metGlow.material.opacity = 0.12 + 0.08 * Math.sin(G.S.stats.time * 6);
+    }
+    if (c.t <= 0) this.end(c.id === 'gremlin' || c.id === 'meteor');
   }
 
-  reset() { if (this.cur) { this.grem.visible = false; this.targets.length = 0; this.cur = null; } this.next = (75 + Math.random() * 45) / (this.G.m?.eventRate || 1); }
+  reset() { if (this.cur) { this.grem.visible = false; this.met.visible = false; this.targets.length = 0; this.cur = null; this.G.world.dim = 1; } this.next = (75 + Math.random() * 45) / (this.G.m?.eventRate || 1); }
 }

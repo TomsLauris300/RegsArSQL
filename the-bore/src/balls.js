@@ -344,7 +344,7 @@ export class Balls {
   hit(b, blk, h) {
     const G = this.G, S = G.S, L = G.layers, M = G.m;
     const m = b.mods, f = b.fus;
-    let crit = Math.random() * 100 < M.crit * (b.owner === 'turret' && !M.overseer ? 0.5 : 1);
+    let crit = Math.random() * 100 < (M.crit + (G.events?.is('blackout') ? 30 : 0)) * (b.owner === 'turret' && !M.overseer ? 0.5 : 1);
     // Deadeye: the first block after each wall bounce always crits
     if (M.deadeye && b.owner === 'player' && b.wallHits > 0 && b.deadeyeAt !== b.wallHits) { crit = true; b.deadeyeAt = b.wallHits; }
     const armored = blk.boss || blk.type === 'armor';

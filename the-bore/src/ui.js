@@ -25,6 +25,8 @@ export class UI {
   constructor(G) {
     this.G = G; this.cache = {}; this.tab = 'Launcher'; this.mode = 'workshop'; this.confirmReset = false;
     $('tabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.tab = t.dataset.tab; this.confirmReset = false; G.sfx.ui(); this.renderShop(); } });
+    // never re-render the panel between mousedown and click, or the click lands on a dead node
+    $('shop').addEventListener('pointerdown', () => { this.press = true; }); addEventListener('pointerup', () => setTimeout(() => { this.press = false; }, 60));
     $('shopBody').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
     $('shopBody').addEventListener('change', e => { const c = e.target.closest('input[data-act]'); if (c) this.act(c.dataset.act, c.dataset.id); });
   }
@@ -33,16 +35,16 @@ export class UI {
 
   toast(text) {
     const box = $('toasts'); const d = document.createElement('div'); d.className = 'toast p'; d.textContent = text; box.appendChild(d);
-    while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => d.remove(), 3400);
+    while (box.children.length > 2) box.firstChild.remove();
+    setTimeout(() => d.remove(), 2800);
   }
 
   goal() {
     const G = this.G, S = G.S, q = G.quest(), inCamp = G.player.pos.z > 0.5;
     // the hint always follows the active order, so tip and objective never disagree
-    if (S.carryN >= G.m.carry) return `<span>SACK FULL.</span> ${inCamp ? 'Unload at the <span>REFINERY [E]</span> (glowing beacon)' : 'Ride the <span>cart [E]</span> back to camp'}`;
+    if (S.carryN >= G.m.carry) return `<span>SACK FULL</span>: new drops stay on the floor. ${inCamp ? 'Unload at the <span>REFINERY [E]</span> (follow the arrow)' : 'Ride the <span>cart [E]</span> behind you back to camp'}`;
     const hints = {
-      blocks: S.stats.blocks < 25 ? 'Walk into <span>THE BORE</span> and hold <span>left click</span> to fire. Balls bounce at a perfect mirror angle' : null,
+      blocks: S.stats.blocks < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Balls bounce at a perfect mirror angle') : null,
       unloads: S.carryN > 0 ? (inCamp ? 'Unload at the <span>REFINERY [E]</span>: follow the beacon' : 'Ride the <span>cart [E]</span> back to camp to unload') : 'Walk over the glowing drops to <span>collect</span> them',
       sold: S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap >= 1 ? 'Sell refined goods at the <span>EXCHANGE [E]</span>: follow the beacon' : 'The refinery is working. Goods appear in the warehouse (top right)',
       ups: 'Open the <span>WORKSHOP [Tab]</span> and buy upgrades. Accuracy tightens your aim',
@@ -71,7 +73,7 @@ export class UI {
   update() {
     const G = this.G, S = G.S;
     // keep an open panel honest: re-render when the wallet or research moved (at most 2x a second)
-    if (G.shopOpen && performance.now() - (this.lastRender || 0) > 500 && (this.dirty || this.wallet() !== this.walletSig)) this.renderShop();
+    if (G.shopOpen && !this.press && performance.now() - (this.lastRender || 0) > 700 && (this.dirty || this.wallet() !== this.walletSig)) this.renderShop();
     const st = stratumOf(S.layer); const F = G.layers.front();
     this.set('stratum', st.name.toUpperCase());
     this.set('layer', 'LAYER ' + S.layer);
@@ -98,7 +100,7 @@ export class UI {
       this.set(el, id ? `${MODS[id].name}<br>Lv ${S.mods[id]}` : `empty<br><span class="small">Ball Lab</span>`, 'innerHTML');
     }
     const bk = Object.keys(S.boons || {}); this.show('boonT', bk.length > 0);
-    if (bk.length) this.set('boonT', 'BOONS ' + bk.length + (bk.length <= 3 ? ': ' + bk.map(id => boonById(id).name + (S.boons[id] > 1 ? ' x' + S.boons[id] : '')).join(', ') : ` · ${Object.values(S.boons).reduce((a, b) => a + b, 0)} stacks`));
+    if (bk.length) this.set('boonT', `BOONS x${Object.values(S.boons).reduce((a, b) => a + b, 0)}`);
     const fl = Object.values(rec.fus);
     this.show('fusion', fl.length > 0 || Object.values(S.mods).filter(v => v > 0).length >= 2);
     this.set('fusion', fl.length ? 'FUSION: ' + fl.map(f => f.name).join(' + ') : `No fusion · two mods at Lv ${FUSION_LVL}`);
@@ -109,14 +111,14 @@ export class UI {
     if (pw.rapid > 0) act.push(`RAPID ${pw.rapid.toFixed(0)}s`); if (pw.vacuum > 0) act.push('VACUUM');
     if (pw.laser > 0) act.push(`LASER SIGHT ${pw.laser.toFixed(0)}s`); if (pw.gold > 0) act.push(`GOLD FEVER ${pw.gold.toFixed(0)}s`);
     this.show('power', act.length > 0); this.set('power', act.join(' · '));
-    const pr = G.player.prompt;
+    const pr = G.input.fire && G.player.pos.z < 0 ? '' : G.player.prompt;  // don't cover the wall while shooting
     this.show('prompt', !!pr); if (pr) this.set('prompt', pr, 'innerHTML');
     // crosshair opens with the real spread cone
     const fov = G.camera.fov * Math.PI / 360;
     const px = Math.round(Math.tan(G.player.spreadNow() * Math.PI / 180) / Math.tan(fov) * innerHeight / 2);
     const sz = Math.max(14, 2 * px + 10) + 'px';
     if (this.cache.cross !== sz) { this.cache.cross = sz; $('cross').style.width = $('cross').style.height = sz; }
-    this.set('relics', S.relics ? `${S.relics} relic${S.relics > 1 ? 's' : ''} found · ${Object.keys(S.relicN).length} kinds` : '');
+    this.set('relics', S.relics ? `${S.relics} relic${S.relics > 1 ? 's' : ''} found · ${Object.keys(S.relicN).length} kind${Object.keys(S.relicN).length > 1 ? 's' : ''}` : '');
     this.show('relicRow', S.relics > 0);
     // XP bar, talent points, research
     const need = xpNeed(S.level), pct = Math.min(100, Math.floor(S.xp / need * 100));
@@ -151,7 +153,7 @@ export class UI {
     const D = S.daily;
     if (D.goal) {
       const dm = dailyMod(D.day);
-      this.set('dayT', D.done ? `DAILY DONE · streak ${D.streak} · ${dm.name}: ${dm.desc}` : `DAILY · ${D.goal.text} ${fmt(dailyProgress(S))}/${fmt(D.goal.need)} · ${dm.name}`);
+      this.set('dayT', D.done ? `DAILY DONE · streak ${D.streak} · ${dm.name}: ${dm.desc}` : `DAILY · ${D.goal.text}: ${D.goal.need < 1e6 ? Math.floor(dailyProgress(S)).toLocaleString('en') + ' / ' + D.goal.need.toLocaleString('en') : fmt(dailyProgress(S)) + ' / ' + fmt(D.goal.need)} · ${dm.name}`);
       if (this.cache.dayDone !== D.done) { this.cache.dayDone = D.done; $('dayT').classList.toggle('done', D.done); }
     }
     if (this.questFlash > 0) { $('quest').classList.remove('flash'); void $('quest').offsetWidth; $('quest').classList.add('flash'); this.questFlash = 0; }
@@ -164,11 +166,11 @@ export class UI {
     const G = this.G, S = G.S, st = G.world.stations;
     if (!this.tagEls) {
       this.tagV = new Vector3(); this.tagEls = {};
-      for (const k of ['workshop', 'refinery', 'exchange', 'lab', 'campCart']) { const d = document.createElement('div'); d.className = 'tag'; $('tags').appendChild(d); this.tagEls[k] = d; }
+      for (const k of ['workshop', 'refinery', 'exchange', 'lab', 'campCart', 'frontCart']) { const d = document.createElement('div'); d.className = 'tag'; $('tags').appendChild(d); this.tagEls[k] = d; }
     }
-    const inCamp = G.player.pos.z > 0.5 && !G.menuOpen;
-    if (this.cache.tagsOn !== inCamp) { this.cache.tagsOn = inCamp; $('tags').style.display = inCamp ? '' : 'none'; }
-    if (!inCamp) return;
+    const inCamp = G.player.pos.z > 0.5, full = S.carryN >= G.m.carry, on = !G.menuOpen && (inCamp || full);
+    if (this.cache.tagsOn !== on) { this.cache.tagsOn = on; $('tags').style.display = on ? '' : 'none'; }
+    if (!on) return;
     const now = performance.now();
     if (now - (this.tagT || 0) > 400) {
       this.tagT = now;
@@ -183,11 +185,14 @@ export class UI {
         exchange: ['EXCHANGE', goods >= 1 ? `${fmt(goods)} goods to sell` : 'market · contracts'],
         lab: ['LAB', r ? `${r.name} ${Math.floor(100 * S.research.prog / r.time)}%` : 'research · companions'],
         campCart: ['CART', `ride to layer ${S.layer}`],
+        frontCart: ['CART', 'ride back to camp [E]'],
       };
     }
     const cam = G.camera, w = innerWidth, h = innerHeight, hot = G.world.beaconTarget;
     for (const k in this.tagEls) {
-      const el = this.tagEls[k], p = st[k], v = this.tagV.set(p.x, p.y + (k === 'campCart' ? 1.4 : 2.0), p.z);
+      const el = this.tagEls[k], p = k === 'frontCart' ? G.frontCart.position : st[k];
+      if ((k === 'frontCart') === inCamp) { if (el.style.display !== 'none') el.style.display = 'none'; continue; }
+      const v = this.tagV.set(p.x, p.y + (k === 'campCart' || k === 'frontCart' ? 1.6 : k === 'refinery' ? 3.4 : 2.3), p.z);
       const dist = v.distanceTo(G.player.pos);
       v.project(cam);
       const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && dist > 1.5;
@@ -196,7 +201,7 @@ export class UI {
       const [t, sub] = this.tagTxt[k], html = `${t}<i>${sub}</i>`;
       if (el._h !== html) { el._h = html; el.innerHTML = html; }
       el.classList.toggle('hot', hot === p);
-      el.style.left = ((v.x + 1) / 2 * w).toFixed(0) + 'px'; el.style.top = ((1 - v.y) / 2 * h).toFixed(0) + 'px';
+      el.style.left = Math.max(70, Math.min(w - 70, (v.x + 1) / 2 * w)).toFixed(0) + 'px'; el.style.top = Math.max(48, Math.min(h - 40, (1 - v.y) / 2 * h)).toFixed(0) + 'px';
       el.style.opacity = Math.max(0.6, Math.min(1, 1.5 - dist / 24)).toFixed(2);
     }
   }
@@ -264,9 +269,9 @@ export class UI {
     html += '<div class="grid">' + Object.keys(MODS).map(id => {
       const m = MODS[id], l = S.mods[id];
       let btn;
-      if (l === 0) { const c = m.unlock; btn = `<button data-act="unlock" data-id="${id}" ${this.canPay(c) ? '' : 'disabled'}>Unlock</button> ${this.costHtml(c)}`; }
+      if (l === 0) { const c = m.unlock; btn = `<button data-act="unlock" data-id="${id}" ${this.canPay(c) ? '' : 'disabled'}>Unlock</button><div class="cl">${this.costHtml(c)}</div>`; }
       else if (l >= MOD_MAX + this.G.m.modMaxAdd) btn = '<span class="small">MAX LEVEL</span>';
-      else { const c = modCost(id, l); btn = `<button data-act="mod" data-id="${id}" ${this.canPay(c) ? '' : 'disabled'}>Upgrade</button> ${this.costHtml(c)}`; }
+      else { const c = modCost(id, l); btn = `<button data-act="mod" data-id="${id}" ${this.canPay(c) ? '' : 'disabled'}>Upgrade</button><div class="cl">${this.costHtml(c)}</div>`; }
       const eq = l > 0 ? '<span class="small">Slot</span>' + SLOTS.slice(0, slots).map((s, i) => `<button data-act="slot${i}" data-id="${id}" ${S.recipe[i] === id ? 'disabled class="in"' : ''}>${S.recipe[i] === id ? 'in ' + s : s}</button>`).join('') : '';
       const sw = `<i class="sw" style="background:#${m.color.toString(16).padStart(6, '0')}"></i>`;
       return `<div class="up ${S.recipe.slice(0, slots).includes(id) ? 'act' : ''}"><div class="t"><span>${sw}${m.name}</span><span class="small">${l ? 'Lv ' + l + '/' + (MOD_MAX + this.G.m.modMaxAdd) : 'locked'}</span></div><div class="d">${m.desc(Math.max(1, l))}</div><div class="c">${btn}</div><div class="c">${eq}</div></div>`;
@@ -333,7 +338,7 @@ export class UI {
     html += GOODS.map(g => {
       const n = Math.floor(S.ware[g]), p = priceOf(this.G, g), m = S.market[g], tr = S.trend[g];
       const arrow = tr > 0.01 ? 'rising' : tr < -0.01 ? 'falling' : 'steady';
-      return `<div class="up"><div class="t"><span>${GOOD_NAME[g]}</span><span class="${m >= 1 ? 'up1' : 'dn1'}">${arrow} x${m.toFixed(2)}</span></div><div class="d">${fmt(n)} in stock · ${p.toFixed(1)} cr each<br>Worth ${fmt(n * p)} cr now</div><div class="c"><button data-act="sell" data-id="${g}" ${n > 0 ? '' : 'disabled'}>Sell all</button></div></div>`;
+      return `<div class="up"><div class="t"><span>${GOOD_NAME[g]}</span><span class="${tr > 0.01 ? 'up1' : tr < -0.01 ? 'dn1' : 'st1'}">${arrow} x${m.toFixed(2)}</span></div><div class="d">${fmt(n)} in stock · ${p.toFixed(1)} cr each<br>Worth ${fmt(n * p)} cr now</div><div class="c"><button data-act="sell" data-id="${g}" ${n > 0 ? '' : 'disabled'}>Sell all</button></div></div>`;
     }).join('') + '</div>';
     html += `<div class="c" style="margin-top:12px"><button class="go" data-act="sellall">Sell everything</button> <label class="small"><input type="checkbox" data-act="reserve" ${S.keepReserve !== false ? 'checked' : ''}> keep 20 bars and 10 lenses for crafting</label></div>`;
     return html;
@@ -351,6 +356,11 @@ export class UI {
   // costs as [credits, bars, lenses, ingots]
   canPay4(c) { const S = this.G.S; return S.credits >= c[0] && S.ware.bar >= c[1] && S.ware.lens >= c[2] && S.ware.ingot >= (c[3] || 0); }
   pay4(c) { const S = this.G.S; S.credits -= c[0]; S.ware.bar -= c[1]; S.ware.lens -= c[2]; S.ware.ingot -= c[3] || 0; }
+  // compact cost for small tree nodes: 4k·70▮·18◆·2●, each part red when you can't cover it
+  miniCost(c) {
+    const S = this.G.S, have = [S.credits, S.ware.bar, S.ware.lens, S.ware.ingot], sym = ['', '▮', '◆', '●'];
+    return c.map((v, i) => v ? `<span style="color:${have[i] >= v ? '#8fe07a' : '#d06a5a'}">${fmt(v)}${sym[i]}</span>` : '').filter(Boolean).join('·');
+  }
   costHtml4(c) {
     const S = this.G.S, have = [S.credits, S.ware.bar, S.ware.lens, S.ware.ingot], name = ['cr', 'bar', 'lens', 'ingot'];
     return c.map((v, i) => v ? `<span class="cost ${have[i] >= v ? '' : 'no'}">${fmt(v)} ${name[i]}</span>` : '').filter(Boolean).join(' + ');
@@ -402,7 +412,7 @@ export class UI {
       const done = R.done.includes(r.id), cur = R.cur === r.id, av = researchAvailable(S, r);
       const st = done ? 'done' : cur ? 'cur' : av ? 'av' : 'lock';
       const pct = cur ? Math.min(100, 100 * R.prog / r.time) : done ? 100 : 0;
-      return `<button class="rn ${st} ${sel.id === r.id ? 'sel' : ''}" data-act="sel" data-id="${r.id}" style="left:${r.x * SX}px;top:${r.y * SY}px;width:${W}px;height:${H}px"><b>${r.name}</b><span class="small">${done ? 'done' : cur ? Math.floor(pct) + '%' : fmtTime(r.time / G.m.labSpeed)}${av && !done && !cur ? ` · <span style="color:${this.canPay4(r.cost) ? '#8fe07a' : '#d06a5a'}">${fmt(r.cost[0])}cr${r.cost[1] || r.cost[2] || r.cost[3] ? '+' : ''}</span>` : ''}</span><i style="width:${pct}%"></i></button>`;
+      return `<button class="rn ${st} ${sel.id === r.id ? 'sel' : ''}" data-act="sel" data-id="${r.id}" title="${av || done ? r.desc : 'Needs ' + r.req.map(q => RESEARCH.find(x => x.id === q).name).join(', ')}" style="left:${r.x * SX}px;top:${r.y * SY}px;width:${W}px;height:${H}px"><b>${r.name}</b><span class="small">${done ? 'done' : cur ? Math.floor(pct) + '%' : fmtTime(r.time / G.m.labSpeed)}</span>${!done && !cur ? `<span class="small rc">${this.miniCost(r.cost)}</span>` : ''}<i style="width:${pct}%"></i></button>`;
     }).join('');
     const done = R.done.includes(sel.id), av = researchAvailable(S, sel);
     let btn;
@@ -411,7 +421,7 @@ export class UI {
     else if (R.cur) btn = '<span class="small">The lab is busy. One project at a time.</span>';
     else if (!av) btn = `<span class="small">Needs ${sel.req.map(q => RESEARCH.find(x => x.id === q).name).join(', ')}</span>`;
     else btn = `<button class="go" data-act="research" data-id="${sel.id}" ${this.canPay4(sel.cost) ? '' : 'disabled'}>Research</button> ${this.costHtml4(sel.cost)} · ${fmtTime(sel.time / G.m.labSpeed)}`;
-    return `<div class="up" style="margin-bottom:10px"><div class="t"><span>${sel.name}</span><span class="small">${R.done.length}/${RESEARCH.length} researched · keeps through Depth Resets · runs while you're away</span></div><div class="d">${sel.desc}</div><div class="c">${btn}</div></div>
+    return `<div class="up" style="margin-bottom:10px"><div class="t"><span>${sel.name}</span><span class="small">${R.done.length}/${RESEARCH.length} researched · ▮ bar ◆ lens ● ingot · runs while you're away</span></div><div class="d">${sel.desc}</div><div class="c">${btn}</div></div>
       <div class="scroll"><div class="rtree" style="width:${w}px;height:${h}px"><svg width="${w}" height="${h}">${lines}</svg>${nodes}</div></div>`;
   }
 

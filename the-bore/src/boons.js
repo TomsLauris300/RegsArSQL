@@ -22,11 +22,11 @@ export const BOONS = [
   B('crew', 'rare', 'Overtime Crew', 3, s => `+${20 * s}% turret rate and drone speed`, (m, s) => { m.turretRateMul *= 1 + 0.2 * s; m.droneSpeedMul *= 1 + 0.2 * s; }),
   B('adrenal', 'rare', 'Adrenaline', 3, s => `Barrage and Shockwave recharge ${15 * s}% faster`, (m, s) => { m.abilityCd *= 1 - 0.15 * s; }),
   B('gilded', 'rare', 'Gilded Touch', 3, s => `${2 * s}% of blocks drop gold`, (m, s) => { m.goldChance += 0.02 * s; }),
-  B('lodestar', 'rare', 'Lodestar', 2, s => `+${40 * s}% pickup magnet, +${20 * s}% capsules`, (m, s) => { m.magnetMul *= 1 + 0.4 * s; m.capsuleMul *= 1 + 0.2 * s; }),
+  B('lodestar', 'rare', 'Lodestar', 2, s => `+${40 * s}% pickup magnet range, +${20 * s}% power-up capsule blocks`, (m, s) => { m.magnetMul *= 1 + 0.4 * s; m.capsuleMul *= 1 + 0.2 * s; }),
   B('glass', 'epic', 'Glass Cannon', 1, () => '+50% damage, but a 30% smaller sack', m => { m.dmgMul *= 1.5; m.carryMul *= 0.7; }),
   B('hydra', 'epic', 'Hydra', 1, () => '+3 balls in the air, +4 Barrage balls', m => { m.ballsAdd += 3; m.barrageAdd += 4; }),
   B('midas', 'epic', 'Midas Vein', 1, () => '+40% goods value, +50% rare blocks', m => { m.valueMul *= 1.4; m.rareMul *= 1.5; }),
-  B('fault', 'epic', 'Fault Line', 1, () => 'Walls collapse with 10% more blocks still standing', m => { m.collapseAt += 0.1; }),
+  B('fault', 'epic', 'Fault Line', 1, () => 'Walls cave in sooner: at 30% of blocks left instead of 20%', m => { m.collapseAt += 0.1; }),
   B('overkill', 'epic', 'Overkill', 1, () => '+1.0x crit damage, +8% crit chance', m => { m.critMulAdd += 1; m.critAdd += 8; }),
   B('frenzy', 'epic', 'Blood Frenzy', 1, () => 'Combos hit 50% harder and never drop below x15', m => { m.comboMul *= 1.5; m.comboFloor = Math.max(m.comboFloor, 15); }),
 ];

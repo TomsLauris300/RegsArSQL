@@ -33,6 +33,8 @@ function installBot(strategy) {
     for (const n of [5, 10, 15, 20, 25, 30, 35, 40]) if (S.quest.i >= n) mark('order' + n);
     if (S.asc && S.asc.n >= 1) mark('ascend1');
     if ((S.stats.gremlins || 0) >= 1) mark('gremlin1');
+    if (G.events && G.events.is('meteor')) mark('meteor1');
+    if (G.events && G.events.is('blackout')) mark('blackout1');
     for (const id of S.trialsDone || []) mark('won:' + id);
     if ((S.stats.events || 0) >= 1) mark('event1');
   }
@@ -55,7 +57,9 @@ function installBot(strategy) {
     const gr = G.events && G.events.is('gremlin') && G.events.gr;
     if (S.level >= 5 && !(P.cdF > 0) && B.aim) P.barrage();
     if (S.level >= 15 && !(P.cdR > 0)) P.shockwave();
-    if (gr) { aimAt(new V(gr.x + gr.vx * 0.15, gr.y + 0.25, gr.z)); I.fire = true; }
+    const mt = G.events && G.events.is('meteor') && G.events.mt;
+    if (mt && mt.landed) { aimAt(new V(mt.x, mt.y, mt.z)); I.fire = true; }
+    else if (gr) { aimAt(new V(gr.x + gr.vx * 0.15, gr.y + 0.25, gr.z)); I.fire = true; }
     else if (B.aim) { aimAt(new V(B.aim.cx, B.aim.mesh.position.y, B.aim.layer.z)); I.fire = true; }
     // walk toward nearby drops, otherwise the standing spot
     const F2 = G.layers.front();

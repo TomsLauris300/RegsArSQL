@@ -131,13 +131,16 @@ export class World {
   makeBeacon() {
     const g = new THREE.Group();
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), basic({ color: 0xffb347, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending }));
-    col.position.y = 3.5; g.add(col);
+    col.position.y = 3.5; g.add(col); this.beaconCol = col;
     const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.7, 4), basic({ color: 0xffd060 })); arrow.rotation.x = Math.PI; g.add(arrow);
     g.visible = false; this.scene.add(g); this.beacon = { g, arrow };
   }
-  updateBeacon(pos, t) {
+  updateBeacon(pos, t, pp) {
     if (!this.beacon) this.makeBeacon();
     const B = this.beacon; B.g.visible = !!pos; this.beaconTarget = pos; if (!pos) return;
+    // the light column fades as you get close, and never stands in front of the tunnel mouth
+    const d = pp ? Math.hypot(pp.x - pos.x, pp.z - pos.z) : 99;
+    this.beaconCol.visible = Math.abs(pos.x) > 2 && d > 5; this.beaconCol.material.opacity = Math.min(0.14, 0.02 * (d - 5));
     B.g.position.set(pos.x, 0, pos.z); B.arrow.position.y = 3.6 + Math.sin(t * 3) * 0.3; B.arrow.rotation.y = t * 2;
   }
 
@@ -208,7 +211,7 @@ export class World {
     near.sort((a, b) => a[0] - b[0]);
     for (let i = 0; i < this.lights.length; i++) {
       const l = this.lights[i]; const e = near[i];
-      if (e) { l.position.copy(e[1].pos); l.color.setHex(e[1].color); l.intensity = e[1].seg < 0 ? 6 : 14; }
+      if (e) { l.position.copy(e[1].pos); l.color.setHex(e[1].color); l.intensity = (e[1].seg < 0 ? 6 : 14) * (e[1].seg < 0 ? 1 : (this.dim ?? 1)); }
       else l.intensity = 0;
     }
   }

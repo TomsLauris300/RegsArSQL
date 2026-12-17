@@ -56,7 +56,7 @@ export const QUESTS = [
   Q('layer', 5, 'Break through to layer 5', { cr: 160 }),
   Q('contracts', 1, 'Complete and claim an Exchange contract', { lens: 4 }),
   Q('talents', 3, 'Spend 3 talent points [T]', { cr: 200 }),
-  Q('blocks', 400, 'Break 400 more blocks', { cr: 320, secs: 30 }, 'delta'),
+  Q('blocks', 250, 'Break 250 more blocks', { cr: 320, secs: 30 }, 'delta'),
   Q('layer', 10, 'Reach the first Warden at layer 10', { cr: 400 }),
   Q('wardens', 1, 'Destroy a Warden', { relic: 'rare' }),
   Q('fusions', 1, 'Discover a fusion: two mods at Lv 3 in your recipe', { cr: 600, secs: 45 }),

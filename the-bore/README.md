@@ -39,7 +39,7 @@ Collision is continuous (swept), not overlap-based (`src/balls.js`):
 | Containment field | An amber force field 1.6 m in front of the current wall. Balls rattle between the field and the bricks, but can't fly through holes to break deeper layers early |
 | Prestige | A Depth Reset from layer 15 gives Core shards: `((deepest-10)/2)^1.3 + 2 per Warden`. Ten perks include Core Might, Deep Greed, Thrift, Mod memory, Express shaft and Night shift (offline earnings) |
 | Foreman's Orders | A chain of 43 hand-written objectives that teaches every system in order, then endless generated orders. There is always one visible goal in the HUD. Rewards are credits (scaled to your income), lenses, shards and relics. An order can be skipped after 10 minutes |
-| Tunnel events | About every 1.5–2.5 minutes while you dig: Gold Rush, Vault Gremlin, Tremor, Power Surge or Crystal Rain. The Vault Gremlin is a moving target that balls collide with properly; hit it 8 times to catch it |
+| Tunnel events | About every 1.5–2.5 minutes while you dig: Gold Rush, Vault Gremlin, Tremor, Power Surge, Crystal Rain, Blackout (lamps die, +30% crit) or Meteor Strike (a glowing meteor to pound for ore and ingots). The Vault Gremlin is a moving target that balls collide with properly; hit it 8 times to catch it |
 | Wardens | Each stratum has its own boss: Stone (armor shell), Molten (fast regen, magma shell), Prism (mirrors and wards), Ancient (immune shield every 9 s), Glacier (blizzards slow balls), Spore Mother (heals from pods) and Void (shell swallows balls) |
 | Abilities | **F** Barrage (from level 5) fires a fan of 12+ balls. **R** Shockwave (from level 15) hits the whole wall. Research can shorten both cooldowns |
 | Ascension | The second prestige layer. After two Depth Resets, break layer 60 in one run to earn Void Essence (paid for progress and for shards earned since the last ascension). Spend it on a 12-node Reforge chart: x2 damage per level, x2 value per level, head starts, automation that survives resets, a higher mod cap, companion slots, and The Singular Bore capstone. Ascending wipes shards and perks |
@@ -47,6 +47,10 @@ Collision is continuous (swept), not overlap-based (`src/balls.js`):
 | Elite walls | 20% of layers from layer 6 on roll an affix: Reinforced (2.5x HP, double loot), Gilded, Volatile (blocks blow up), Bounty (pays 90 s of income), Charged (capsules) or Ancient (fossils, relic roll). The blocks glow and the HUD names the affix |
 | Camp labels | Each station floats a label with its live state: the refinery queue and ETA, how many upgrades you can afford, and research progress |
 | Music | A procedural chiptune sequencer. Each stratum has its own mode and root. Intensity follows Wardens, events and combos: drums come in, the tempo rises and the filter opens. **N** toggles it |
+| Pressure | After three Depth Resets, choose handicaps for the next run (Dense Rock, Lean Veins, Wrathful Wardens, Thin Magazine and more) for up to +162% Core shards |
+| Block mastery | Each block type earns stars at 100/1k/10k/100k breaks. Each star gives +1% damage and value (shown in the Codex) |
+| Deep cycles | Past layer 70 the strata repeat as The Quarry II, Magma Veins II and so on, with a redder cast and Elder Wardens that regenerate faster |
+| Settings | In the pause menu: mouse sensitivity, FOV, sound and music volume, render lines (180–480p), screen shake and invert Y |
 | Daily Dig | Each calendar day brings one world modifier (Golden Hour, Glass Cannon, Gremlin Season, …) and one daily goal. A streak of finished days pays lenses and shards, plus an epic relic every 7th day |
 | Run report | After every Depth Reset or Ascension, a summary card shows the run's numbers plus speed records to each 10th layer |
 | Damage meter | The Codex shows each damage source's share over roughly the last minute (direct, chain, blast, TNT, acid, turrets, companions and more) |
