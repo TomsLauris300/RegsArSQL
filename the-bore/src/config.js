@@ -190,7 +190,7 @@ export const UPGRADES = [
   { id: 'crit',   cat: 'Launcher', name: 'Crit chance',     base: 80,  growth: 1.6,  max: 20, desc: l => `${critChance(l)}% chance to crit` },
   { id: 'critd',  cat: 'Launcher', name: 'Crit damage',     base: 120, growth: 1.65, max: 20, desc: l => `Crits deal x${critMul(l).toFixed(1)}` },
   { id: 'slug',   cat: 'Launcher', name: 'Slug chamber',    base: 300, growth: 1.7,  max: 20, desc: l => `Charge shot (hold right mouse): x${(1 + 0.25 * l).toFixed(2)} damage, ${(1.1 * Math.pow(0.95, l)).toFixed(2)} s to full${l >= 10 ? ', +1 pierce' : ''}${l >= 20 ? ', +2 pierce' : ''}` },
-  { id: 'overdrive', cat: 'Launcher', name: 'Overdrive', base: 50000, growth: 1.35, max: 400, req: S => S.deepest >= 25 || S.resets > 0, desc: l => `x${Math.pow(1.06, l).toFixed(2)} damage (+6% per level, compounding). The endless credit sink` },
+  { id: 'overdrive', cat: 'Launcher', name: 'Overdrive', base: 50000, growth: 1.35, max: 400, req: S => S.deepest >= 25 || S.resets > 0, desc: l => `x${Math.pow(1.06, l).toFixed(2)} damage (+6% per level, compounding, no real cap)` },
   { id: 'size',   cat: 'Ballistics', name: 'Ball caliber',  base: 90,  growth: 1.8,  max: 10, desc: l => `${(ballRadius(l) * 200).toFixed(0)} cm balls` },
   { id: 'rubber', cat: 'Ballistics', name: 'Rubber core',   base: 40,  growth: 1.55, max: 20, desc: l => `${6 + l} base bounces before a ball fizzles` },
   { id: 'mom',    cat: 'Ballistics', name: 'Momentum',      base: 100, growth: 1.7,  max: 15, desc: l => `+${(3 * l)}% speed per bounce (max x2.5)` },

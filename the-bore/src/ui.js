@@ -40,7 +40,7 @@ export class UI {
     if (!this.G.touch || typeof s !== 'string') return s;
     return s.replace(/Press <span>\[T\]<\/span>/g, 'Tap the <span>XP bar</span>').replace(/\[E\]/g, '[USE]').replace(/\[Tab\]/g, '[SHOP]').replace(/\[C\]/g, '[CACHE]').replace(/press C\b/gi, 'tap CACHE')
       .replace(/Press T\b/g, 'Tap the XP bar').replace(/\[T\]/g, '[tap XP bar]').replace(/Hold <span>left click<\/span> to fire/g, 'Aim at the wall: <span>auto-fire</span> shoots for you')
-      .replace(/hold right mouse \(LT\)/gi, 'hold CHARGE').replace(/Hold right mouse \(LT\)/g, 'Hold CHARGE').replace(/Press F \(LB\)/g, 'Tap F').replace(/Press R \(RB\)/g, 'Tap R').replace(/press E\b/gi, 'tap USE');
+      .replace(/hold right mouse \(LT\)/gi, 'hold CHARGE').replace(/hold right mouse/gi, 'hold CHARGE').replace(/Hold right mouse \(LT\)/g, 'Hold CHARGE').replace(/Press F \(LB\)/g, 'Tap F').replace(/Press R \(RB\)/g, 'Tap R').replace(/press E\b/gi, 'tap USE');
   }
   set(id, v, prop = 'textContent') { if (this.cache[id + prop] === v) return; this.cache[id + prop] = v; $(id)[prop] = v; }
   show(id, on) { const k = id + 'disp'; if (this.cache[k] === on) return; this.cache[k] = on; $(id).style.display = on ? '' : 'none'; }
@@ -306,7 +306,7 @@ export class UI {
       const l = S.up[u.id];
       const max = l >= this.maxFor(u); const c = [upgradeCost(u, l, disc)];
       const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button data-act="up" data-id="${u.id}" ${this.canPay(c) ? '' : 'disabled'}>Buy</button> ${this.costHtml(c)}`;
-      return `<div class="up"><div class="t"><span>${u.name}</span><span class="small">Lv ${l}/${this.maxFor(u)}</span></div><div class="d">Now: ${u.desc(l)}${max ? '' : `<br>Next: ${u.desc(l + 1)}`}</div><div class="c">${btn}</div></div>`;
+      return `<div class="up"><div class="t"><span>${u.name}</span><span class="small">Lv ${l}/${this.maxFor(u)}</span></div><div class="d">${this.tt(`Now: ${u.desc(l)}${max ? '' : `<br>Next: ${u.desc(l + 1)}`}`)}</div><div class="c">${btn}</div></div>`;
     }).join('') + '</div>';
   }
 
