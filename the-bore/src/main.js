@@ -443,7 +443,13 @@ function start(hotData) {
   }
 
   // ---------------------------------------------------------------- start screen & offline earnings
-  if (S.stats.shots > 0) { $('bPlay').textContent = 'Continue digging'; $('bNew').style.display = ''; }
+  if (S.stats.shots > 0) {
+    $('bPlay').textContent = 'Continue digging'; $('bNew').style.display = '';
+    const p = document.createElement('p'); p.className = 'sub';
+    p.textContent = `Your dig: layer ${S.layer} (deepest ${S.deepest}) · ${S.resets} Depth Reset${S.resets === 1 ? '' : 's'}${S.asc.n ? ` · Ascension ${S.asc.n}` : ''} · ${S.relics} relic${S.relics === 1 ? '' : 's'} · order ${S.quest.i + 1}`;
+    $('bPlay').parentElement.before(p);
+  }
+  const attractYaw = G.player.yaw;
   if (!fromHot && S.savedAt > 0 && S.rate > 0 && (S.up.drone > 0 || S.up.turret > 0 || S.up.autosell > 0)) {
     const away = (Date.now() - S.savedAt) / 1000;
     const cap = (2 + 2 * S.perks.offline) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
@@ -467,7 +473,7 @@ function start(hotData) {
     newGame(); $('bNew').style.display = 'none'; $('bPlay').textContent = 'Start digging';
   });
   $('bPlay').addEventListener('click', () => {
-    initAudio(); music.on = !S.musicOff; music.start(); G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
+    initAudio(); music.on = !S.musicOff; music.start(); G.player.yaw = attractYaw; G.player.pitch = 0; G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
   });
 
   // ---------------------------------------------------------------- boot world
@@ -552,7 +558,11 @@ function start(hotData) {
     if (G.manual) { if (!G.noRender) { pipeline.render(scene, camera); G.ui.update(); } return; }
     if (G.started && !G.paused && !G.shopOpen && S.boonPick && !boonOpen && !$('report').classList.contains('on')) openBoon();
     if (G.started && !G.paused) G.tick(dt);
-    else { G.player.update(0); G.fx.update(dt, camera, innerWidth, innerHeight); }
+    else {
+      // attract mode: the camera drifts slowly behind the title card
+      if (!G.started) { G.player.yaw = attractYaw + Math.sin(now / 5200) * 0.45; G.player.pitch = 0.06 + Math.sin(now / 3700) * 0.05; }
+      G.player.update(0); G.fx.update(dt, camera, innerWidth, innerHeight);
+    }
     G.world.updateLights(G.player.pos); hemi.intensity = 1.1 * (G.player.pos.z < 0 ? Math.max(0.1, G.world.dim ?? 1) : 1);
     // fog colour follows the stratum you stand in
     const pz = G.player.pos.z;
