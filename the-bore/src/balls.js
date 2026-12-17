@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { TUN, ARENA, BLOCK_HALF, MODS, fusionsOf } from './config.js';
 import { basic, canvasTex } from './ps1.js';
 import { ballCanvas, glowCanvas } from './art/props.js';
+import { ringFrames, RING_FRAMES } from './art/fx-art.js';
 import { TRAIL_MAX, trailById, TRAILS } from './cosmetics.js';
 
 // balls are camera-facing pixel sprites (a shaded 16px ball tinted per mod) with a dithered additive glow;
@@ -17,7 +18,10 @@ const SPR = (() => { const g = new THREE.Sprite().geometry.clone(); g.scale(2, 2
 let BALL_T = null, GLOW_T = null;
 const ballTex = () => BALL_T || (BALL_T = canvasTex(ballCanvas(), false));
 const glowTex = () => GLOW_T || (GLOW_T = canvasTex(glowCanvas(), false));
-const RING = new THREE.RingGeometry(0.55, 1, 12);
+// impact shock ring: a pixel ring texture on a quad laid flat against the struck surface
+const RING = new THREE.PlaneGeometry(2, 2);
+let RING_T = null;
+const ringTex = () => RING_T || (RING_T = ringFrames(16).map(c => canvasTex(c, false)));
 const TRAIL_N = TRAIL_MAX;
 const TC = new THREE.Color();
 const MAX_ITER = 12;
@@ -39,8 +43,8 @@ export class Balls {
     for (let i = 0; i < 110; i++) this.addSlot();
     this.rings = [];
     for (let i = 0; i < 40; i++) {
-      const m = new THREE.Mesh(RING, basic({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      m.visible = false; this.G.scene.add(m); this.rings.push({ m, life: 0, size: 1 });
+      const m = new THREE.Mesh(RING, basic({ map: ringTex()[0], color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      m.visible = false; this.G.scene.add(m); this.rings.push({ m, life: 0, size: 1, f: 0 });
     }
     this.ri = 0;
   }
@@ -244,8 +248,8 @@ export class Balls {
     for (const e of this.rings) {
       if (e.life <= 0) continue;
       e.life -= dt; const k = 1 - e.life / e.max;
-      e.m.scale.setScalar(e.size * (0.2 + 0.8 * Math.sqrt(k)));
-      e.m.material.opacity = 1 - k;
+      e.m.scale.setScalar(e.size * (0.25 + 0.95 * Math.sqrt(k)));
+      const f = Math.min(RING_FRAMES - 1, (k * RING_FRAMES) | 0); if (f !== e.f) { e.f = f; e.m.material.map = ringTex()[f]; }
       if (e.life <= 0) e.m.visible = false;
     }
   }
@@ -280,7 +284,9 @@ export class Balls {
   ring(p, axis, size, color) {
     const e = this.rings[this.ri++ % this.rings.length];
     e.m.position.copy(p); e.m.rotation.set(axis === 1 ? Math.PI / 2 : 0, axis === 0 ? Math.PI / 2 : 0, 0);
-    e.m.material.color.setHex(color); e.size = size; e.max = e.life = 0.2; e.m.visible = true; e.m.scale.setScalar(0.01);
+    e.m.material.color.setHex(color); e.size = size; e.max = e.life = 0.22; e.m.visible = true; e.m.scale.setScalar(0.01);
+    e.f = 0; e.m.material.map = ringTex()[0];
+    e.m.position.z += axis === 2 ? 0.02 : 0;   // keep it off the face it hit
   }
 
   contactPoint(b, axis, sign, out) { out.copy(b.pos); out[AX[axis]] -= sign * b.r; return out; }
