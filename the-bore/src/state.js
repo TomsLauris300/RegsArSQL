@@ -55,6 +55,7 @@ export function freshState() {
     savedAt: 0,
     pos: null,         // last player position {x,y,z,yaw}
     muted: false, musicOff: false,
+    trail: 'classic', trailsSeen: ['classic'],   // permanent: cosmetic ball trails
     settings: { sens: 1, fov: 72, vol: 1, mus: 1, res: 240, shake: 1, invY: false },
     keepReserve: true,
     carryC: { scrap: 0, ore: 0, crystal: 0, gold: 0 },   // items in the sack, by kind (carry holds their value)
@@ -81,6 +82,15 @@ export function loadState(hotData) {
   return S;
 }
 
+// Save backup codes: base64 of the save JSON, so a player can move or protect their dig.
+export function exportSave(S) { S.savedAt = Date.now(); return 'BORE1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
+export function importSave(code) {
+  const m = /^BORE1:([A-Za-z0-9+/=]+)$/.exec((code || '').trim()); if (!m) return false;
+  let obj; try { obj = JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) { return false; }
+  if (!obj || typeof obj !== 'object' || !obj.stats || !obj.up) return false;
+  try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch (e) { return false; }
+  return true;
+}
 export function saveState(S) {
   S.savedAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }

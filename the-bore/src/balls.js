@@ -8,10 +8,12 @@
 import * as THREE from 'three';
 import { TUN, ARENA, BLOCK_HALF, MODS, fusionsOf } from './config.js';
 import { basic } from './ps1.js';
+import { TRAIL_MAX, trailById, TRAILS } from './cosmetics.js';
 
 const GEO = new THREE.IcosahedronGeometry(1, 1);
 const RING = new THREE.RingGeometry(0.55, 1, 12);
-const TRAIL_N = 14;
+const TRAIL_N = TRAIL_MAX;
+const TC = new THREE.Color();
 const MAX_ITER = 12;
 const BIG = 1e4;
 const AX = ['x', 'y', 'z'];
@@ -58,6 +60,7 @@ export class Balls {
     return { mods, fus };
   }
   playerCount() { let c = 0; for (const b of this.pool) if (b.alive && b.owner === 'player' && !b.mini) c++; return c; }
+  miniCount() { let c = 0; for (const b of this.pool) if (b.alive && b.mini) c++; return c; }
   ownerCount(o) { let c = 0; for (const b of this.pool) if (b.alive && b.owner === o) c++; return c; }
 
   colorFor(mods, fus) {
@@ -239,11 +242,13 @@ export class Balls {
   drawTrail(b) {
     const pos = b.trail.geometry.attributes.position.array, col = b.trail.geometry.attributes.color.array;
     const n = Math.min(b.hn, TRAIL_N);
+    const st = b.owner === 'player' ? trailById(this.G.S.trail) : TRAILS[0], L = Math.min(n, st.len), t = performance.now() / 1000;
     for (let i = 0; i < TRAIL_N; i++) {
       const src = b.hist[(b.hn - 1 - Math.min(i, n - 1) + TRAIL_N * 4) % TRAIL_N];
       pos[i * 3] = src.x; pos[i * 3 + 1] = src.y; pos[i * 3 + 2] = src.z;
-      const f = Math.max(0, 1 - i / Math.min(n, 10)) * 0.9;
-      col[i * 3] = b.col.r * f; col[i * 3 + 1] = b.col.g * f; col[i * 3 + 2] = b.col.b * f;
+      const f = Math.max(0, 1 - i / L) * 0.9;
+      if (f > 0) st.col(TC, f, i, b, t); else TC.setRGB(0, 0, 0);
+      col[i * 3] = TC.r; col[i * 3 + 1] = TC.g; col[i * 3 + 2] = TC.b;
     }
     b.trail.geometry.attributes.position.needsUpdate = true; b.trail.geometry.attributes.color.needsUpdate = true;
   }
@@ -327,13 +332,13 @@ export class Balls {
     // Echo: a bounce can split off a ghost copy (only full balls echo, so it never cascades)
     const echoL = b.mods.echo || 0;
     const tunnelWall = h.axis !== 2;   // the containment field doesn't count
-    if (echoL && !b.mini && tunnelWall && Math.random() < (0.15 + 0.07 * echoL) * (b.fus.mirrorhall ? 2 : 1) && this.playerCount() < M.maxBalls * 2) {
+    if (echoL && !b.mini && tunnelWall && Math.random() < (0.15 + 0.07 * echoL) * (b.fus.mirrorhall ? 2 : 1) && this.miniCount() < M.maxBalls * 2) {
       const d = b.vel.clone().normalize().applyAxisAngle(this.v2.set(0, 1, 0), (Math.random() - 0.5) * 0.5);
       this.spawn(b.pos.clone(), d, { mini: true, owner: b.owner, dmgAbs: (b.fus.reverb ? 1 : 0.65) * b.dmg, speedMul: 0.95, recipe: { mods: b.mods, fus: b.fus }, color: 0xc0a0ff });
     }
     // Quake: the bounce shakes the front wall
     const qL = b.mods.quake || 0;
-    if (qL && tunnelWall) {
+    if (qL && tunnelWall && !b.mini) {
       const F = G.layers.front();
       if (F && !F.collapsed) {
         const alive = F.blocks.filter(x => !x.dead);

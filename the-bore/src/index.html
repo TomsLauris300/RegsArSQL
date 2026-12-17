@@ -34,6 +34,7 @@ canvas{display:block;width:100vw;height:100vh}
 #cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:var(--ink)}
 #prompt{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:3px 12px;white-space:nowrap}
 #prompt b{color:var(--acc);font-weight:400}
+.trails{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.trails .trl{display:block;text-align:left;padding:6px;min-height:64px}.trails .trl i{display:block;height:8px;margin-bottom:4px;border:1px solid #000}.trails .trl b{display:block;font-size:14px}.trails .trl.in{border-color:var(--acc);opacity:1}.trails .trl.in .small{color:#2a1a08}.trails .trl:disabled:not(.in){opacity:.55}
 .loadout{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}.loadout .ls{flex:1;min-width:150px;border:2px dashed #4a3f30;padding:6px 8px;font-size:14px}.loadout .ls.on{border-style:solid;border-color:var(--acc)}.loadout .ls b{display:block;font-size:11px;color:#a8977c;font-weight:400;letter-spacing:1px}.loadout .fz{border-color:#9f7aff;border-style:solid}
 button.in{color:#1a1612!important;background:var(--acc)!important;opacity:1!important}
 #boonCards{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:12px}
@@ -200,6 +201,8 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
   <p class="sub">Click resume to keep digging.</p>
   <button class="go" id="bResume">Resume</button>
   <div id="settings"></div>
+  <div style="display:flex;gap:8px;justify-content:center;margin:8px 0"><button id="bExport">Copy save code</button><button id="bImport">Load save code</button></div>
+  <textarea id="saveCode" style="display:none;width:100%;height:70px;font:11px monospace;background:#0e0c0a;color:#e8d9c0;border:2px solid var(--line)" placeholder="Paste a BORE1: save code here, then press Load save code again"></textarea>
   <div class="keys" style="text-align:left">
     <span><b>E</b> use station</span><span><b>Tab</b> workshop</span><span><b>Q</b> cycle slot B</span><span><b>F</b> Barrage</span><span><b>R</b> Shockwave</span><span><b>M</b> mute</span><span><b>N</b> music</span>
   </div>

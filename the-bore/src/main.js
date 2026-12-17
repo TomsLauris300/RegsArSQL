@@ -1,7 +1,8 @@
 // The Bore: boot, game context, input, stations, cart rides, power-ups, combo, prestige and the main loop.
+import { TRAILS } from './cosmetics.js';
 import * as THREE from 'three';
 import { TUN, layerZ, POWERUPS, stratumOf, seedMoney, shardsFor, MODS } from './config.js';
-import { loadState, saveState, wipeSave, freshState } from './state.js';
+import { loadState, saveState, wipeSave, freshState, exportSave, importSave } from './state.js';
 import { PS1Pipeline } from './ps1.js';
 import { initAudio, setMuted, setVolume, sfx, music } from './audio.js';
 import { World } from './world.js';
@@ -93,7 +94,10 @@ function start(hotData) {
     const fresh = META.setsOwned(S).find(z => !setsBefore.includes(z.id)); if (fresh) setTimeout(() => { G.ui.toast(`RELIC SET COMPLETE: ${fresh.name}. ${fresh.desc}`); sfx.levelup(); }, 900);
   };
   G.checkAch = () => {
-    const mt = CFG.masteryTotal(S); if (mt !== G.m.mastery) { if (mt > G.m.mastery && G.started) G.ui.toast(`BLOCK MASTERY RANK ${mt}: +${mt}% damage and value`); G.refresh(); }
+    const mt = CFG.masteryTotal(S); G.lastMastery ??= mt;
+    if (mt > G.lastMastery && G.started) G.ui.toast(`BLOCK MASTERY RANK ${mt}: +${mt}% damage and value`);
+    if (mt !== G.lastMastery || mt !== G.m.mastery) { G.lastMastery = mt; G.refresh(); }
+    for (const t of TRAILS) if (!S.trailsSeen.includes(t.id) && t.check(S)) { S.trailsSeen.push(t.id); if (G.started) { G.ui.toast(`NEW BALL TRAIL: ${t.name}. Equip it in the Ball Lab`); sfx.levelup(); } }
     let got = false;
     for (const a of ACHIEVEMENTS) if (!S.ach.includes(a.id) && a.check(S)) { S.ach.push(a.id); got = true; G.ui.toast(`ACHIEVEMENT: ${a.name} (+${a.pts * 2}% damage and value)`); }
     if (got) { sfx.buy(); G.refresh(); }
@@ -125,7 +129,7 @@ function start(hotData) {
     if (rollDaily(S)) { G.refresh(); if (G.started) G.ui.toast(`NEW DAY: ${dailyMod(S.daily.day).name} (${dailyMod(S.daily.day).desc})`); }
     const D = S.daily;
     if (!D.done && D.goal && dailyProgress(S) >= D.goal.need) {
-      D.done = true; D.streak++;
+      D.done = true; D.streak++; D.best = Math.max(D.best || 0, D.streak);
       const r = dailyReward(D.streak);
       S.ware.lens += r.lens; S.shards += r.shards;
       G.ui.toast(`DAILY DONE · ${D.streak} day streak: +${r.lens} lenses${r.shards ? ` +${r.shards} shards` : ''}`); sfx.levelup(); G.fx.screenFlash = 0.3;
@@ -135,7 +139,7 @@ function start(hotData) {
   const newDay = rollDaily(S); G.m = computeMods(S);
   G.frontCart = G.world.makeCart(0, layerZ(S.layer) + 7.5);
 
-  G.save = () => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
+  G.save = () => { if (G.loadingSave) return; const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
   G.hitstop = t => { G.hs = Math.max(G.hs, t); };
   G.shake = a => { a *= S.settings.shake; G.shakeAmt = Math.min(1.2, Math.max(G.shakeAmt, a)); };
   G.comboMul = () => 1 + 0.01 * Math.min(G.comboN, 100) * G.m.comboMul;
@@ -284,7 +288,7 @@ function start(hotData) {
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
-      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
+      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
       research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
@@ -316,7 +320,7 @@ function start(hotData) {
     const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + gain]]);
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
-      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings,
+      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
       ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext,
     };
@@ -332,7 +336,8 @@ function start(hotData) {
   };
   function newGame() {
     wipeSave();
-    Object.assign(S, freshState());
+    const prefs = { settings: S.settings, muted: S.muted, musicOff: S.musicOff };   // preferences survive a new game
+    Object.assign(S, freshState(), prefs);
     ensureContracts(S); resetWorld(); G.save();
   }
 
@@ -420,6 +425,18 @@ function start(hotData) {
     S.settings[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; syncSettings(); G.applySettings();
   });
   syncSettings(); G.applySettings();
+  $('bExport').addEventListener('click', () => {
+    G.save(); const code = exportSave(S); const ta = $('saveCode'); ta.style.display = ''; ta.value = code; ta.dataset.mine = '1'; ta.select();
+    (navigator.clipboard?.writeText(code) || Promise.reject()).then(() => { $('bExport').textContent = 'Copied!'; }, () => { $('bExport').textContent = 'Select and copy the code below'; });
+  });
+  $('bImport').addEventListener('click', () => {
+    const ta = $('saveCode');
+    if (ta.style.display === 'none' || !ta.value.startsWith('BORE1:') || ta.dataset.mine) { ta.dataset.mine = ''; ta.style.display = ''; ta.value = ''; ta.focus(); $('bImport').textContent = 'Load save code'; return; }
+    if (!confirm('Replace your current dig with this save?')) return;
+    G.loadingSave = true;
+    if (importSave(ta.value)) location.reload(); else { G.loadingSave = false; $('bImport').textContent = 'That code is not valid'; }
+  });
+  $('saveCode').addEventListener('input', e => { e.target.dataset.mine = ''; });
   $('bResume').addEventListener('click', () => { pause(false); lock(); initAudio(); music.start(); });
   canvas.addEventListener('click', () => { if (G.started && !G.menuOpen && !document.pointerLockElement) lock(); });
   addEventListener('mousemove', e => {
@@ -530,7 +547,7 @@ function start(hotData) {
   // hot reload: keep state across republishes
   window.claude?.hot?.snapshot?.(() => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; return JSON.parse(JSON.stringify(S)); });
   addEventListener('visibilitychange', () => { if (document.hidden) G.save(); });
-  addEventListener('pagehide', () => G.save());
+  addEventListener('pagehide', () => { if (!G.loadingSave) G.save(); });
 
   // ---------------------------------------------------------------- loop
   let last = performance.now(), saveT = 0;

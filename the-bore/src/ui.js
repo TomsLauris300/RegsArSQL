@@ -1,5 +1,6 @@
 // DOM HUD, toasts, goals, the workshop and the exchange.
-import { Vector3 } from 'three';
+import { Vector3, Color } from 'three';
+import { TRAILS, trailsOwned } from './cosmetics.js';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
   GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf, valueScale, AFFIXES, masteryOf, MASTERY_AT,
@@ -27,7 +28,8 @@ export class UI {
     this.G = G; this.cache = {}; this.tab = 'Launcher'; this.mode = 'workshop'; this.confirmReset = false;
     $('tabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.tab = t.dataset.tab; this.confirmReset = false; G.sfx.ui(); this.renderShop(); } });
     // never re-render the panel between mousedown and click, or the click lands on a dead node
-    $('shop').addEventListener('pointerdown', () => { this.press = true; }); addEventListener('pointerup', () => setTimeout(() => { this.press = false; }, 60));
+    $('shop').addEventListener('pointerdown', () => { this.press = true; }); const unpress = () => setTimeout(() => { this.press = false; }, 60);
+    for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, unpress);
     $('shopBody').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
     $('shopBody').addEventListener('change', e => { const c = e.target.closest('input[data-act]'); if (c) this.act(c.dataset.act, c.dataset.id); });
   }
@@ -291,7 +293,19 @@ export class UI {
       const req = `${MODS[f.a].name} ${Math.min(S.mods[f.a], FL)}/${FL} + ${seen ? MODS[f.b].name + ' ' + Math.min(S.mods[f.b], FL) + '/' + FL : '???'}`;
       return `<div class="up ${on ? 'act' : ''}"><div class="t"><span>${seen ? f.name : '???'}</span><span class="small">${on ? 'ACTIVE' : ''}</span></div><div class="d">${req}${seen ? '<br>' + f.desc : ''}</div></div>`;
     }).join('') + '</div>';
+    html += this.trailsHtml();
     return html;
+  }
+
+  trailsHtml() {
+    const S = this.G.S, C = new Color(), fake = { col: new Color(this.G.balls.colorFor(Object.fromEntries(S.recipe.filter(Boolean).map(x => [x, 1])), {})) };
+    const hex = c => '#' + c.getHexString();
+    const own = trailsOwned(S);
+    return `<h2 style="font-size:26px;margin:16px 0 6px">BALL TRAILS ${own.length}/${TRAILS.length}</h2><p class="small" style="margin:0 0 8px">Cosmetic only. Unlock trails through long-term milestones.</p><div class="trails">` + TRAILS.map(t => {
+      const has = own.includes(t.id), on = S.trail === t.id;
+      const stops = [0, 0.25, 0.5, 0.75, 1].map(k => { t.col(C, 1, Math.round(k * (t.len - 1)), fake, k * 0.7); return hex(C); }).join(',');
+      return `<button class="trl ${on ? 'in' : ''}" data-act="trail" data-id="${t.id}" ${has && !on ? '' : 'disabled'} title="${has ? t.name : 'Locked: ' + t.desc}"><i style="background:${has ? `linear-gradient(90deg,${stops})` : '#2a241c'}"></i><b>${has ? t.name : '???'}</b><span class="small">${on ? 'EQUIPPED' : has ? t.desc : t.desc}</span></button>`;
+    }).join('') + '</div>';
   }
 
   core() {
@@ -478,6 +492,7 @@ export class UI {
 
   act(a, id) {
     const G = this.G, S = G.S;
+    if (a === 'trail') { if (trailsOwned(S).includes(id)) { S.trail = id; G.sfx.buy(); G.save(); this.renderShop(); } return; }
     if (a === 'pup' || a === 'pdn') { const p = PRESSURES.find(x => x.id === id), r = S.pressureNext[id] || 0; S.pressureNext[id] = Math.max(0, Math.min(p.max, r + (a === 'pup' ? 1 : -1))); G.sfx.ui(); this.renderShop(); return; }
     if (a === 'up') { const u = UPGRADES.find(x => x.id === id); const c = [upgradeCost(u, S.up[id], G.m.discount)]; if (S.up[id] >= this.maxFor(u) || !this.canPay(c)) return G.sfx.deny(); this.pay(c); S.up[id]++; G.sfx.buy(); G.onUpgrade(id); }
     if (a === 'unlock') { const c = MODS[id].unlock; if (!this.canPay(c)) return G.sfx.deny(); this.pay(c); S.mods[id] = 1; G.sfx.buy(); const free = S.recipe.findIndex((x, i) => !x && (i < 2 || S.slotC)); if (free >= 0) S.recipe[free] = id; this.toast(`${MODS[id].name} unlocked`); }
