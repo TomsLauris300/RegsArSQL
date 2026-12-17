@@ -19,6 +19,7 @@ import { Events } from './events.js';
 import { essenceFor } from './ascend.js';
 import { trialById } from './trials.js';
 import { pressureBonus, PRESSURE_UNLOCK } from './pressure.js';
+import { JOURNAL } from './journal.js';
 import { BOONS, BOON_RARITY, boonById, rollBoons } from './boons.js';
 import { rollDaily, dailyProgress, dailyReward, dailyMod } from './daily.js';
 import { QUESTS, questAt, questValue, questProgress, rewardText } from './quests.js';
@@ -167,6 +168,11 @@ function start(hotData) {
     G.ui.toast('POWER-UP: ' + pu.name); sfx.power(); G.fx.sparks(p, 0xfff2a0, 16, 7); G.fx.screenFlash = 0.25;
   };
 
+  G.journal = (at, n) => {
+    for (const j of JOURNAL) if (j.at === at && j.n === n && !S.journal.includes(j.id)) {
+      S.journal.push(j.id); setTimeout(() => G.ui.toast(`JOURNAL PAGE: "${j.title}" (Workshop > Codex)`), 2200);
+    }
+  };
   G.onLayerCollapsed = n => {
     if (n + 1 > S.maxLayer) G.lastProgress = S.stats.time;
     if (n !== S.layer) return;
@@ -180,6 +186,7 @@ function start(hotData) {
     const ln = S.layer;  // delayed toasts are dropped if that layer is already gone
     if (G.layers.front()?.rich) setTimeout(() => { if (S.layer === ln) G.ui.toast('RICH VEIN AHEAD: ore, crystal and gold'); }, 1200);
     const fx = G.layers.front()?.ax; if (fx) setTimeout(() => { if (S.layer === ln) G.ui.toast(`ELITE WALL: ${fx.name.toUpperCase()} (${fx.desc})`); }, 1200);
+    if (S.layer % 10 === 1) G.journal('stratum', S.layer);
     G.ui.toast(S.layer % 10 === 1 && S.layer > 1 ? `NEW STRATUM: ${st.name.toUpperCase()}` : S.layer % 10 === 0 ? `LAYER ${n} BROKEN. THE ${CFG.wardenOf(n + 1).name.toUpperCase()} STIRS AHEAD` : `LAYER ${n} BROKEN`);
     G.save();
   };
@@ -211,7 +218,7 @@ function start(hotData) {
   $('bReport').addEventListener('click', () => { $('report').classList.remove('on'); G.paused = false; lock(); });
   const markRun = () => { const st = S.stats; S.runStart = { time: st.time, blocks: st.blocks, earned: st.earned, events: st.events || 0, gremlins: st.gremlins || 0, shots: st.shots }; };
   G.onWardenKilled = (n, p) => {
-    S.wardens++;
+    S.wardens++; G.journal('warden', n);
     sfx.warden(); G.shake(1.2); G.hitstop(0.15); G.fx.screenFlash = 0.5;
     if (!S.wardensEver.includes(n)) { S.wardensEver.push(n); S.shards += 1; G.ui.toast(`WARDEN ${n / 10} DESTROYED. First kill: +1 Core shard`); }
     else G.ui.toast('WARDEN DESTROYED');
@@ -276,7 +283,7 @@ function start(hotData) {
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, pressureNext: S.pressureNext,
+      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
@@ -309,7 +316,7 @@ function start(hotData) {
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, wardensEver: S.wardensEver, pressureNext: S.pressureNext,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
@@ -317,6 +324,7 @@ function start(hotData) {
     ensureContracts(S);
     closeShop(true); resetWorld(); fade(() => {});
     markRun(); G.showReport(report);
+    G.journal('ascend', 1);
     G.ui.toast(`ASCENSION ${S.asc.n}: +${gain} Void Essence. The Bore is reforged`); sfx.warden(); G.fx.screenFlash = 0.8; G.shake(1);
     G.save();
   };
@@ -508,7 +516,7 @@ function start(hotData) {
     newGame(); $('bNew').style.display = 'none'; $('bPlay').textContent = 'Start digging';
   });
   $('bPlay').addEventListener('click', () => {
-    initAudio(); music.on = !S.musicOff; music.start(); G.player.yaw = attractYaw; G.player.pitch = 0; G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
+    initAudio(); music.on = !S.musicOff; music.start(); G.journal('stratum', 1); G.player.yaw = attractYaw; G.player.pitch = 0; G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
   });
 
   // ---------------------------------------------------------------- boot world

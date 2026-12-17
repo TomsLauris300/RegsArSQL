@@ -43,6 +43,7 @@ export function freshState() {
     xp: 0, level: 0,                 // per run
     talents: {},                     // per run: talent id -> rank
     pressure: {}, pressureNext: {},   // per run: active Pressure ranks; permanent: the selection for the next run
+    journal: [],                      // permanent: Foreman's Journal pages found
     boons: {}, boonPick: null, boonRerolls: 0, boonFrom: "",   // per run: Warden Boons taken, pending draft, rerolls left
     research: { done: [], cur: null, prog: 0 },   // permanent
     comp: { lv: {}, active: [] },    // permanent companions

@@ -32,6 +32,7 @@ function installBot(strategy) {
     if (S.fusionsSeen.length) mark('firstFusion');
     for (const n of [5, 10, 15, 20, 25, 30, 35, 40]) if (S.quest.i >= n) mark('order' + n);
     if (S.asc && S.asc.n >= 1) mark('ascend1');
+    if (S.journal) mark('journal' + S.journal.length);
     if ((S.stats.gremlins || 0) >= 1) mark('gremlin1');
     if (G.events && G.events.is('meteor')) mark('meteor1');
     if (G.events && G.events.is('blackout')) mark('blackout1');

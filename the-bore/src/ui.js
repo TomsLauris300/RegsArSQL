@@ -15,6 +15,7 @@ import { ASC_UPS, ascCost, ascAvailable, essenceFor, ASC_MIN_LAYER, ascResetsLef
 import { TRIALS, trialById } from './trials.js';
 import { boonById, BOONS, BOON_RARITY } from './boons.js';
 import { PRESSURES, PRESSURE_UNLOCK, pressureBonus } from './pressure.js';
+import { JOURNAL } from './journal.js';
 
 const $ = id => document.getElementById(id);
 export const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.floor(n).toString();
@@ -321,6 +322,7 @@ export class UI {
     const rows = [['Blocks broken', fmt(st.blocks)], ['Credits earned', fmt(st.earned)], ['Shots fired', fmt(st.shots)], ['Best combo', 'x' + st.bestCombo],
       ['Deepest layer ever', S.deepest], ['Depth resets', S.resets], ['Relics', S.relics], ['Time played', Math.floor(st.time / 60) + ' min']];
     let html = '';
+    if (S.journal && S.journal.length) html += `<h2 style="font-size:26px;margin:0 0 6px">FOREMAN'S JOURNAL <span class="small">${S.journal.length}/${JOURNAL.length} pages</span></h2><div class="grid" style="margin-bottom:14px">` + JOURNAL.map(j => S.journal.includes(j.id) ? `<div class="up"><div class="t"><span>${j.title}</span></div><div class="d">${j.text}</div></div>` : `<div class="up"><div class="t"><span>???</span></div><div class="d small">${j.at === 'warden' ? `Kill the Warden at layer ${j.n}` : j.at === 'ascend' ? 'Ascend' : `Reach layer ${j.n}`}</div></div>`).join('') + '</div>';
     const src = Object.entries(this.G.dmgSrc).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]); const tot = src.reduce((a, e) => a + e[1], 0);
     if (tot > 0) html += `<h2 style="font-size:24px;margin:0 0 6px">DAMAGE SOURCES <span class="small">last minute or so</span></h2><div class="dmeter">` + src.map(([k, v]) => `<span>${k}</span><i><b style="width:${(100 * v / src[0][1]).toFixed(1)}%"></b></i><span>${Math.round(100 * v / tot)}%</span>`).join('') + '</div>';
     html += '<div class="grid">' + rows.map(([a, b]) => `<div class="up"><div class="t"><span>${a}</span><span>${b}</span></div></div>`).join('') + '</div>';
