@@ -1,6 +1,7 @@
 // DOM HUD, toasts, goals, the workshop and the exchange.
 import { Vector3, Color } from 'three';
 import { TRAILS, trailsOwned } from './cosmetics.js';
+import { PASS_TIERS, PASS_GAIN, PASS_SRC_TEXT, passReward, weekEndsIn } from './pass.js';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
   GOODS, GOOD_NAME, PERKS, perkCost, shardsFor, PRESTIGE_MIN_LAYER, SLOT_C_COST, BLOCKS, BLOCK_INFO, isBossLayer, wardenOf, valueScale, AFFIXES, masteryOf, MASTERY_AT,
@@ -112,6 +113,7 @@ export class UI {
     }
     const bk = Object.keys(S.boons || {}); this.show('boonT', bk.length > 0);
     if (bk.length) this.set('boonT', `BOONS x${Object.values(S.boons).reduce((a, b) => a + b, 0)}`);
+    const cn = (S.caches.iron || 0) + (S.caches.silver || 0) + (S.caches.core || 0); this.show('cacheT', cn > 0); if (cn) this.set('cacheT', `CACHES x${cn} [C]`);
     const fl = Object.values(rec.fus);
     this.show('fusion', fl.length > 0 || Object.values(S.mods).filter(v => v > 0).length >= 2);
     this.set('fusion', fl.length ? 'FUSION: ' + fl.map(f => f.name).join(' + ') : `No fusion · two mods at Lv ${FUSION_LVL}`);
@@ -165,6 +167,7 @@ export class UI {
     if (D.goal) {
       const dm = dailyMod(D.day);
       this.set('dayT', D.done ? `DAILY DONE · streak ${D.streak} · ${dm.name}: ${dm.desc}` : `DAILY · ${D.goal.text}: ${D.goal.need < 1e6 ? Math.floor(dailyProgress(S)).toLocaleString('en') + ' / ' + D.goal.need.toLocaleString('en') : fmt(dailyProgress(S)) + ' / ' + fmt(D.goal.need)} · ${dm.name}`);
+      const P = S.pass; if (P && P.week) this.set('passT', P.tier >= 30 ? 'DIG PASS COMPLETE' : `DIG PASS T${P.tier} · ${Math.floor(P.xp)}/150 XP`);
       if (this.cache.dayDone !== D.done) { this.cache.dayDone = D.done; $('dayT').classList.toggle('done', D.done); }
     }
     if (this.questFlash > 0) { $('quest').classList.remove('flash'); void $('quest').offsetWidth; $('quest').classList.add('flash'); this.questFlash = 0; }
@@ -235,7 +238,7 @@ export class UI {
     t.push('Milestones');
     if (S.deepest >= PRESTIGE_MIN_LAYER || S.resets > 0) t.push('Deep Core');
     if (S.deepest >= 40 || S.asc.n > 0) t.push('Ascension');
-    t.push('Codex');
+    t.push('Dig Pass', 'Codex');
     return t;
   }
   open(mode) {
@@ -250,7 +253,7 @@ export class UI {
     const S = this.G.S;
     $('wallet').innerHTML = `<span>Credits <b>${fmt(S.credits)}</b></span><span>Bars <b>${fmt(S.ware.bar)}</b></span><span>Lenses <b>${fmt(S.ware.lens)}</b></span><span>Ingots <b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span>Core shards <b>${S.shards}</b></span>` : ''}`;
     $('tabs').innerHTML = this.tabs().map(t => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('');
-    const fn = { 'Ball Lab': this.lab, 'Deep Core': this.core, Codex: this.codex, Market: this.market, Contracts: this.contracts, Talents: this.talents, Relics: this.relics, Milestones: this.milestones, Research: this.research, Companions: this.companions, Ascension: this.ascension }[this.tab] || this.upgrades;
+    const fn = { 'Ball Lab': this.lab, 'Deep Core': this.core, Codex: this.codex, Market: this.market, Contracts: this.contracts, Talents: this.talents, Relics: this.relics, Milestones: this.milestones, Research: this.research, Companions: this.companions, Ascension: this.ascension, 'Dig Pass': this.passTab }[this.tab] || this.upgrades;
     const body = $('shopBody'), sc = body.scrollTop; body.innerHTML = fn.call(this); body.scrollTop = sc;
     this.dirty = false; this.walletSig = this.wallet(); this.lastRender = performance.now();
   }
@@ -334,6 +337,16 @@ export class UI {
       return `<div class="up"><div class="t"><span>${p.name}</span><span class="small">Lv ${l}/${p.max}</span></div><div class="d">Now: ${p.desc(l)}${max ? '' : `<br>Next: ${p.desc(l + 1)}`}</div><div class="c">${btn}</div></div>`;
     }).join('') + '</div>';
     return html;
+  }
+
+  passTab() {
+    const S = this.G.S, P = S.pass, now = Math.min(PASS_TIERS, P.tier + 1);
+    const left = weekEndsIn(), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600);
+    let html = `<p class="small" style="margin:0 0 8px">A new 30-tier pass every Monday. Rewards land as Core Caches: press <b>C</b> to open them. Resets in ${d}d ${h}h.</p>`;
+    html += `<div class="pbar"><b>TIER ${P.tier}/${PASS_TIERS}</b><i><u style="width:${P.tier >= PASS_TIERS ? 100 : P.xp / 1.5}%"></u></i><span>${P.tier >= PASS_TIERS ? 'complete' : Math.floor(P.xp) + '/150 XP'}</span></div>`;
+    html += `<p class="small" style="margin:6px 0 10px">Pass XP: ${PASS_SRC_TEXT.map(([t, k]) => `${t} +${PASS_GAIN[k]}`).join(' · ')}</p><div class="ptrack">`;
+    for (let t = 1; t <= PASS_TIERS; t++) { const r = passReward(t), got = t <= P.tier, big = r.core; html += `<div class="pt ${got ? 'got' : ''} ${t === now && !got ? 'now' : ''} ${big ? 'big' : ''}"><b>${t}</b><span>${r.text}</span>${got ? '<em>✓</em>' : ''}</div>`; }
+    return html + '</div>';
   }
 
   codex() {

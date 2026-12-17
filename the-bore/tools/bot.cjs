@@ -146,6 +146,7 @@ function installBot(strategy) {
     try {
       while (B.t < end) {
         tick(15);
+        if (G.openCacheInstant && (S.caches.iron + S.caches.silver + S.caches.core) > 0) { while (G.openCacheInstant()); mark('caches' + Math.min(50, Math.floor((S.stats.caches || 0) / 10) * 10)); }
         if (S.boonPick) { const BB = window.__boreBoons.BOONS, rk = { epic: 3, rare: 2, common: 1 }; let bi = 0; S.boonPick.forEach((id, i) => { if (rk[BB.find(b => b.id === id).rarity] > rk[BB.find(b => b.id === S.boonPick[bi]).rarity]) bi = i; }); G.pickBoon(bi); mark('boon' + Object.values(S.boons).reduce((a, b) => a + b, 0)); }
         const full = G.drops.carryFull();
         if (full && G.m.chute && !G.m.autochute && !G.comps.list.some(c => c.id === 'hauler')) G.api.unload('chute');
@@ -158,7 +159,7 @@ function installBot(strategy) {
         if (gain >= 5 && B.t - B.lastLayerT > 300) { const TR = window.__boreTrials; const nextT = S.resets >= 2 && !S.trial && TR ? TR.TRIALS.find(t => !S.trialsDone.includes(t.id)) : null; if (nextT) mark('trial:' + nextT.id); if (S.resets >= 3 && strategy === 'greedy') S.pressureNext = { dense: 1, lean: 1, thin: 1 }; G.depthReset(nextT ? nextT.id : undefined); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
       }
     } catch (e) { B.errors.push(String(e && e.stack || e)); }
-    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events };
+    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events, caches: S.stats.caches || 0, cacheCr: Math.round(S.stats.cacheCr || 0) };
     B.log.push(snap); return snap;
   };
 }

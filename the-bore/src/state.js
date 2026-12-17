@@ -55,6 +55,8 @@ export function freshState() {
     savedAt: 0,
     pos: null,         // last player position {x,y,z,yaw}
     muted: false, musicOff: false,
+    caches: { iron: 0, silver: 0, core: 0 },
+    pass: { week: '', xp: 0, tier: 0 },          // permanent: this week's Dig Pass     // permanent: unopened Core Caches
     trail: 'classic', trailsSeen: ['classic'],   // permanent: cosmetic ball trails
     settings: { sens: 1, fov: 72, vol: 1, mus: 1, res: 240, shake: 1, invY: false },
     keepReserve: true,

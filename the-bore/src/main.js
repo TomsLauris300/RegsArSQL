@@ -1,5 +1,7 @@
 // The Bore: boot, game context, input, stations, cart rides, power-ups, combo, prestige and the main loop.
 import { TRAILS } from './cosmetics.js';
+import { PASS_TIERS, PASS_XP, PASS_GAIN, passReward, rollPass } from './pass.js';
+import { CACHE_TIERS, REWARD_ICON, rollReward, cacheCount, nextCache } from './caches.js';
 import * as THREE from 'three';
 import { TUN, layerZ, POWERUPS, stratumOf, seedMoney, shardsFor, MODS } from './config.js';
 import { loadState, saveState, wipeSave, freshState, exportSave, importSave } from './state.js';
@@ -112,6 +114,7 @@ function start(hotData) {
     S.ware.lens += r.lens || 0; S.ware.bar += r.bar || 0; S.shards += r.shards || 0;
     G.ui.toast(`ORDER DONE: ${q.text}. ${rewardText(r, cr, fmt)}`); sfx.levelup(); G.fx.screenFlash = 0.2;
     if (r.relic) G.findRelic(r.relic);
+    G.passXp('order');
     G.nextQuest();
   };
   G.checkTrial = () => {
@@ -134,8 +137,10 @@ function start(hotData) {
       S.ware.lens += r.lens; S.shards += r.shards;
       G.ui.toast(`DAILY DONE · ${D.streak} day streak: +${r.lens} lenses${r.shards ? ` +${r.shards} shards` : ''}`); sfx.levelup(); G.fx.screenFlash = 0.3;
       if (r.relic) G.findRelic(r.relic);
+      G.grantCache(D.streak % 7 === 0 ? 'core' : 'silver'); G.passXp('daily');
     }
   };
+  rollPass(S);
   const newDay = rollDaily(S); G.m = computeMods(S);
   G.frontCart = G.world.makeCart(0, layerZ(S.layer) + 7.5);
 
@@ -224,11 +229,13 @@ function start(hotData) {
   $('bReport').addEventListener('click', () => { $('report').classList.remove('on'); G.paused = false; lock(); });
   const markRun = () => { const st = S.stats; S.runStart = { time: st.time, blocks: st.blocks, earned: st.earned, events: st.events || 0, gremlins: st.gremlins || 0, shots: st.shots }; };
   G.onWardenKilled = (n, p) => {
-    S.wardens++; G.journal('warden', n);
+    const firstKill = !S.wardensEver.includes(n);
+    S.wardens++; G.journal('warden', n); G.passXp('warden');
     sfx.warden(); G.shake(1.2); G.hitstop(0.15); G.fx.screenFlash = 0.5;
     if (!S.wardensEver.includes(n)) { S.wardensEver.push(n); S.shards += 1; G.ui.toast(`WARDEN ${n / 10} DESTROYED. First kill: +1 Core shard`); }
     else G.ui.toast('WARDEN DESTROYED');
     G.drops.spawn('relic', 1, 2, p);
+    G.grantCache(firstKill || Math.random() < 0.2 ? 'core' : 'silver');
     // Warden Boon draft: pick one of three run-only boons
     const pick = rollBoons(S, 3 + G.m.boonChoices, G.m.boonLuck);
     if (pick.length) { S.boonPick = pick; S.boonRerolls = G.m.boonRerolls; S.boonFrom = `${CFG.wardenOf(n).name.toUpperCase()} DESTROYED`; }
@@ -262,12 +269,102 @@ function start(hotData) {
   G.boonOpen = () => boonOpen;
   $('boonCards').addEventListener('click', e => { const c = e.target.closest('.bcard'); if (c) G.pickBoon(+c.dataset.i); });
   $('bBoonRe').addEventListener('click', () => G.rerollBoon());
+  // ---------------------------------------------------------------- Dig Pass
+  G.passXp = (kind, mul = 1) => {
+    rollPass(S); const P = S.pass; if (P.tier >= PASS_TIERS) return;
+    P.xp += PASS_GAIN[kind] * mul * (G.m.passMul || 1);
+    while (P.xp >= PASS_XP && P.tier < PASS_TIERS) {
+      P.xp -= PASS_XP; P.tier++;
+      const r = passReward(P.tier);
+      for (const t of ['iron', 'silver', 'core']) if (r[t]) S.caches[t] += r[t];
+      if (r.shards) S.shards += r.shards;
+      if (!G.manual) { G.ui.toast(`DIG PASS TIER ${P.tier}: ${r.text} · press C`); sfx.levelup(); }
+    }
+    if (P.tier >= PASS_TIERS) P.xp = 0;
+  };
+  let passT = 0, passBlk = S.stats.blocks;
+  // ---------------------------------------------------------------- Core Caches
+  G.grantCache = tier => {
+    S.caches[tier] = (S.caches[tier] || 0) + 1;
+    if (G.started && !G.manual) { G.ui.toast(`+1 ${CACHE_TIERS[tier].name.toUpperCase()} · press C to open`); sfx.pick(); }
+  };
+  G.cacheReward = (rw, tier) => {
+    if (rw.k === 'cr' || rw.k === 'jackpot') { S.credits += rw.v; S.stats.earned += rw.v; S.stats.cacheCr = (S.stats.cacheCr || 0) + rw.v; }
+    else if (rw.k === 'bar' || rw.k === 'lens' || rw.k === 'ingot') S.ware[rw.k] += rw.v;
+    else if (rw.k === 'shards') S.shards += rw.v;
+    else if (rw.k === 'xp') G.gainXp(rw.v * xpNeed(S.level) / G.m.xpMul);
+    else if (rw.k === 'relic') G.findRelic(rw.v);
+  };
+  const cacheIncome = () => Math.max(S.rate || 0, S.rateAll || 0);
+  G.openCacheInstant = () => {   // bots: open without the reel animation
+    const t = nextCache(S); if (!t) return null;
+    S.caches[t]--; S.stats.caches = (S.stats.caches || 0) + 1;
+    const out = [0, 1, 2].map(() => rollReward(t, S, cacheIncome()));
+    for (const rw of out) G.cacheReward(rw, t);
+    return out;
+  };
+  let cacheOpen = false, cacheSpin = null;
+  const rwText = rw => rw.k === 'cr' ? `${fmt(rw.v)} cr` : rw.k === 'jackpot' ? `JACKPOT<br>${fmt(rw.v)} cr` : rw.k === 'relic' ? `${rw.v.toUpperCase()}<br>RELIC` : rw.text;
+  function renderCacheIdle(fresh) {
+    const t = nextCache(S), n = cacheCount(S);
+    if (fresh) { $('cacheH').textContent = t ? CACHE_TIERS[t].name.toUpperCase() : 'NO CACHES LEFT'; $('cacheH').style.color = t ? CACHE_TIERS[t].color : ''; }
+    $('cacheN').textContent = (fresh ? '' : t ? `Next: ${CACHE_TIERS[t].name} · ` : 'All caches opened · ') + ['core', 'silver', 'iron'].filter(k => S.caches[k]).map(k => `${CACHE_TIERS[k].name} x${S.caches[k]}`).join(' · ');
+    $('bCacheGo').textContent = t ? `Open [Space]` : 'Close'; $('bCacheGo').disabled = false;
+    $('bCacheAll').style.display = n > 1 ? '' : 'none';
+    if (fresh) for (let i = 0; i < 3; i++) { const r = $('reel' + i); r.className = 'reel'; r.innerHTML = `<b>?</b>`; }
+  }
+  function spinCache() {
+    if (cacheSpin) return;
+    const t = nextCache(S); if (!t) { closeCache(); return; }
+    S.caches[t]--; S.stats.caches = (S.stats.caches || 0) + 1;
+    const out = [0, 1, 2].map(() => rollReward(t, S, cacheIncome()));
+    const icons = Object.values(REWARD_ICON), stopAt = [700, 1100, 1550], t0 = performance.now();
+    $('bCacheGo').disabled = true; $('bCacheAll').style.display = 'none'; renderCacheIdle(); $('bCacheGo').disabled = true; $('bCacheAll').style.display = 'none'; $('cacheH').textContent = CACHE_TIERS[t].name.toUpperCase(); $('cacheH').style.color = CACHE_TIERS[t].color;
+    const done = [false, false, false];
+    cacheSpin = setInterval(() => {
+      const el = performance.now() - t0;
+      for (let i = 0; i < 3; i++) {
+        if (done[i]) continue;
+        const r = $('reel' + i);
+        if (el >= stopAt[i]) {
+          done[i] = true; const rw = out[i];
+          r.className = 'reel stop ' + rw.k; r.innerHTML = `<i>${REWARD_ICON[rw.k]}</i><span>${rwText(rw)}</span>`;
+          if (rw.k === 'jackpot') { sfx.levelup(); G.fx.screenFlash = 0.4; } else if (rw.k === 'relic' || rw.k === 'shards') sfx.power(); else sfx.cash();
+        } else { r.innerHTML = `<i>${icons[Math.floor(el / 60 + i * 3) % icons.length]}</i>`; if (Math.floor(el / 60) !== Math.floor((el - 45) / 60)) sfx.ui(); }
+      }
+      if (done.every(Boolean)) {
+        clearInterval(cacheSpin); cacheSpin = null;
+        for (const rw of out) G.cacheReward(rw, t);
+        G.save(); setTimeout(() => { if (cacheOpen) renderCacheIdle(); }, 450);
+      }
+    }, 45);
+  }
+  function openAllCaches() {
+    if (cacheSpin) return;
+    const sum = {}; let relics = 0, n = 0;
+    while (nextCache(S)) { const t = nextCache(S); for (const rw of G.openCacheInstant()) { if (rw.k === 'relic') relics++; else { const k = rw.k === 'jackpot' ? 'cr' : rw.k; sum[k] = (sum[k] || 0) + rw.v; } } n++; }
+    const parts = Object.entries(sum).map(([k, v]) => k === 'xp' ? `${v.toFixed(1)} levels of XP` : k === 'cr' ? `${fmt(v)} cr` : `${fmt(v)} ${k === 'bar' ? 'bars' : k === 'lens' ? 'lenses' : k === 'ingot' ? 'ingots' : 'shards'}`);
+    if (relics) parts.push(`${relics} relic${relics > 1 ? 's' : ''}`);
+    G.ui.toast(`OPENED ${n} CACHES: ${parts.join(', ')}`); sfx.levelup(); G.save(); closeCache();
+  }
+  function openCache() {
+    if (!cacheCount(S) || cacheOpen || boonOpen || !G.started || G.paused || G.shopOpen) return;
+    cacheOpen = true; renderCacheIdle(true); $('cache').classList.add('on'); G.paused = true; I.fire = false;
+    try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
+  }
+  function closeCache() { if (!cacheOpen || cacheSpin) return; cacheOpen = false; $('cache').classList.remove('on'); G.paused = false; lock(); }
+  G.cacheOpen = () => cacheOpen; G.openCache = openCache;
+  $('bCacheGo').addEventListener('click', () => nextCache(S) ? spinCache() : closeCache());
+  $('bCacheAll').addEventListener('click', openAllCaches);
+  $('bCacheX').addEventListener('click', closeCache);
+  $('cacheT').addEventListener('click', openCache);
   G.onAffixBroken = L => {
-    S.stats.elites = (S.stats.elites || 0) + 1; G.contractEvent('elite', 1);
+    S.stats.elites = (S.stats.elites || 0) + 1; G.contractEvent('elite', 1); G.passXp('elite');
     const ax = L.ax, p = new THREE.Vector3(0, 3, L.z + 0.6);
     if (ax.bounty) { const c = Math.max(50, Math.floor(Math.max(S.rate || 0, S.rateAll || 0) * ax.bounty)); S.credits += c; S.stats.earned += c; G.ui.toast(`BOUNTY PAID: +${fmt(c)} credits`); sfx.cash(); }
     if (ax.relicRoll && Math.random() < ax.relicRoll) G.drops.spawn('relic', 1, 1, p);
     G.fx.sparks(p, ax.color, 30, 8);
+    G.grantCache(Math.random() < 0.15 ? 'silver' : 'iron');
   };
   G.onUpgrade = () => G.refresh();
 
@@ -288,7 +385,7 @@ function start(hotData) {
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
-      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
+      wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
       research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
@@ -320,7 +417,7 @@ function start(hotData) {
     const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + gain]]);
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
-      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen,
+      asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
       ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext,
     };
@@ -449,6 +546,7 @@ function start(hotData) {
     if (e.code === 'Tab') { e.preventDefault(); if (!G.started || G.paused) return; if (G.shopOpen) closeShop(); else openShop('workshop'); return; }
     if (e.code === 'KeyE' && G.shopOpen && G.ui.mode !== 'workshop') { closeShop(); return; }
     if (e.code === 'Escape' && G.shopOpen) { closeShop(); return; }
+    if (cacheOpen) { if (e.code === 'Space' || e.code === 'KeyC' || e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); nextCache(S) ? spinCache() : closeCache(); } else if (e.code === 'Escape') closeCache(); else if (e.code === 'KeyA') openAllCaches(); return; }
     if (boonOpen) { const d = /^Digit([1-9])$/.exec(e.code); if (d) G.pickBoon(+d[1] - 1); else if (e.code === 'KeyX') G.rerollBoon(); return; }
     if (G.menuOpen) return;
     I.k[e.code] = true;
@@ -457,6 +555,7 @@ function start(hotData) {
     if (e.code === 'KeyN') { S.musicOff = !S.musicOff; music.setOn(!S.musicOff); G.ui.toast(S.musicOff ? 'Music off' : 'Music on'); }
     if (e.code === 'KeyM') { S.muted = !S.muted; setMuted(S.muted); G.ui.toast(S.muted ? 'Sound off' : 'Sound on'); }
     if (e.code === 'KeyQ') cycleSlotB();
+    if (e.code === 'KeyC') openCache();
     if (e.code === 'KeyF') G.player.barrage();
     if (e.code === 'KeyR') G.player.shockwave();
     if (e.code === 'KeyT') { G.ui.tab = 'Talents'; openShop('workshop'); }
@@ -481,7 +580,8 @@ function start(hotData) {
     if (rt && play) { I.fire = true; I.padFire = true; } else if (I.padFire) { I.fire = false; I.padFire = false; }
     if (btn(0) !== !!padPrev[0]) I.k.Space = btn(0) && play;   // only touch keys the pad changed
     if (btn(10) !== !!padPrev[10]) I.k.ShiftLeft = btn(10) && play;
-    if (boonOpen) { if (down(2)) G.pickBoon(0); else if (down(0)) G.pickBoon(1); else if (down(1)) G.pickBoon(2); else if (down(3)) G.rerollBoon(); }
+    if (cacheOpen) { if (down(0) || down(2)) (nextCache(S) ? spinCache() : closeCache()); else if (down(1)) closeCache(); else if (down(3)) openAllCaches(); }
+    else if (boonOpen) { if (down(2)) G.pickBoon(0); else if (down(0)) G.pickBoon(1); else if (down(1)) G.pickBoon(2); else if (down(3)) G.rerollBoon(); }
     else if ($('report').classList.contains('on')) { if (down(0) || down(1)) $('bReport').click(); }
     else if (!G.started) { if (down(0) || down(9)) $('bPlay').click(); }
     else if (G.paused) { if (down(9) || down(0) || down(1)) { pause(false); initAudio(); music.start(); } }
@@ -493,6 +593,7 @@ function start(hotData) {
       if (down(5)) G.player.shockwave();
       if (down(14) || down(15)) cycleSlotB();
       if (down(9)) pause(true);
+      if (down(8)) openCache();
     }
     for (let i = 0; i < gp.buttons.length; i++) padPrev[i] = btn(i);
   }
@@ -585,6 +686,7 @@ function start(hotData) {
     // foreman auto-buy
     foreT += dt;
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
+    passT += dt; if (passT >= 60) { passT = 0; if (S.stats.blocks > passBlk) G.passXp('minute'); passBlk = S.stats.blocks; }
     achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); } }
     // front cart follows the wall
     // beacon: in camp, mark the station the current order (or a full sack) needs
@@ -619,7 +721,7 @@ function start(hotData) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (G.manual) { if (!G.noRender) { pipeline.render(scene, camera); G.ui.update(); } return; }
     pollPad(dt);
-    if (G.started && !G.paused && !G.shopOpen && S.boonPick && !boonOpen && !$('report').classList.contains('on')) openBoon();
+    if (G.started && !G.paused && !G.shopOpen && S.boonPick && !boonOpen && !cacheOpen && !$('report').classList.contains('on')) openBoon();
     if (G.started && !G.paused) G.tick(dt);
     else {
       // attract mode: the camera drifts slowly behind the title card

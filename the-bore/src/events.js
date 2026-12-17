@@ -64,7 +64,7 @@ export class Events {
     if (m.hits >= MET_HITS) {
       const ing = 2 + Math.floor(n / 8);
       G.S.ware.ingot += ing; G.drops.spawn('gold', 8, val * 3, p); G.drops.spawn('ore', 12, val * 2, p);
-      G.ui.toast(`METEOR CRACKED! +${ing} ingots and a pile of ore`); G.fx.explosion(p, 2, 0xff7a1a);
+      G.ui.toast(`METEOR CRACKED! +${ing} ingots and a pile of ore`); G.grantCache('iron'); G.fx.explosion(p, 2, 0xff7a1a);
       G.fx.screenFlash = 0.35; G.hitstop(0.08); G.shake(0.6); G.sfx.boom();
       this.end(false);
     }
@@ -78,7 +78,7 @@ export class Events {
     }
     if (c.id === 'meteor') { this.met.visible = false; this.targets.length = 0; if (escaped) G.ui.toast('The meteor cooled into plain rock'); }
     if (c.id === 'blackout') G.world.dim = 1;
-    G.S.stats.events = (G.S.stats.events || 0) + 1; G.contractEvent?.('event', 1);
+    G.S.stats.events = (G.S.stats.events || 0) + 1; G.contractEvent?.('event', 1); G.passXp?.('event');
     this.cur = null; this.next = (85 + Math.random() * 60) / (G.m.eventRate || 1);
   }
 
@@ -102,7 +102,7 @@ export class Events {
       G.drops.spawn('gold', 10, val * 3, p); G.drops.spawn('crystal', 8, val * 2, p);
       G.S.ware.lens += 5 + Math.floor(n / 2);
       if (Math.random() < 0.35 * (G.m.gremlinLuck || 1)) G.drops.spawn('relic', 1, 1, p);
-      G.S.stats.gremlins = (G.S.stats.gremlins || 0) + 1;
+      G.S.stats.gremlins = (G.S.stats.gremlins || 0) + 1; G.grantCache('iron');
       G.ui.toast(`GREMLIN CAUGHT! +${5 + Math.floor(n / 2)} lenses and its whole sack`);
       G.fx.screenFlash = 0.35; G.hitstop(0.08); G.shake(0.5); G.sfx.levelup();
       this.end(false);

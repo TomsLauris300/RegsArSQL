@@ -38,6 +38,8 @@ canvas{display:block;width:100vw;height:100vh}
 .loadout{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}.loadout .ls{flex:1;min-width:150px;border:2px dashed #4a3f30;padding:6px 8px;font-size:14px}.loadout .ls.on{border-style:solid;border-color:var(--acc)}.loadout .ls b{display:block;font-size:11px;color:#a8977c;font-weight:400;letter-spacing:1px}.loadout .fz{border-color:#9f7aff;border-style:solid}
 button.in{color:#1a1612!important;background:var(--acc)!important;opacity:1!important}
 #boonCards{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+#passT{font-size:12px;color:#ffb020;margin-top:2px}.pbar{display:flex;align-items:center;gap:10px}.pbar i{flex:1;height:14px;border:2px solid #4a3f30;background:#0e0c09}.pbar u{display:block;height:100%;background:var(--acc)}.ptrack{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.pt{position:relative;border:2px solid #3a3226;padding:6px;font-size:14px;min-height:58px;background:#120f0b}.pt b{display:block;font-size:18px;color:#8a7a62}.pt.big{border-color:#6a5020}.pt.big b{color:#ffb020}.pt.got{background:#1e1a10;border-color:var(--acc)}.pt.got span{color:#a8977c}.pt.now{border-color:#fff2d8;box-shadow:0 0 0 2px #ffb02055}.pt em{position:absolute;right:6px;top:4px;font-style:normal;color:var(--acc)}
+.reels{display:flex;gap:10px;justify-content:center;margin-top:6px}.reel{width:150px;height:150px;border:3px solid #4a3f30;background:#0e0c09;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:18px;line-height:1.1}.reel i{font-style:normal;font-size:54px;color:#8a7a62}.reel b{font-size:54px;color:#4a3f30;font-weight:400}.reel.stop{border-color:var(--acc);animation:reelpop .25s}.reel.stop i{color:var(--acc)}.reel.jackpot{border-color:#ffd700;background:#2a2008}.reel.jackpot i,.reel.jackpot span{color:#ffd700}.reel.relic,.reel.shards{border-color:#c07aff}.reel.relic i,.reel.shards i{color:#c07aff}.reel.lens i{color:#7ad8ff}.reel.ingot i{color:#ffb020}@keyframes reelpop{0%{transform:scale(1.25)}100%{transform:scale(1)}}
 .bcard{position:relative;width:240px;min-height:190px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:flex-start;padding:22px 14px 14px;border:3px solid;background:#14110d;text-align:center;transition:transform .12s}
 .bcard:hover{transform:translateY(-4px);background:#1e1912}#boonCards .bcard b{font-size:24px;color:#fff2d8;font-weight:400}#boonCards .bcard .d{font-size:16px;color:#e8d9c0;line-height:1.35}
 .bcard .r{font-size:11px;letter-spacing:2px}.bcard .k{position:absolute;left:8px;top:6px;font-size:13px;color:#8a7a62}
@@ -137,7 +139,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
     <div id="richT" style="display:none">RICH VEIN: this wall is loaded</div>
   </div>
   <div id="power" class="p"></div>
-  <div id="quest" class="p"><div class="qh"><span id="qN">ORDER 1</span><span id="qR"></span></div><div id="qT"></div><div class="bar"><i id="qFill"></i></div><div id="dayT"></div></div>
+  <div id="quest" class="p"><div class="qh"><span id="qN">ORDER 1</span><span id="qR"></span></div><div id="qT"></div><div class="bar"><i id="qFill"></i></div><div id="dayT"></div><div id="passT"></div></div>
   <div id="goal" class="p"></div>
   <div id="resT" class="p" style="display:none"></div>
   <div id="evT" class="p" style="display:none"><b id="evN"></b><div class="bar"><i id="evFill"></i></div></div>
@@ -163,6 +165,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
     <div class="abil p" id="abF"></div>
     <div class="abil p" id="abR"></div>
     <div class="fus p" id="boonT" style="display:none;color:#c07aff"></div>
+    <div class="fus p" id="cacheT" style="display:none;color:#ffb020;cursor:pointer;pointer-events:auto"></div>
   </div>
   <div id="xp"><span id="xpT">LV 0</span><div class="bar"><i id="xpFill"></i></div></div>
   <div id="frenzy" style="display:none">FRENZY</div>
@@ -190,6 +193,11 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
   <h2 id="boonH">WARDEN BOON</h2><p class="sub">The Warden's core hums. Take one boon for this run. Boons stack and last until your next Depth Reset.</p>
   <div id="boonCards"></div>
   <button id="bBoonRe" style="margin-top:12px">Reroll</button>
+</div></div>
+<div class="ov" id="cache"><div class="card p" style="width:min(640px,100%);text-align:center">
+  <h2 id="cacheH">CORE CACHE</h2><p class="sub" id="cacheN"></p>
+  <div class="reels"><div class="reel" id="reel0"></div><div class="reel" id="reel1"></div><div class="reel" id="reel2"></div></div>
+  <div style="display:flex;gap:8px;justify-content:center;margin-top:14px"><button class="go" id="bCacheGo">Open [Space]</button><button id="bCacheAll">Open all [A]</button><button id="bCacheX">Later [Esc]</button></div>
 </div></div>
 <div class="ov" id="report"><div class="card p" style="width:min(560px,100%)">
   <h2 id="repTitle">RUN REPORT</h2>
