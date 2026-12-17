@@ -136,32 +136,56 @@ body .ov .card button.rn.rn{min-height:0}.rn{position:absolute;display:grid;alig
 .tal b{font-weight:400}.tal .td{grid-column:1/-1;font-size:15px;color:var(--mute)}
 .tal.on{border-color:var(--tc);color:var(--tc)}.tal.cap{border-style:double;border-width:4px}
 .tal:disabled{opacity:.8}.tal:disabled:not(.on){opacity:.5}
+
+/* ---- lean HUD ---- */
+.lc{width:250px;gap:6px}
+#depthP{padding:6px 10px 7px;gap:0}
+#depthP .lrow{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
+#depthP .big{font-size:28px}#depthP .k{font-size:14px}
+#integT:empty{display:none}#integT{font-size:14px;margin-top:2px}
+#quest{padding:5px 10px 6px}#quest .qh{font-size:13px}#quest #qT{font-size:17px;margin:1px 0 3px;line-height:1.1}
+#goal{padding:0;border:0;background:none;width:auto;font-size:15px;color:#c8b898;margin-top:5px;line-height:1.15}#goal:empty{display:none}
+#dayT,#passT{display:none!important}
+.chips{display:flex;flex-wrap:wrap;gap:5px;width:100%}.chips>.p{width:auto!important;max-width:100%;font-size:15px;padding:2px 8px}
+#power:empty{display:none}
+.tr{gap:4px}.row{padding:2px 10px}
+.money b{font-size:30px;color:#ffe2a8;min-width:90px}
+.sackr b{font-size:22px}
+.row.mini{gap:4px;padding:1px 8px;font-size:16px}.row.mini b{font-size:17px;min-width:0;margin-right:6px}.row.mini .ico{margin:0 1px 0 0}
+.slot{width:70px;height:58px;padding:4px;font-size:14px;line-height:1.05}.slot .ico.big{width:28px;height:28px}
+.fus{font-size:15px;padding:4px 8px}
+#banner b{font-size:46px}#banner span{font-size:16px}
+#toasts{bottom:116px}.toast{font-size:19px;padding:3px 12px}
+.toast.x b{color:#fff;margin-left:6px}
+.tabs button{position:relative}.tabs .new{position:absolute;top:-8px;right:-6px;font-style:normal;font-size:11px;letter-spacing:1px;background:#ff5a3a;color:#fff;padding:0 4px;border:1px solid #000;animation:pulse .8s infinite alternate}
+#reveal{position:absolute;left:50%;top:15%;transform:translateX(-50%);display:none;align-items:center;gap:14px;padding:10px 18px 10px 12px;border:3px solid var(--acc);background:rgba(14,11,8,.94);box-shadow:0 0 0 3px #000,0 0 24px rgba(255,170,60,.35);z-index:4;max-width:min(560px,86vw)}
+#reveal.on{display:flex;animation:rvl 4.2s ease-out forwards}
+#reveal img{width:64px;height:64px;image-rendering:pixelated;flex:none}
+#reveal .rk{font-size:13px;letter-spacing:3px;color:#ffd25a}#reveal b{display:block;font-weight:400;font-size:30px;color:#fff2d8;line-height:1}#reveal p{margin:2px 0 0;font-size:16px;color:#d8c8a8}
+@keyframes rvl{0%{opacity:0;transform:translate(-50%,-14px) scale(1.15)}8%{opacity:1;transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0}}
+body.touch #reveal{top:20%}
 @media(max-width:700px){h1{font-size:64px}.lc{width:200px}.slot{width:64px;font-size:14px}.fus{display:none}}
 </style>
 </head>
 <body>
 <div id="hud" class="off">
   <div class="lc">
-  <div class="tl p">
-    <span class="k" id="stratum">THE QUARRY</span>
-    <span class="big" id="layer">LAYER 1</span>
-    <span class="k" id="depth">-8 m</span>
+  <div class="tl p" id="depthP">
+    <div class="lrow"><span class="big" id="layer">LAYER 1</span><span class="k" id="stratum">THE QUARRY</span></div>
+    <span class="k" id="depth" style="display:none"></span>
     <div class="bar"><i id="integ"></i></div>
-    <span class="k" id="integT">Wall integrity 100%</span>
+    <span class="k" id="integT"></span>
     <div id="richT" style="display:none">RICH VEIN: this wall is loaded</div>
   </div>
-  <div id="power" class="p"></div>
-  <div id="quest" class="p"><div class="qh"><span id="qN">ORDER 1</span><span id="qR"></span></div><div id="qT"></div><div class="bar"><i id="qFill"></i></div><div id="dayT"></div><div id="passT"></div></div>
-  <div id="goal" class="p"></div>
-  <div id="resT" class="p" style="display:none"></div>
-  <div id="evT" class="p" style="display:none"><b id="evN"></b><div class="bar"><i id="evFill"></i></div></div>
+  <div id="quest" class="p"><div class="qh"><span id="qN">ORDER 1</span><span id="qR"></span></div><div id="qT"></div><div class="bar"><i id="qFill"></i></div><div id="goal"></div><div id="dayT"></div><div id="passT"></div></div>
+  <div class="chips"><div id="power" class="p"></div><div id="evT" class="p" style="display:none"><b id="evN"></b><div class="bar"><i id="evFill"></i></div></div><div id="resT" class="p" style="display:none"></div></div>
   </div>
   <div class="tr">
-    <div class="row p"><span class="k" data-ico="cr">CREDITS</span><b id="cr">0</b></div>
-    <div class="row p"><span class="k">SACK</span><b id="sack">0/30</b></div>
-    <div class="row p"><span class="k" data-ico="scrap" style="color:#c9b8a0">SCRAP</span><b id="cScrap">0</b><span class="k" data-ico="ore" style="color:#ff9a2e">ORE</span><b id="cOre">0</b><span class="k" data-ico="crystal" style="color:#6fe3ff">CRYS</span><b id="cCrys">0</b><span class="k" data-ico="gold" style="color:#ffd700">GOLD</span><b id="cGold">0</b></div>
-    <div class="row p" id="relicRow" style="display:none"><span class="k" id="relics" style="color:#ff6af0"></span></div>
-    <div class="row p"><span class="k">STOCK</span><b id="ware" style="min-width:0">-</b></div>
+    <div class="row p money"><span class="k" data-ico="cr">CREDITS</span><b id="cr">0</b></div>
+    <div class="row p sackr"><span class="k">SACK</span><b id="sack">0/30</b></div>
+    <div class="row p mini" id="carryRow" style="display:none"><span data-ico="scrap"></span><b id="cScrap">0</b><span data-ico="ore"></span><b id="cOre">0</b><span data-ico="crystal"></span><b id="cCrys">0</b><span data-ico="gold"></span><b id="cGold">0</b></div>
+    <div class="row p" id="relicRow" style="display:none"><span class="k" id="relics"></span></div>
+    <div class="row p mini" id="wareRow" style="display:none"><span class="k">STOCK</span><b id="ware" style="min-width:0">-</b></div>
   </div>
   <div id="cross"></div>
   <div id="tgt" style="display:none"></div>
@@ -169,6 +193,7 @@ body .ov .card button.rn.rn{min-height:0}.rn{position:absolute;display:grid;alig
   <div id="banner"><b id="banT"></b><span id="banS"></span></div>
   <div id="prompt" class="p"></div>
   <div id="toasts"></div>
+  <div id="reveal"><img alt=""><div><div class="rk">UNLOCKED</div><b></b><p></p></div></div>
   <div id="nums"></div>
   <div class="bl">
     <div class="slot p on" id="slotA">-</div>

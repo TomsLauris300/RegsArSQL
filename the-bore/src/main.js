@@ -38,6 +38,7 @@ import * as META from './meta.js';
 import * as AUTO from './automation.js';
 import * as ASC from './ascend.js';
 import * as TRIALS_MOD from './trials.js';
+import { checkUnlocks, isUnlocked } from './unlocks.js';
 
 const $ = id => document.getElementById(id);
 
@@ -117,7 +118,11 @@ function start(hotData) {
   // ---------------------------------------------------------------- Foreman's Orders
   G.quest = () => S.quest.i < QUESTS.length ? QUESTS[S.quest.i] : (S.quest.gen || (S.quest.gen = questAt(S.quest.i, S)));
   G.questCredits = q => Math.max(q.reward.cr || 0, Math.floor(Math.max(S.rate || 0, S.rateAll || 0) * (q.reward.secs || 0)));
+  // progressive unlocks: tabs and stations open as the orders introduce them (unlocks.js)
+  G.checkUnlocks = () => { for (const u of checkUnlocks(S)) { G.ui.reveal(u); G.save(); } };
+  G.isUnlocked = id => isUnlocked(S, id);
   G.checkQuest = () => {
+    if (G.started) G.checkUnlocks();
     // orders that are already satisfied complete together, with one toast
     const done = [];
     for (let k = 0; k < 8; k++) {
@@ -494,8 +499,10 @@ function start(hotData) {
     { pos: G.world.stations.exchange, label: () => 'Exchange: market and contracts', use: () => openShop('exchange') },
     { pos: G.world.stations.campCart, label: () => `Ride the cart to the front (layer ${S.layer})`, use: () => ride(true) },
     { pos: front, label: () => `Ride the cart back to camp${S.carryN ? ` (${S.carryN} items)` : ''}`, use: () => ride(false) },
-    { pos: G.world.stations.lab, label: () => S.research.cur ? `Research Lab: ${RESEARCH.find(r => r.id === S.research.cur).name} ${Math.floor(100 * S.research.prog / RESEARCH.find(r => r.id === S.research.cur).time)}%` : 'Research Lab: tech tree and companions', use: () => openShop('lab') },
+    { pos: G.world.stations.lab, locked: () => !isUnlocked(S, 'lab'), lockText: 'Research Lab: opens after the next Foreman orders (or layer 5)', label: () => S.research.cur ? `Research Lab: ${RESEARCH.find(r => r.id === S.research.cur).name} ${Math.floor(100 * S.research.prog / RESEARCH.find(r => r.id === S.research.cur).time)}%` : 'Research Lab: tech tree and companions', use: () => openShop('lab') },
   ];
+  // stations that are still locked say so instead of opening
+  for (const st of stations) if (st.locked) { const l = st.label, u = st.use; st.label = () => st.locked() ? st.lockText : l(); st.use = () => { if (st.locked()) { G.ui.toast(st.lockText); sfx.deny(); return; } u(); }; }
   const chuteSt = { pos: new THREE.Vector3(), label: () => S.carryN ? `Ore chute: send ${S.carryN} items to the refinery` : 'Ore chute (sack empty)', use: () => unload('chute') };
   G.stations = () => { front.copy(G.frontCart.position); if (G.m.chute) { chuteSt.pos.set(-2.4, 0, front.z); return [...stations, chuteSt]; } return stations; };
   function unload(how) {

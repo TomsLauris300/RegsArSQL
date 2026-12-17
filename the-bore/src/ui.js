@@ -2,7 +2,7 @@
 import { Vector3, Color } from 'three';
 import { TRAILS, trailsOwned } from './cosmetics.js';
 import { EXPEDITIONS, expById, lootText } from './expeditions.js';
-import { ico } from './art/ui-icons.js';
+import { ico, iconURL } from './art/ui-icons.js';
 import { PASS_XP, PASS_TIERS, PASS_GAIN, PASS_SRC_TEXT, passReward, weekEndsIn } from './pass.js';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
@@ -21,6 +21,7 @@ import { TRIALS, trialById } from './trials.js';
 import { boonById, BOONS, BOON_RARITY } from './boons.js';
 import { PRESSURES, PRESSURE_UNLOCK, pressureBonus } from './pressure.js';
 import { JOURNAL } from './journal.js';
+import { isUnlocked, isNew, seen } from './unlocks.js';
 
 const $ = id => document.getElementById(id);
 export const fmt = n => fmtBig(n);
@@ -55,10 +56,35 @@ export class UI {
     $('banS').textContent = this.tt(sub);
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   }
+  // Toasts queue up and show one or two at a time; repeats merge into a counter instead of stacking.
   toast(text) {
-    const box = $('toasts'); const d = document.createElement('div'); d.className = 'toast p'; d.textContent = this.tt(text); box.appendChild(d);
-    while (box.children.length > 2) box.firstChild.remove();
-    setTimeout(() => d.remove(), 2800);
+    const t = this.tt(text), box = $('toasts');
+    for (const d of box.children) if (d._t === t) { d._n = (d._n || 1) + 1; d.innerHTML = ''; d.textContent = t; const b = document.createElement('b'); b.textContent = 'x' + d._n; d.appendChild(b); d.classList.add('x'); clearTimeout(d._k); d._k = setTimeout(() => this.toastDone(d), 2200); return; }
+    const Q = this.tq || (this.tq = []);
+    const i = Q.findIndex(x => x.t === t); if (i >= 0) { Q[i].n++; return; }
+    Q.push({ t, n: 1 }); if (Q.length > 5) Q.shift();
+    this.toastPump();
+  }
+  toastPump() {
+    const box = $('toasts'), max = this.G.touch ? 1 : 2, Q = this.tq || [];
+    while (box.children.length < max && Q.length) {
+      const { t, n } = Q.shift(), d = document.createElement('div'); d.className = 'toast p'; d._t = t; d.textContent = t;
+      if (n > 1) { const b = document.createElement('b'); b.textContent = 'x' + n; d.appendChild(b); d.classList.add('x'); }
+      box.appendChild(d); d._k = setTimeout(() => this.toastDone(d), Q.length > 2 ? 1400 : 2400);
+    }
+  }
+  toastDone(d) { d.remove(); this.toastPump(); }
+  // A system just opened: a short reveal card with its icon (queued so two never overlap)
+  reveal(u) {
+    (this.rq || (this.rq = [])).push(u); if (this.rq.length === 1) this.revealNext();
+  }
+  revealNext() {
+    const u = this.rq && this.rq[0]; if (!u) return;
+    const el = $('reveal'); el.querySelector('img').src = iconURL(u.icon) || ''; el.querySelector('b').textContent = u.name;
+    const where = u.kind === 'station' ? 'New station in camp' : `Workshop > ${u.name}`;
+    el.querySelector('p').textContent = `${u.desc} (${where})`;
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); this.G.sfx.levelup?.();
+    setTimeout(() => { this.rq.shift(); el.classList.remove('on'); this.revealNext(); }, 4300);
   }
 
   goal() {
@@ -111,22 +137,29 @@ export class UI {
     const boss = G.layers.boss();
     const integ = boss ? Math.round(boss.hp / boss.max * 100) : F ? Math.round(F.alive / F.total * 100) : 0;
     if (this.cache.integW !== integ) { this.cache.integW = integ; $('integ').style.width = integ + '%'; }
-    this.set('integT', boss ? `${wardenOf(S.layer).name.toUpperCase()}${boss.shield > 0 ? ' · SHIELDED' : ''} ${fmt(boss.hp)} / ${fmt(boss.max)}` : `Integrity ${integ}% · breaks at 20%`);
+    this.set('integT', boss ? `${wardenOf(S.layer).name.toUpperCase()}${boss.shield > 0 ? ' · SHIELDED' : ''} ${fmt(boss.hp)} / ${fmt(boss.max)}` : S.stats.blocks < 60 ? `Wall ${integ}% · collapses at 20%` : '');
     if (this.cache.boss !== !!boss) { this.cache.boss = !!boss; $('integ').classList.toggle('boss', !!boss); }
     this.set('cr', fmt(S.credits));
     const full = S.carryN >= G.m.carry;
     this.set('sack', full ? `FULL ${S.carryN}/${G.m.carry}` : `${S.carryN}/${G.m.carry}`);
     if (this.cache.full !== full) { this.cache.full = full; $('sack').parentElement.classList.toggle('full', full); }
-    const C = S.carryC; this.set('cScrap', fmt(C.scrap)); this.set('cOre', fmt(C.ore)); this.set('cCrys', fmt(C.crystal)); this.set('cGold', fmt(C.gold));
+    // carried goods: one compact row of icons, only the kinds you actually carry
+    const C = S.carryC; this.show('carryRow', S.carryN > 0);
+    if (S.carryN > 0) for (const [id, k] of [['cScrap', 'scrap'], ['cOre', 'ore'], ['cCrys', 'crystal'], ['cGold', 'gold']]) { const v = C[k] || 0; this.set(id, fmt(v)); const on = v > 0; if (this.cache[id + 'on'] !== on) { this.cache[id + 'on'] = on; $(id).style.display = $(id).previousElementSibling.style.display = on ? '' : 'none'; } }
     const q = S.queue.ore + S.queue.crystal + S.queue.gold;
-    if (G.touch) { const has = S.ware.scrap + S.ware.bar + S.ware.lens + S.ware.ingot + q >= 1; if (this.cache.wareOn !== has) { this.cache.wareOn = has; $('ware').parentElement.style.display = has ? '' : 'none'; } }
-    this.set('ware', `${ico('scrap')}${fmt(S.ware.scrap)} ${ico('bar')}${fmt(S.ware.bar)} ${ico('lens')}${fmt(S.ware.lens)} ${ico('ingot')}${fmt(S.ware.ingot)}${q >= 1 ? ` · ${fmt(q)} refining` : ''}`, 'innerHTML');
-    this.set('goal', this.tt(this.goal()), 'innerHTML');
+    // warehouse stock only matters in camp, where you can sell it
+    const hasW = S.ware.scrap + S.ware.bar + S.ware.lens + S.ware.ingot + q >= 1 && G.player.pos.z > 0.5; this.show('wareRow', hasW);
+    if (hasW) this.set('ware', `${ico('scrap')}${fmt(S.ware.scrap)} ${ico('bar')}${fmt(S.ware.bar)} ${ico('lens')}${fmt(S.ware.lens)} ${ico('ingot')}${fmt(S.ware.ingot)}${q >= 1 ? ` · ${fmt(q)} refining` : ''}`, 'innerHTML');
+    // the how-to hint under the order only while it still teaches something (early game, full sack, Wardens, resets)
+    const gl = this.goal(), early = S.quest.i < 14 && S.resets === 0 && !(S.asc && S.asc.n);
+    const showG = early || S.carryN >= G.m.carry || isBossLayer(S.layer) || /Depth Reset|ASCEND|TRIAL|slowing/.test(gl);
+    this.set('goal', showG ? this.tt(gl) : '', 'innerHTML');
     this.tags();
     const rec = G.balls.recipe();
     for (let i = 0; i < 3; i++) {
       const id = S.recipe[i], el = 'slot' + SLOTS[i];
       if (i === 2 && !S.slotC) { this.show(el, false); continue; }
+      if (i === 1 && !id && !isUnlocked(S, 'Ball Lab')) { this.show(el, false); continue; }
       this.show(el, true);
       this.set(el, id ? `${ico(id, 32, 'big')}<br>${MODS[id].name} ${S.mods[id]}` : `empty<br><span class="small">Ball Lab</span>`, 'innerHTML');
     }
@@ -134,10 +167,10 @@ export class UI {
     if (bk.length) this.set('boonT', `BOONS x${Object.values(S.boons).reduce((a, b) => a + b, 0)}`);
     const cn = (S.caches.iron || 0) + (S.caches.silver || 0) + (S.caches.core || 0); this.show('cacheT', cn > 0); if (cn) this.set('cacheT', `CACHES x${cn} [C]`);
     const fl = Object.values(rec.fus);
-    this.show('fusion', fl.length > 0 || Object.values(S.mods).filter(v => v > 0).length >= 2);
+    this.show('fusion', fl.length > 0);
     this.set('fusion', fl.length ? 'FUSION: ' + fl.map(f => f.name).join(' + ') : `No fusion · two mods at Lv ${FUSION_LVL}`);
     const c = G.comboN;
-    this.show('combo', c >= 3); this.set('comboN', 'x' + c + (c >= 10 ? `  +${Math.round((G.comboMul() - 1) * 100)}% dmg` + (c >= 100 ? ' MAX' : '') : ''));
+    this.show('combo', c >= 5); this.set('comboN', 'x' + c + (c >= 10 ? `  +${Math.round((G.comboMul() - 1) * 100)}% dmg` + (c >= 100 ? ' MAX' : '') : ''));
     const pw = G.power; const act = [];
     if (pw.multi > 0) act.push(`MULTIBALL ${Math.ceil(pw.multi)}s`); if (pw.over > 0) act.push(`OVERCHARGE ${Math.ceil(pw.over)}s`);
     if (pw.rapid > 0) act.push(`RAPID ${Math.ceil(pw.rapid)}s`); if (pw.vacuum > 0) act.push('VACUUM');
@@ -154,7 +187,7 @@ export class UI {
         const fz = G.fieldZ; G.fieldZ = undefined;   // look through the containment field
         const h = G.balls.sweep(cam.position, dir.multiplyScalar(60), 1, 0.03, null), blk = h && h.blk;   // a hair of radius so the ray cannot slip between blocks
         G.fieldZ = fz;
-        if (blk && !blk.dead && BLOCKS[blk.type]) {
+        if (blk && !blk.dead && BLOCKS[blk.type] && (blk.type !== 'stone' || blk.hp < blk.max)) {   // plain stone needs no label until it is hurt
           const def = BLOCKS[blk.type], nm = blk.boss ? wardenOf(blk.layer.n).name : def.name, pct = Math.max(0, Math.ceil(100 * blk.hp / blk.max));
           const fresh = (S.stats.kinds[blk.type] || 0) < 15 && blk.type !== 'stone';
           txt = `<b>${nm}</b> <i style="--p:${pct}%"></i> ${pct}%${fresh && BLOCK_INFO[blk.type] ? `<br><span>${BLOCK_INFO[blk.type]}</span>` : ''}`;
@@ -236,7 +269,7 @@ export class UI {
         workshop: ['WORKSHOP', cheap ? `${cheap} upgrade${cheap > 1 ? 's' : ''} affordable` : 'upgrades · ball lab'],
         refinery: ['REFINERY', S.carryN ? `unload ${S.carryN} items here` : q >= 1 ? `${fmt(q)} refining · ${eta >= 60 ? Math.ceil(eta / 60) + 'm' : eta + 's'}` : 'idle'],
         exchange: ['EXCHANGE', goods >= 1 ? `${fmt(goods)} goods to sell` : 'market · contracts'],
-        lab: ['LAB', r ? `${r.name} ${Math.floor(100 * S.research.prog / r.time)}%` : 'research · companions'],
+        lab: ['LAB', !G.isUnlocked('lab') ? 'locked · opens soon' : r ? `${r.name} ${Math.floor(100 * S.research.prog / r.time)}%` : 'research · companions'],
         campCart: ['CART', `ride to layer ${S.layer}`],
         frontCart: ['CART', 'ride back to camp [E]'],
       };
@@ -248,7 +281,7 @@ export class UI {
       const v = this.tagV.set(p.x, p.y + (k === 'campCart' || k === 'frontCart' ? 1.6 : k === 'refinery' ? 3.4 : 2.3), p.z);
       const dist = v.distanceTo(G.player.pos);
       v.project(cam);
-      const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && dist > 1.5;
+      const vis = v.z < 1 && v.x > -0.55 && v.x < 0.62 && Math.abs(v.y) < 0.9 && dist > 1.5;   // keep clear of the HUD columns
       if (!vis) { if (el.style.display !== 'none') el.style.display = 'none'; continue; }
       if (el.style.display === 'none') el.style.display = '';
       const [t, sub] = this.tagTxt[k], html = `${t}<i>${sub}</i>`;
@@ -270,11 +303,11 @@ export class UI {
   maxFor(u) { const m = this.G.m; return u.max + (u.id === 'drone' ? m.droneMaxAdd : u.id === 'turret' ? m.turretMaxAdd : 0); }
   tabs() {
     const S = this.G.S;
-    if (this.mode === 'exchange') return ['Market', 'Contracts'];
-    if (this.mode === 'lab') return ['Research', 'Companions'];
-    // new players see a short tab row; the rest appear as the game introduces them
+    if (this.mode === 'exchange') return ['Market', ...(isUnlocked(S, 'Contracts') ? ['Contracts'] : [])];
+    if (this.mode === 'lab') return ['Research', ...(isUnlocked(S, 'Companions') ? ['Companions'] : [])];
+    // new players see a short tab row; the rest open as the Foreman's orders introduce them (unlocks.js)
     const vet = S.resets > 0 || S.asc.n > 0;
-    const t = [...UPGRADE_TABS.slice(0, 2), 'Ball Lab', ...UPGRADE_TABS.slice(2).filter(x => x !== 'Automation' || vet || S.deepest >= 6 || S.up.drone > 0), 'Talents'];
+    const t = ['Launcher', ...['Ballistics', 'Ball Lab', 'Suit', 'Automation', 'Talents'].filter(x => isUnlocked(S, x))];
     if (S.relics > 0) t.push('Relics');
     if (vet || S.ach.length > 0) t.push('Milestones');
     if (S.deepest >= PRESTIGE_MIN_LAYER || S.resets > 0) t.push('Deep Core');
@@ -295,7 +328,8 @@ export class UI {
   renderShop() {
     const S = this.G.S;
     $('wallet').innerHTML = `<span title="Credits">${ico('cr', 16)}<b>${fmt(S.credits)}</b></span><span title="Iron bars">${ico('bar', 16)}<b>${fmt(S.ware.bar)}</b></span><span title="Lenses">${ico('lens', 16)}<b>${fmt(S.ware.lens)}</b></span><span title="Gold ingots">${ico('ingot', 16)}<b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span title="Core shards">${ico('shards', 16)}<b>${S.shards}</b></span>` : ''}`;
-    $('tabs').innerHTML = this.tabs().map(t => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('');
+    seen(S, this.tab);
+    $('tabs').innerHTML = this.tabs().map(t => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${t}${isNew(S, t) ? '<em class="new">NEW</em>' : ''}</button>`).join('');
     const fn = { 'Ball Lab': this.lab, 'Deep Core': this.core, Codex: this.codex, Market: this.market, Contracts: this.contracts, Talents: this.talents, Relics: this.relics, Milestones: this.milestones, Research: this.research, Companions: this.companions, Ascension: this.ascension, 'Dig Pass': this.passTab }[this.tab] || this.upgrades;
     const body = $('shopBody'), sc = body.scrollTop; body.innerHTML = fn.call(this); body.scrollTop = sc;
     this.dirty = false; this.walletSig = this.wallet(); this.lastRender = performance.now();
