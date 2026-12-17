@@ -397,7 +397,7 @@ export class UI {
     let html = `<p class="small" style="margin:0 0 8px">A new 30-tier pass every Monday. Every tier pays Iron, Silver or Core Caches (every 5th tier a Core), and tier 30 adds shards: ${G.touch ? 'tap <b>CACHE</b>' : 'press <b>C</b>'} to open caches. Resets in ${d}d ${h}h.</p>`;
     html += `<div class="pbar"><b>TIER ${P.tier}/${PASS_TIERS}</b><i><u style="width:${P.tier >= PASS_TIERS ? P.xp / 4.5 : P.xp / 1.5}%"></u></i><span>${P.tier >= PASS_TIERS ? `bonus ${P.bonus || 0} · ${Math.floor(P.xp)}/${PASS_XP * 3} XP to the next Silver Cache` : Math.floor(P.xp) + '/150 XP'}</span></div>`;
     html += `<p class="small" style="margin:6px 0 10px">Pass XP: ${PASS_SRC_TEXT.map(([t, k]) => `${t} +${PASS_GAIN[k]}`).join(' · ')}</p><div class="ptrack">`;
-    for (let t = 1; t <= PASS_TIERS; t++) { const r = passReward(t), got = t <= P.tier, big = r.core; html += `<div class="pt ${got ? 'got' : ''} ${t === now && !got ? 'now' : ''} ${big ? 'big' : ''}"><b>${t}</b><span>${r.text}</span>${got ? '<em>✓</em>' : ''}</div>`; }
+    for (let t = 1; t <= PASS_TIERS; t++) { const r = passReward(t), got = t <= P.tier, big = r.core; html += `<div class="pt ${got ? 'got' : ''} ${t === now && !got ? 'now' : ''} ${big ? 'big' : ''}"><b>${t}</b><span>${ico(r.core ? 'cache_core' : r.silver ? 'cache_silver' : 'cache_iron', 16)} ${r.text}</span>${got ? '<em>✓</em>' : ''}</div>`; }
     return html + '</div>';
   }
 
@@ -448,7 +448,7 @@ export class UI {
   // compact cost for small tree nodes: credits, bars, lenses, ingots, each part red when you can't cover it
   miniCost(c) {
     const S = this.G.S, have = [S.credits, S.ware.bar, S.ware.lens, S.ware.ingot], sym = ['cr', 'bar', 'lens', 'ingot'];
-    return c.map((v, i) => v ? `<span style="color:${have[i] >= v ? '#8fe07a' : '#d06a5a'}">${ico(sym[i], 16)}${fmt(v)}</span>` : '').filter(Boolean).join(' ');
+    return c.map((v, i) => v ? `<span style="color:${have[i] >= v ? '#8fe07a' : '#d06a5a'}">${ico(sym[i], 16)}${fmt(v)}</span>` : '').filter(Boolean).join('');
   }
   costHtml4(c) {
     const S = this.G.S, have = [S.credits, S.ware.bar, S.ware.lens, S.ware.ingot], name = ['cr', 'bar', 'lens', 'ingot'];
@@ -493,7 +493,7 @@ export class UI {
   research() {
     const G = this.G, S = G.S, R = S.research;
     const sel = RESEARCH.find(r => r.id === (this.sel || R.cur)) || RESEARCH.find(r => researchAvailable(S, r)) || RESEARCH[0];
-    const W = 112, H = 54, SX = 118, SY = 74;
+    const W = 112, H = 80, SX = 118, SY = 98;
     const maxX = Math.max(...RESEARCH.map(r => r.x)), maxY = Math.max(...RESEARCH.map(r => r.y));
     const w = (maxX + 1) * SX, h = (maxY + 1) * SY;
     const lines = RESEARCH.flatMap(r => r.req.map(q => { const a = RESEARCH.find(x => x.id === q); const done = R.done.includes(q); return `<line x1="${a.x * SX + W / 2}" y1="${a.y * SY + H}" x2="${r.x * SX + W / 2}" y2="${r.y * SY}" stroke="${done ? '#ffb347' : '#4a3f30'}" stroke-width="3"/>`; })).join('');

@@ -106,7 +106,7 @@ export class Player {
       if (Math.abs(p.x) > TUN.halfW - R) { if (p.z > -0.2 && p.z <= 0.4) p.z = 0.4 + 0.001; else p.x = Math.sign(p.x) * (TUN.halfW - R); }
       // never step into the wall itself: falling blocks would land on the camera
       const F = G.layers.front();
-      const end = Math.max((G.world.endZ ?? -1000) + 0.5, (G.fieldZ ?? -1000) + 0.5, F && !F.collapsed ? F.z + 0.49 + R + 0.1 : -1000); if (p.z < end) p.z = end;
+      const end = Math.max((G.world.endZ ?? -1000) + 0.5, (G.fieldZ ?? -1000) + 0.5, F && !F.collapsed ? F.z + 3.0 : -1000); if (p.z < end) p.z = end;
     }
     for (const [x0, x1, z0, z1] of G.world.colliders) this.pushBox(x0, x1, z0, z1);
     for (const L of G.layers.near(p.z, R + 0.1)) {
