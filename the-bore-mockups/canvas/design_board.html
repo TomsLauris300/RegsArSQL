@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Bore — game design, improved</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#ffd23f}a:hover{color:#fff}
+</style>
+</helmet>
+<div style="width: 1280px; box-sizing: border-box; padding: 56px; background: #14121c; color: #ece9f5; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 36px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 14px; letter-spacing: 3px; color: #ffd23f; font-weight: 600">WORKING TITLE</span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 64px; line-height: 1; color: #ffffff">THE BORE</h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.5; color: #c9c4dc; max-width: 980px">A first-person block breaker that turns into a mining tycoon. You fire upgradeable balls down an endless tunnel of block layers, walk in deeper as each layer breaks, haul what drops back to camp, refine it and sell it. Over time you automate the whole operation with drones, conveyors, turrets and minion crews.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; color: #ffffff">Core loop at four time scales</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+<div style="background: #1f1c2b; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; color: #ffd23f">30 seconds</span><span style="font-size: 15px; line-height: 1.5; color: #d8d3e8">Aim and fire. Balls ricochet off the tunnel walls, and each bounce adds damage. Chain, blast and pierce effects stack into combos, and blocks burst into chunks.</span></div>
+<div style="background: #1f1c2b; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; color: #ffd23f">5 minutes</span><span style="font-size: 15px; line-height: 1.5; color: #d8d3e8">Break the layer and walk in to the next one. The wall creeps toward you, so there's mild pressure. Grab power-up capsules and choose which strata to chase.</span></div>
+<div style="background: #1f1c2b; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; color: #ffd23f">30 minutes</span><span style="font-size: 15px; line-height: 1.5; color: #d8d3e8">Bring the haul up by mine cart to the camp. Refine raw ore into bars and crystal into lenses. Sell at the exchange, and craft new balls and launchers in the Workshop.</span></div>
+<div style="background: #1f1c2b; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; color: #ffd23f">Long term</span><span style="font-size: 15px; line-height: 1.5; color: #d8d3e8">Automate every step you used to do by hand. A Depth Reset turns your progress into Core Shards, which buy permanent perks and unlock new biomes and launcher frames.</span></div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; color: #ffffff">Balls are crafted, not just picked</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #d8d3e8">Every ball is 1 core plus 2 mod slots. When two specific mods sit together they <b style="color: #ffd23f">evolve</b> into a named ball. Ball fusion is the feature critics praise most in BALL x PIT, so make it the backbone of the game.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 14px; line-height: 1.45">
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b style="color: #7df9ff">Mods:</b> Bounce, Chain, Blast, Pierce, Split, Magnet, Freeze, Drill, Leech</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b style="color: #ff8ad8">Storm Mine</b> = Chain + Blast. It sticks to a block, then pulses lightning.</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b style="color: #ff8ad8">Ricochet Lance</b> = Bounce + Pierce. Each wall bounce adds +1 pierce.</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b style="color: #ff8ad8">Prospector</b> = Magnet + Drill. Pulls drops toward you and doubles ore yield.</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; color: #ffffff">Launchers change how you play</h2>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45">
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b style="color: #ffd23f">Slingshot:</b> hold to charge. Bigger and faster balls, and good crits.</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b style="color: #ffd23f">Gatling:</b> a stream of small balls. Built for chain and status effects.</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b style="color: #ffd23f">Mortar:</b> lobs over the front layer to crack keystones in deeper layers.</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b style="color: #ffd23f">Rail:</b> a single shot that pierces a whole column. Slow but satisfying.</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; color: #ffffff">Blocks and strata</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; font-size: 14px; line-height: 1.45">
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b>Stone:</b> filler, drops gravel and scrap</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b>Armored:</b> immune until it's pierced or blasted</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b>Ore vein:</b> raw ore, the main source of income</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b>Geode:</b> crystal, refracts and splits balls</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b>TNT:</b> chain-detonates its neighbours</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b>Capsule:</b> timed power-up (multiball, slow-mo, giant ball)</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b>Keystone:</b> breaking it collapses the whole column</div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px"><b>Cursed:</b> splits into crawlers that roll toward you</div>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #d8d3e8">Every 10 layers starts a new <b style="color: #ffd23f">stratum</b> with its own rule. Ice makes balls slide and speed up. In Magma, blocks regrow unless chained. In Crystal Caves, geodes bend shots. In the Ruins, hidden vaults hold launcher blueprints. Depth markers on the tunnel walls make the descent feel physical.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; color: #ffffff">Economy and automation ladder</h2>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; font-size: 14px; line-height: 1.45">
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><b style="color: #ffd23f">Tier 1 · Hands</b><span>Carry chunks and push the mine cart yourself</span></div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><b style="color: #ffd23f">Tier 2 · Belts</b><span>A conveyor from the tunnel and collector drones</span></div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><b style="color: #ffd23f">Tier 3 · Pipes</b><span>Slurry pipelines feed an automatic refinery and smelter</span></div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><b style="color: #ffd23f">Tier 4 · Turrets</b><span>Turrets fire your own ball recipes while you're away</span></div>
+<div style="background: #1f1c2b; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><b style="color: #ffd23f">Tier 5 · Crews</b><span>Minion crews and the Bore Drill push deeper on their own</span></div>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #d8d3e8">Resources are raw, then refined, then a product, and never more than three steps. Three refined goods (bars, lenses, scrap plate) feed all crafting, and credits buy buildings. One rule guards against BALL x PIT's most-criticised part, tedious base building: <b style="color: #ffd23f">never make the player do by hand something they have already automated.</b></p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; color: #ffffff">Feel and feedback</h2>
+<ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.6; color: #d8d3e8">
+<li>A 40 ms hit-stop on crits and keystone breaks</li>
+<li>Chunk physics: blocks crumble into pieces you can see, never just vanish</li>
+<li>Hit sounds rise in pitch as the combo grows, with a slow-mo beat on each layer clear</li>
+<li>Camera shake scales with blast size, and players can turn it down</li>
+</ul>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; color: #ffffff">Decisions for you</h2>
+<ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.6; color: #d8d3e8">
+<li>Which of the 5 styles, or which mix (e.g. toon blocks with neon effects)?</li>
+<li>Wall pressure: a creeping wall that forces a retreat, or pure chill?</li>
+<li>Can you keep mining while you're away, or only while you play?</li>
+<li>Solo only, or 2–4 player co-op mining?</li>
+</ul>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
