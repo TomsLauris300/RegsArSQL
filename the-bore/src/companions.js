@@ -3,9 +3,8 @@
 import * as THREE from 'three';
 import { TUN } from './config.js';
 import { COMPANIONS } from './meta.js';
-import { lambert, basic } from './ps1.js';
+import { makeCompanionModel } from './art/entities.js';
 
-const box = (g, w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
 
 export class Companions {
   constructor(G) { this.G = G; this.list = []; this.v = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3(); }
@@ -20,31 +19,11 @@ export class Companions {
   make(id) {
     const G = this.G, g = new THREE.Group(), col = COMPANIONS[id].color;
     const c = { id, g, t: Math.random(), state: 'follow', parts: {} };
-    if (id === 'sparky') {
-      box(g, 0.45, 0.45, 0.45, 0, 0, 0, lambert({ color: 0x55606a }));
-      c.parts.core = box(g, 0.25, 0.25, 0.25, 0, 0, -0.18, basic({ color: col }));
-      c.parts.ring = box(g, 0.8, 0.05, 0.08, 0, 0.3, 0, lambert({ color: 0x2b2620 }));
-    } else if (id === 'mole') {
-      box(g, 0.7, 0.45, 0.9, 0, 0.3, 0, lambert({ color: col }));
-      box(g, 0.4, 0.3, 0.3, 0, 0.32, -0.55, lambert({ color: 0xd8a07a }));
-      box(g, 0.08, 0.08, 0.05, -0.12, 0.42, -0.71, basic({ color: 0x000000 })); box(g, 0.08, 0.08, 0.05, 0.12, 0.42, -0.71, basic({ color: 0x000000 }));
-      c.parts.claw = box(g, 0.55, 0.1, 0.2, 0, 0.18, -0.75, lambert({ color: 0xeeeeee }));
-      c.parts.lamp = box(g, 0.18, 0.12, 0.12, 0, 0.6, -0.3, basic({ color: 0xffd060 }));
-    } else if (id === 'magpie') {
-      box(g, 0.3, 0.3, 0.6, 0, 0, 0, lambert({ color: 0x1a1a22 }));
-      box(g, 0.32, 0.2, 0.3, 0, -0.06, 0.05, basic({ color: 0xf0f0f0 }));
-      box(g, 0.12, 0.08, 0.2, 0, 0.02, -0.38, basic({ color: 0xffb347 }));
-      c.parts.wl = box(g, 0.7, 0.04, 0.3, -0.45, 0.05, 0, lambert({ color: col }));
-      c.parts.wr = box(g, 0.7, 0.04, 0.3, 0.45, 0.05, 0, lambert({ color: col }));
-    } else if (id === 'hauler') {
-      box(g, 1.0, 0.6, 1.2, 0, 0.75, 0, lambert({ color: 0x4a4a46 }));
-      box(g, 1.1, 0.1, 1.3, 0, 1.08, 0, lambert({ color: col }));
-      c.parts.load = box(g, 0.8, 0.4, 0.9, 0, 1.3, 0, basic({ color: 0xff9a2e })); c.parts.load.visible = false;
-      c.parts.legs = [];
-      for (const [x, z] of [[-0.4, -0.45], [0.4, -0.45], [-0.4, 0.45], [0.4, 0.45]]) c.parts.legs.push(box(g, 0.15, 0.5, 0.15, x, 0.25, z, lambert({ color: 0x2b2620 })));
-      box(g, 0.3, 0.15, 0.05, 0, 0.85, -0.62, basic({ color: 0x9fe8ff }));
-      c.cargo = { scrap: 0, ore: 0, crystal: 0, gold: 0 };
-    }
+    // pixel-art models (src/art/entities.js); parts keep the names update() animates:
+    // sparky core (material.color) + ring, mole claw, magpie wl/wr, hauler load + legs
+    const mdl = makeCompanionModel(id, col);
+    g.add(...mdl.g.children); Object.assign(c.parts, mdl.parts);
+    if (id === 'hauler') c.cargo = { scrap: 0, ore: 0, crystal: 0, gold: 0 };
     const p = G.player.pos; g.position.set(p.x + 1, id === 'sparky' || id === 'magpie' ? 2.4 : 0, p.z + 1);
     G.scene.add(g);
     return c;

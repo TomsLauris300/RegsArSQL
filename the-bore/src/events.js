@@ -2,7 +2,7 @@
 // Gold Rush, Vault Gremlin, Tremor, Power Surge, Crystal Rain. Each one ends with stats.events++.
 import * as THREE from 'three';
 import { TUN, valueScale } from './config.js';
-import { lambert, basic } from './ps1.js';
+import { makeGremlinModel, makeMeteorModel } from './art/entities.js';
 
 export const EVENTS = {
   rush:    { name: 'GOLD RUSH',    w: 3, dur: 20, desc: 'Every block drops double loot' },
@@ -20,22 +20,12 @@ export class Events {
   constructor(G) {
     this.G = G; this.cur = null; this.t = 0; this.next = (75 + Math.random() * 45) / (G.m?.eventRate || 1); this.targets = [];
     this.tmp = new THREE.Vector3(); this.tick = 0;
-    // the gremlin: a squat gold-sack goblin built from boxes
-    const g = this.grem = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.4), lambert({ color: 0x5e8a3a }));
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 0.32), lambert({ color: 0x6fa044 })); head.position.y = 0.38;
-    const eyeM = basic({ color: 0xffee66 });
-    for (const x of [-0.08, 0.08]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.02), eyeM); e.position.set(x, 0.42, 0.17); g.add(e); }
-    for (const x of [-0.22, 0.22]) { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.04), lambert({ color: 0x6fa044 })); ear.position.set(x, 0.46, 0); g.add(ear); }
-    const sack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.32), lambert({ color: 0xc9a040, emissive: 0x3a2a00 })); sack.position.set(0, 0.2, -0.3);
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6), basic({ color: 0xffd700, transparent: true, opacity: 0.12, depthWrite: false }));
-    g.add(body, head, sack, glow); g.visible = false; G.scene.add(g);
-    this.gremGlow = glow;
-    // the meteor: a glowing rock that drops through the ceiling
-    const mg = this.met = new THREE.Group();
-    mg.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0), lambert({ color: 0x3a2a22, emissive: 0x5a1a00 })));
-    this.metGlow = new THREE.Mesh(new THREE.SphereGeometry(1.0, 8, 6), basic({ color: 0xff7a1a, transparent: true, opacity: 0.15, depthWrite: false }));
-    mg.add(this.metGlow); mg.visible = false; G.scene.add(mg);
+    // the gremlin and the meteor: pixel-art models from src/art/entities.js, each with a
+    // dithered additive glow sprite (its material.opacity is pulsed in update)
+    const gm = makeGremlinModel();
+    this.grem = gm.g; this.gremGlow = gm.glow; this.grem.visible = false; G.scene.add(this.grem);
+    const mm = makeMeteorModel();
+    this.met = mm.g; this.metGlow = mm.glow; this.met.visible = false; G.scene.add(this.met);
   }
 
   is(id) { return this.cur && this.cur.id === id; }
@@ -179,7 +169,7 @@ export class Events {
       gr.flash = Math.max(0, gr.flash - dt);
       this.grem.position.set(gr.x, gr.y, gr.z); this.grem.rotation.y = gr.vx > 0 ? 0.5 : -0.5;
       this.grem.scale.setScalar(1 + gr.flash * 2);
-      this.gremGlow.material.opacity = 0.1 + 0.08 * Math.sin(G.S.stats.time * 8);
+      this.gremGlow.material.opacity = 0.4 + 0.2 * Math.sin(G.S.stats.time * 8);
     }
     if (c.id === 'blackout') G.world.dim = Math.min(1, c.dur - c.t < 0.6 ? 1 - (c.dur - c.t) / 0.6 * 0.85 : c.t < 1 ? 1 - 0.85 * c.t : 0.15 + (Math.random() < 0.03 ? 0.5 : 0));
     if (c.id === 'meteor' && this.mt) {
@@ -188,7 +178,7 @@ export class Events {
       if (L) m.z = L.z + 1.0;
       m.flash = Math.max(0, m.flash - dt);
       this.met.position.set(m.x, m.y, m.z); this.met.rotation.x += dt * 0.7; this.met.rotation.y += dt;
-      this.met.scale.setScalar(1 + m.flash * 1.5); this.metGlow.material.opacity = 0.12 + 0.08 * Math.sin(G.S.stats.time * 6);
+      this.met.scale.setScalar(1 + m.flash * 1.5); this.metGlow.material.opacity = 0.45 + 0.2 * Math.sin(G.S.stats.time * 6);
     }
     if (c.t <= 0) this.end(c.id === 'gremlin' || c.id === 'meteor');
   }

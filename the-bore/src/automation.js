@@ -1,7 +1,7 @@
 // Refinery processing, auto-selling, collector drones and Bore turrets.
 import * as THREE from 'three';
 import { TUN, PRICES, GOODS, REFINE, layerZ, valueScale } from './config.js';
-import { lambert, basic } from './ps1.js';
+import { makeDroneModel, makeTurretModel } from './art/entities.js';
 
 // Current sale price of one unit of a good (market swing x prestige greed).
 export function priceOf(G, k) { return PRICES[k] * G.S.market[k] * G.m.valueMul; }
@@ -49,24 +49,15 @@ export class Automation {
   }
 
   makeDrone() {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.7), lambert({ color: 0x55606a })); g.add(body);
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), basic({ color: 0xffb347 })); eye.position.y = -0.14; g.add(eye);
-    const rotors = [];
-    for (const [x, z] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.08), lambert({ color: 0x222222 })); r.position.set(x, 0.14, z); g.add(r); rotors.push(r); }
-    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), basic({ color: 0xff9a2e })); pod.position.y = -0.35; pod.visible = false; g.add(pod);
+    // pixel-art model (src/art/entities.js): hull, dome, arms, rotor discs, lens, cargo pod
+    const { g, rotors, pod } = makeDroneModel();
     g.position.copy(this.home).add(new THREE.Vector3(Math.random() * 2 - 1, Math.random(), Math.random() * 2 - 1));
     this.G.scene.add(g);
     return { g, rotors, pod, state: 'seek', target: null, cargo: { scrap: 0, ore: 0, crystal: 0, gold: 0 }, n: 0, path: [] };
   }
 
   makeTurret(i) {
-    const g = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.8, 8), lambert({ color: 0x4a4a46 })); base.position.y = 0.4; g.add(base);
-    const head = new THREE.Group(); head.position.y = 1.0; g.add(head);
-    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.8), lambert({ color: 0x6a5a40 })));
-    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.8), lambert({ color: 0x3a3a36 })); barrel.position.z = -0.7; head.add(barrel);
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.05), basic({ color: 0xff7a1a })); glow.position.set(0, 0.1, 0.42); head.add(glow);
+    const { g, head } = makeTurretModel();
     this.G.scene.add(g);
     return { g, head, i, cool: Math.random() };
   }
