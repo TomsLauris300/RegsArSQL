@@ -92,8 +92,23 @@ export const WARDENS = [
   { name: 'Spore Mother',   shell: 'spore',  tip: 'Heals while spore pods touch it. Pop the pods: their acid eats the shell', spore: true },
   { name: 'Void Warden',    shell: 'void',   tip: 'Void shards swallow balls. Pierce through with Railgun or Voidwalker', },
 ];
-export function wardenOf(n) { return WARDENS[Math.floor((n - 1) / 10) % WARDENS.length]; }
-export function stratumOf(n) { return STRATA[Math.floor((n - 1) / 10) % STRATA.length]; }
+// Past the last stratum the Bore cycles: deeper cycles get a numeral, a redder cast, and Elder Wardens.
+const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
+const cyc = new Map();
+function tint(c, k) { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, f = Math.min(0.5, 0.15 * k); return (Math.min(255, Math.round(r + (255 - r) * f * 0.4)) << 16) | (Math.round(g * (1 - f)) << 8) | Math.round(b * (1 - f)); }
+export function deepCycle(n) { return Math.floor((n - 1) / (10 * STRATA.length)); }
+export function stratumOf(n) {
+  const i = Math.floor((n - 1) / 10) % STRATA.length, k = deepCycle(n), base = STRATA[i];
+  if (!k) return base;
+  const key = i + ':' + k; if (!cyc.has(key)) cyc.set(key, { ...base, name: base.name + (ROMAN[k + 1] || ' ' + (k + 1)), lamp: tint(base.lamp, k), fog: tint(base.fog, k), rib: tint(base.rib, k) });
+  return cyc.get(key);
+}
+export function wardenOf(n) {
+  const W = WARDENS[Math.floor((n - 1) / 10) % WARDENS.length], k = deepCycle(n);
+  if (!k) return W;
+  const key = 'w' + W.name + k; if (!cyc.has(key)) cyc.set(key, { ...W, name: (k > 1 ? 'Primeval ' : 'Elder ') + W.name, regen: (W.regen || 1) * (1 + 0.5 * k) });
+  return cyc.get(key);
+}
 
 // ---------------------------------------------------------------- economy
 export const RAW = ['scrap', 'ore', 'crystal', 'gold'];
