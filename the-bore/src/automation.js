@@ -77,9 +77,9 @@ export class Automation {
     const G = this.G, S = G.S;
     // refinery
     // queue amounts carry depth value, so the coils work in items of the current depth
-    const rate = G.m.refine * valueScale(Math.max(1, S.maxLayer)) * dt;
+    const rate = G.m.refine * valueScale(Math.max(1, S.maxLayer)) * dt * (G.works ? G.works.refineMul() : 1);   // fuel cells: Overdrive
     let work = rate; let busy = false;
-    const yieldMul = G.m.yield;
+    const yieldMul = G.m.yield + (G.works ? G.works.yieldAdd() : 0);   // flux
     for (const k of ['ore', 'crystal', 'gold']) {
       const take = Math.min(S.queue[k], work); if (take > 0) { S.queue[k] -= take; S.ware[REFINE[k]] += take * yieldMul; work -= take; busy = true; }
       if (S.queue[k] < 1e-6) S.queue[k] = 0;
@@ -90,7 +90,7 @@ export class Automation {
     // auto sell
     if (S.up.autosell) { this.sellT -= dt; if (this.sellT <= 0) { this.sellT = 4; const got = sell(G, null, [0, 0, 1.0, 1.2][S.up.autosell], true); if (got > 0 && S.tutorial === 3) S.tutorial = 4; } }
     // drones
-    const dSpeed = G.m.droneSpeed, cap = G.m.droneCap;
+    const dSpeed = G.m.droneSpeed * (G.works ? G.works.droneMul() : 1), cap = G.m.droneCap;
     for (const d of this.drones) {
       for (const r of d.rotors) r.rotation.y += dt * 40;
       const p = d.g.position;

@@ -36,7 +36,7 @@ export class Companions {
     if (c.cargo) { S.queue.ore += c.cargo.ore; S.queue.crystal += c.cargo.crystal; S.queue.gold += c.cargo.gold; S.ware.scrap += c.cargo.scrap; c.cargo = { scrap: 0, ore: 0, crystal: 0, gold: 0 }; }
   }
 
-  level(id) { return this.G.S.comp.lv[id] || 0; }
+  level(id) { const l = this.G.S.comp.lv[id] || 0; return l ? l + (this.G.works ? this.G.works.compBonus() : 0) : 0; }   // a fed crew works 2 levels higher
 
   // Move toward goal, routing through the tunnel mouth when crossing between camp and tunnel.
   moveTo(c, goal, speed, dt, fly) {

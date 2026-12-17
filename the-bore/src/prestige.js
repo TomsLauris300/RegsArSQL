@@ -14,12 +14,12 @@ export const LEGACY_COLOR = '#ffd36a';
 
 // What each tier keeps and wipes, in words the confirm card shows before you commit.
 export const KEEPS = {
-  1: { keep: ['Core shards and Deep Core perks', 'Reforge chart, Ember Forge, Legacy', 'research, companions, relics, gear', 'milestones, orders, caches, trails'],
+  1: { keep: ['Core shards and Deep Core perks', 'Reforge chart, Ember Forge, Legacy', 'research, companions, relics, gear', 'milestones, orders, caches, trails', 'the Works: garden, stores, machines'],
     wipe: ['credits, goods and Workshop upgrades', 'talents and Warden boons', 'mods (Mod memory keeps some)', 'depth: back to the top'] },
-  2: { keep: ['Void Essence and the Reforge chart', 'Ember Forge and Legacy', 'research, companions, relics, gear', 'milestones, orders, caches, trails'],
+  2: { keep: ['Void Essence and the Reforge chart', 'Ember Forge and Legacy', 'research, companions, relics, gear', 'milestones, orders, caches, trails', 'the Works: garden, stores, machines'],
     wipe: ['everything a Depth Reset wipes', 'Core shards and Deep Core perks'] },
-  3: { keep: ['Embers and the Ember Forge', 'Legacy Marks and the Monument', 'research, companions, relics, gear', 'milestones, orders, caches, trails'],
-    wipe: ['everything an Ascension wipes', 'Void Essence and the Reforge chart (Rekindle keeps some)'] },
+  3: { keep: ['Embers and the Ember Forge', 'Legacy Marks and the Monument', 'research, companions, relics, gear', 'milestones, orders, caches, trails', 'Works garden beds, stores and seeds'],
+    wipe: ['everything an Ascension wipes', 'Void Essence and the Reforge chart (a quarter stays; Rekindle keeps more)', 'Works machines (upgrades)'] },
 };
 
 // ---------------------------------------------------------------- tier 3: Core Breach

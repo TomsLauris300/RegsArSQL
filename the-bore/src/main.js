@@ -27,6 +27,8 @@ import { computeMods } from './mods.js';
 import { Companions } from './companions.js';
 import { Events } from './events.js';
 import { essenceFor, ASC_UPS } from './ascend.js';
+import { Works } from './works.js';
+import * as WK from './works.js';
 import * as PRES from './prestige.js';
 import { embersFor, marksFor, FORGE } from './prestige.js';
 import { trialById } from './trials.js';
@@ -91,6 +93,7 @@ function start(hotData) {
   G.player = new Player(G);
   G.auto = new Automation(G);
   G.comps = new Companions(G);
+  G.works = new Works(G); window.__boreWorks = WK;   // rare finds, the Grotto Garden, the Fabricator, logistics (works.js)
   G.events = new Events(G);
   G.loot = new Loot(G); G.lootDebug = lootDebug(G);   // gear, collection finds, boosts (items.js)
   G.refresh = () => { if (G.shopOpen) G.ui.dirty = true; G.m = computeMods(S); if (S.comp.active.length > G.m.compSlots) { S.comp.active = S.comp.active.slice(-G.m.compSlots); G.m = computeMods(S); } G.auto.sync(); G.comps.sync(); };
@@ -530,7 +533,7 @@ function start(hotData) {
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge,
+      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: S.works,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
@@ -578,7 +581,7 @@ function start(hotData) {
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: S.works,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
@@ -607,7 +610,8 @@ function start(hotData) {
     const breach = { ...S.breach, n: S.breach.n + 1, embers: S.breach.embers + gain, essAt: S.stats.essenceEarned || 0, ascAt: S.asc.n };
     const asc = { n: S.asc.n, essence: 0, up: ascUp, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
-      asc, breach, legacy: S.legacy, auto: S.auto, forge: S.forge, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
+      asc, breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: { ...S.works, up: { beds: S.works.up.beds || 0 } },   // a Breach melts the Works machines; beds, stores and seeds stay
+      relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew,
       ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
     };
@@ -655,6 +659,10 @@ function start(hotData) {
     { pos: front, label: () => `Ride the cart back to camp${S.carryN ? ` (${S.carryN} items)` : ''}`, use: () => ride(false) },
     { pos: G.world.stations.lab, locked: () => !isUnlocked(S, 'lab'), lockText: 'Research Lab: opens after the next Foreman orders (or layer 5)', label: () => S.research.cur ? `Research Lab: ${RESEARCH.find(r => r.id === S.research.cur).name} ${Math.floor(100 * S.research.prog / RESEARCH.find(r => r.id === S.research.cur).time)}%` : 'Research Lab: tech tree and companions', use: () => openShop('lab') },
   ];
+  // the Works stations (works-view.js builds them)
+  const wlock = () => !isUnlocked(S, 'Works');
+  if (G.world.stations.garden) stations.push({ pos: G.world.stations.garden, locked: wlock, lockText: 'Grotto Garden: opens with your first seed or rare find (or layer 6)', label: () => { const r = G.works.readyCount(), e = G.works.emptyCount(); return `Grotto Garden${r ? `: ${r} ripe` : e ? `: ${e} empty bed${e > 1 ? 's' : ''}` : ''}`; }, use: () => openShop('workshop', 'Works', 'Garden') });
+  if (G.world.stations.fabricator) stations.push({ pos: G.world.stations.fabricator, locked: wlock, lockText: 'Fabricator: opens with your first seed or rare find (or layer 6)', label: () => `Fabricator${S.works.fab.lines.length ? ': working' : ''}`, use: () => openShop('workshop', 'Works', 'Fabricator') });
   // stations that are still locked say so instead of opening
   for (const st of stations) if (st.locked) { const l = st.label, u = st.use; st.label = () => st.locked() ? st.lockText : l(); st.use = () => { if (st.locked()) { G.ui.toast(st.lockText); sfx.deny(); return; } u(); }; }
   const chuteSt = { pos: new THREE.Vector3(), label: () => S.carryN ? `Ore chute: send ${S.carryN} items to the refinery` : 'Ore chute (sack empty)', use: () => unload('chute') };
@@ -685,8 +693,9 @@ function start(hotData) {
       G.juice.arrive(toFront);   // roll in on the cart: sway, rail clacks, brake, hop out
     });
   }
-  function openShop(mode) {
+  function openShop(mode, tab, sub) {
     G.shopOpen = true; G.input.fire = false;
+    if (tab) { G.ui.tab = tab; if (sub) G.ui.worksSub = sub; }
     G.ui.open(mode); $('shop').classList.add('on');
     try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
     sfx.ui();
@@ -845,6 +854,7 @@ function start(hotData) {
     }
   }
   // research keeps running while you're away
+  if (!fromHot && S.savedAt > 0) G.works.offline(Math.min(Math.max(0, (Date.now() - S.savedAt) / 1000), (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600));   // the garden grew, the machines ran
   if (!fromHot && S.savedAt > 0 && G.m.shardForge) {
     const pressed = G.forgeTick(Math.max(0, (Date.now() - S.savedAt) / 1000));
     if (pressed > 0) setTimeout(() => G.ui.toast(`Shard Forge pressed ${pressed} Core shard${pressed > 1 ? 's' : ''} while you were away`), 3000);
@@ -883,6 +893,7 @@ function start(hotData) {
       const away = G.hiddenAt ? (Date.now() - G.hiddenAt) / 1000 : 0; G.hiddenAt = 0;
       if (away > 60 && G.started && !G.manual) {
         if (S.research.cur) S.research.prog += away * G.m.labSpeed;
+        G.works.offline(Math.min(away, (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600));
         { const f = G.forgeTick(away); if (f > 0) setTimeout(() => G.ui.toast(`SHARD FORGE: +${f} Core shards while you were away`), 1500); }
         if (S.rate > 0 && (S.up.drone > 0 || S.up.turret > 0 || S.up.autosell > 0)) {
           const cap = (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
@@ -905,7 +916,7 @@ function start(hotData) {
     if (G.fk > 0.01 || G.fkOn) { G.fk = (G.fk || 0) * Math.exp(-dt * 5); G.fkOn = G.fk > 0.01; camera.fov = S.settings.fov + G.fk; camera.updateProjectionMatrix(); }
     S.stats.time += dt;
     G.player.update(dt);
-    G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt); G.events.update(gdt); G.loot.update(dt);
+    G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt); G.works.tick(gdt); G.events.update(gdt); G.loot.update(dt);
     for (const k in G.power) if (G.power[k] > 0) G.power[k] = Math.max(0, G.power[k] - gdt);
     G.comboT -= gdt; if (G.comboT <= 0) G.comboN = Math.min(G.comboN, G.m.comboFloor);
     G.frenzy = Math.max(0, G.frenzy - gdt); G.frenzyCd -= gdt;

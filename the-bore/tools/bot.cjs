@@ -130,6 +130,21 @@ function installBot(strategy) {
       G.refresh();
     }
     if (S.stats.time - (S.quest.since || 0) > 600) ui.act('qskip');
+    // the Works: harvest and replant, craft parts to stock targets, build upgrades, feed and fuel
+    const WK = window.__boreWorks;
+    if (G.works && WK && G.works.unlocked()) {
+      const w = G.works, W = S.works, tg = { compost: 6, plate: 10, coil: 4, ration: 3, fuelcell: 2, flux: 2, drillbit: 2, catalyst: 2 };
+      w.harvestAll(); w.plantAll();
+      Object.assign(W.fab.target, tg);
+      if (!W.up.loader) for (const r of Object.keys(tg)) if (w.n(r) < tg[r]) w.craft(r);
+      if (w.n('geode') > 0) w.craft('crack');
+      for (let k = 0; k < 12; k++) { const o = WK.WUP.filter(u => w.wupAfford(u.id)); if (!o.length) break; w.upgrade(o[0].id); B.buys['W:' + o[0].id] = Math.round(B.t); }
+      if (W.fed <= 0 && G.comps.list.length) w.use('ration');
+      if (W.over <= 0 && S.queue.ore + S.queue.crystal > 50) w.use('fuelcell');
+      for (const id of Object.keys(S.comp.lv)) if (w.canAwaken(id)) w.awaken(id);
+      if (W.up.brokers) for (const id of ['soil', 'rootmoss', 'glowcap', 'firepetal', 'fernglass', 'fossil']) { W.sell[id] = true; W.keep[id] = id === 'soil' ? 40 : 12; }
+      else for (const id of ['soil']) if (w.n(id) > 60) w.sell(id, w.n(id) - 40);
+    }
     // prestige perks
     for (const p of window.__boreConfig.PERKS) { for (let k = 0; k < 5; k++) { const c = window.__boreConfig.perkCost(p, S.perks[p.id]); if (S.shards >= c && S.perks[p.id] < p.max) ui.act('perk', p.id); } }
   }
@@ -180,7 +195,7 @@ function installBot(strategy) {
         if (gain >= 5 && stuck()) { const TR = window.__boreTrials; const nextT = S.resets >= 2 && !S.trial && TR ? TR.TRIALS.find(t => !S.trialsDone.includes(t.id)) : null; if (nextT) mark('trial:' + nextT.id); B.lastResetGain = gain; G.depthReset(nextT ? nextT.id : undefined); B.resets++; B.lastLayerT = B.t; mark('reset' + B.resets); shop(); }
       }
     } catch (e) { B.errors.push(String(e && e.stack || e)); }
-    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events, caches: S.stats.caches || 0, cacheCr: Math.round(S.stats.cacheCr || 0), caroms: S.stats.caroms || 0, items: S.stats.items || 0, finds: S.stats.finds || 0, uniq: S.loot ? Object.keys(S.loot.col).length : 0, boostsGot: S.stats.boostsGot || 0, boostsUsed: S.stats.boostsUsed || 0, dust: S.loot ? S.loot.dust : 0, bestR: S.stats.bestRarity || 0, asc: S.asc.n, ess: S.asc.essence, breach: S.breach.n, embers: S.breach.embers, marks: S.legacy.marks };
+    const snap = { t: Math.round(B.t / 60), layer: S.layer, max: S.maxLayer, lvl: S.level, cr: Math.round(S.credits), earned: Math.round(S.stats.earned), blocks: S.stats.blocks, res: S.research.done.length, shards: S.shards, resets: S.resets, ach: S.ach.length, relics: S.relics, comps: JSON.stringify(S.comp.lv), dmg: +G.m.dmg.toFixed(1), balls: G.balls.pool.filter(b => b.alive).length, upLv: Object.values(S.up).reduce((a, b) => a + b, 0), order: S.quest.i, ev: S.stats.events, caches: S.stats.caches || 0, cacheCr: Math.round(S.stats.cacheCr || 0), caroms: S.stats.caroms || 0, items: S.stats.items || 0, finds: S.stats.finds || 0, uniq: S.loot ? Object.keys(S.loot.col).length : 0, boostsGot: S.stats.boostsGot || 0, boostsUsed: S.stats.boostsUsed || 0, dust: S.loot ? S.loot.dust : 0, bestR: S.stats.bestRarity || 0, asc: S.asc.n, ess: S.asc.essence, breach: S.breach.n, embers: S.breach.embers, marks: S.legacy.marks, wFinds: S.works ? S.works.found : 0, wHarv: S.stats.harvests || 0, wCraft: S.stats.crafted || 0, wUp: S.works ? Object.values(S.works.up).reduce((a, b) => a + b, 0) : 0, wBeds: S.works ? S.works.plots.length : 0 };
     B.log.push(snap); return snap;
   };
 }

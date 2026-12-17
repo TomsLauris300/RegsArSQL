@@ -246,7 +246,7 @@ export class Works {
   // ------------------------------------------------------------ consumables
   use(id) {
     const G = this.G, W = this.W; if (this.n(id) < 1) return false;
-    if (id === 'ration') { this.add(id, -1); W.fed = Math.min(1800, (W.fed || 0) + 300); G.comps?.sync?.(); return true; }
+    if (id === 'ration') { this.add(id, -1); W.fed = Math.min(1800, (W.fed || 0) + 300); return true; }
     if (id === 'fuelcell') { this.add(id, -1); W.over = Math.min(1200, (W.over || 0) + 120); return true; }
     if (id === 'flux') { this.add(id, -1); W.fluxT = Math.min(900, (W.fluxT || 0) + 90); return true; }
     return false;
@@ -285,7 +285,7 @@ export class Works {
     S.credits -= c.cr; for (const k in c.items) if (c.items[k]) this.add(k, -c.items[k]);
     W.up[id] = l + 1;
     if (id === 'beds') this.ensurePlots();
-    G.m = G.recompute ? G.recompute() : G.m;
+    G.refresh?.();
     return true;
   }
   wupAfford(id) {

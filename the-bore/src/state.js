@@ -1,5 +1,6 @@
 // Persistent game state: plain JSON, saved to localStorage and the artifact hot-reload snapshot.
 import { UPGRADES, MODS, PERKS } from './config.js';
+import { freshWorks } from './works.js';
 
 const KEY = 'the-bore-save-v2';
 
@@ -39,6 +40,7 @@ export function freshState() {
     auto: { reset: false, resetAt: 10, asc: false, ascAt: 5 },   // permanent: auto-prestige toggles and targets
     forge: 0,                                          // permanent: Shard Forge progress toward the next shard
     riftShards: 0,                                     // per run: shards banked from rift geodes
+    works: freshWorks(),                               // permanent: the Works (garden, fabricator, stores, logistics; a Breach melts the machines)
     runStart: { time: 0, blocks: 0, earned: 0, events: 0, gremlins: 0, shots: 0 },  // stats at the start of this run
     records: {},
     trial: null,       // per run: { id, start, goal } while a Trial is active

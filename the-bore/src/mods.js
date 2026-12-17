@@ -1,5 +1,6 @@
 // One modifier table built from every progression system: workshop upgrades, prestige perks,
 // talents, research, relics, achievements and companions. Everything in the game reads G.m.
+import { applyWorks } from './works.js';
 import {
   baseDmg, fireInterval, ballSpeed, ballRadius, spreadDeg, bloomDeg, multiChance, critChance, critMul,
   carryCap, refineRate, turretInterval, turretDmg, TUN, masteryTotal,
@@ -38,6 +39,7 @@ export function computeMods(S) {
   for (const u of ASC_UPS) { const l = S.asc.up[u.id] || 0; if (l) u.eff(m, l); }
   // Core Breach (Ember Forge) and Legacy Marks: permanent
   applyPrestige(S, m);
+  applyWorks(S, m);
   // trials: permanent rewards, plus the active trial's restriction
   for (const t of TRIALS) if ((S.trialsDone || []).includes(t.id)) t.perm(m);
   if (S.trial) trialById(S.trial.id)?.restrict(m);

@@ -354,6 +354,7 @@ export class Layers {
       S.stats.filler = (S.stats.filler || 0) + 1;
       G.fx.debris(p, col, o.quiet ? 1 : 4, 0.7);
       G.fx.breakMat?.(b, p, o);
+      G.works?.onBreak(b, p, o);
       if (!o.quiet) G.sfx.brk(true);
       G.gainXp(blockXp(def.hp, L.n) * 0.5);
       if (def.drop && Math.random() < (def.dropChance ?? 1) * (o.collapse ? 0.5 : 1)) {
@@ -387,7 +388,8 @@ export class Layers {
       const val = valueScale(L.n) * (o.valueMul || 1) * (G.power.gold > 0 ? 3 : 1);
       G.drops.spawn(res, count, res === 'relic' ? 1 : val, p);
     }
-    G.loot?.onBreak(b, L, p, o);   // gear, collection finds (items.js)
+    G.loot?.onBreak(b, L, p, o);
+    G.works?.onBreak(b, p, o);   // rare finds and seeds (works.js)   // gear, collection finds (items.js)
     if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8 * G.m.tntRad, 40 * hpScale(L.n) * G.m.tntMul, { tnt: true }) });
     if (def.capsule) G.powerup(p);
     if (def.lucky) G.lucky?.(p, valueScale(L.n) * (o.valueMul || 1));

@@ -17,6 +17,7 @@ export const UNLOCKS = [
   { id: 'Contracts',  kind: 'tab', icon: 'check',     name: 'Contracts',    desc: 'Exchange contracts: deliver goods for lenses and big payouts.', when: S => q(S) >= 11 || S.deepest >= 6 },
   { id: 'Suit',       kind: 'tab', icon: 'charge',    name: 'Suit',         desc: 'Sack size, magnet, move speed and abilities.', when: S => S.deepest >= 5 || q(S) >= 10 },
   { id: 'Automation', kind: 'tab', icon: 'companion', name: 'Automation',   desc: 'Collector drones, Bore turrets and the Foreman.', when: S => S.deepest >= 8 || q(S) >= 18 || (S.up.drone || 0) > 0 },
+  { id: 'Works',      kind: 'tab', icon: 'relic',     name: 'The Works',    desc: 'Rare finds, the Grotto Garden and the Fabricator: grow, craft, sell and automate.', when: S => (S.works && S.works.found > 0) || S.deepest >= 6 },
   { id: 'Companions', kind: 'tab', icon: 'companion', name: 'Companions',   desc: 'Pets that dig, haul and spark beside you.', when: S => q(S) >= 21 || Object.values(S.comp?.lv || {}).some(v => v > 0) },
 ];
 export const UNLOCK_BY_ID = Object.fromEntries(UNLOCKS.map(u => [u.id, u]));
