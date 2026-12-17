@@ -7,6 +7,7 @@ import {
 import { TALENTS, RESEARCH, RELICS, ACHIEVEMENTS, relicLevel } from './meta.js';
 import { ASC_UPS } from './ascend.js';
 import { dailyMod } from './daily.js';
+import { TRIALS, trialById } from './trials.js';
 
 export function achPoints(S) { let p = 0; for (const a of ACHIEVEMENTS) if (S.ach.includes(a.id)) p += a.pts; return p; }
 
@@ -18,7 +19,7 @@ export function computeMods(S) {
     refineMul: 1, yieldAdd: 0, droneSpeedMul: 1, droneCargoMul: 1, droneAdd: 0, droneMaxAdd: 0, turretRateMul: 1, turretDmgMul: 1, turretMaxAdd: 0,
     discount: 0, eventRate: 1, gremlinLuck: 1, comboTime: 1, comboMul: 1, collapseAt: TUN.collapseAt, fusionLvl: 3, labSpeed: 1, offlineMul: 1, shardMul: 1,
     companions: [], compSlots: 1, deadeye: false, motherlode: false, overseer: false, chute: false, autochute: false, foreman: false,
-    turretAI: false, talentBonus: false, relicDouble: false, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, abilityCd: 1, barrageAdd: 0,
+    turretAI: false, talentBonus: false, relicDouble: false, startAdd: 0, keepAuto: 0, modMaxAdd: 0, comboFloor: 0, carryMul: 1, abilityCd: 1, barrageAdd: 0, hpMul: 1, loneBall: false, noCrew: false, noRico: false, timeLimit: 0,
   };
   const P = S.perks, U = S.up;
   // prestige perks
@@ -26,6 +27,9 @@ export function computeMods(S) {
   m.discount += 0.04 * P.thrift; m.rareMul *= 1 + 0.06 * P.luck;
   // ascension (permanent)
   for (const u of ASC_UPS) { const l = S.asc.up[u.id] || 0; if (l) u.eff(m, l); }
+  // trials: permanent rewards, plus the active trial's restriction
+  for (const t of TRIALS) if ((S.trialsDone || []).includes(t.id)) t.perm(m);
+  if (S.trial) trialById(S.trial.id)?.restrict(m);
   // today's Daily Dig modifier
   if (S.daily && S.daily.day) dailyMod(S.daily.day).eff(m);
   // talents (per run)
@@ -70,5 +74,9 @@ export function computeMods(S) {
   m.yield = 1 + 0.08 * U.yield + m.yieldAdd;
   m.discount = Math.min(0.6, m.discount);
   m.comboWindow = 1.6 * m.comboTime;
+  if (m.loneBall) { m.maxBalls = 1; m.multi = 0; m.extraShots = 0; }
+  if (m.noCrew) { m.drones = 0; m.turrets = 0; m.companions = []; }
+  if (m.noRico) m.rico = 0;
+  if (m.noTurrets) m.turrets = 0;
   return m;
 }

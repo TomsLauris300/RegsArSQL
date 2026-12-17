@@ -35,6 +35,8 @@ export function freshState() {
     asc: { n: 0, essence: 0, up: {} },    // permanent: Ascension
     runStart: { time: 0, blocks: 0, earned: 0, events: 0, gremlins: 0, shots: 0 },  // stats at the start of this run
     records: {},
+    trial: null,       // per run: { id, start, goal } while a Trial is active
+    trialsDone: [],    // permanent
     daily: { day: '', streak: 0, done: false, goal: null, base: 0 },  // permanent: Daily Dig       // permanent: fastest run time to each 10th layer
     startLayer: 1,     // layer this run started at (shards only pay for progress past it)
     quest: { i: 0, base: 0, gen: null },  // permanent: Foreman's Orders

@@ -17,6 +17,7 @@ import { computeMods } from './mods.js';
 import { Companions } from './companions.js';
 import { Events } from './events.js';
 import { essenceFor } from './ascend.js';
+import { trialById } from './trials.js';
 import { rollDaily, dailyProgress, dailyReward, dailyMod } from './daily.js';
 import { QUESTS, questAt, questValue, questProgress, rewardText } from './quests.js';
 import { xpNeed, TALENTS, RESEARCH, ACHIEVEMENTS, rollRelic, relicLevel, RARITY } from './meta.js';
@@ -25,6 +26,7 @@ import * as CFG from './config.js';
 import * as META from './meta.js';
 import * as AUTO from './automation.js';
 import * as ASC from './ascend.js';
+import * as TRIALS_MOD from './trials.js';
 
 const $ = id => document.getElementById(id);
 
@@ -102,6 +104,14 @@ function start(hotData) {
     G.ui.toast(`ORDER DONE: ${q.text}. ${rewardText(r, cr, fmt)}`); sfx.levelup(); G.fx.screenFlash = 0.2;
     if (r.relic) G.findRelic(r.relic);
     G.nextQuest();
+  };
+  G.checkTrial = () => {
+    const T = S.trial; if (!T) return; const t = trialById(T.id);
+    if (G.m.timeLimit && S.stats.time - T.start > G.m.timeLimit) { S.trial = null; G.ui.toast(`TRIAL FAILED: ${t.name} (out of time)`); sfx.deny(); G.refresh(); return; }
+    if (S.maxLayer >= T.goal) {
+      S.trial = null; if (!S.trialsDone.includes(t.id)) S.trialsDone.push(t.id);
+      G.ui.toast(`TRIAL COMPLETE: ${t.name}. ${t.reward}`); sfx.levelup(); G.fx.screenFlash = 0.5; G.shake(0.6); G.refresh();
+    }
   };
   G.nextQuest = () => { S.quest.i++; S.quest.gen = null; S.quest.since = S.stats.time; S.quest.base = questValue(G.quest(), S); G.ui.questFlash = 1.2; };
   G.skipQuest = () => { G.ui.toast('Order skipped'); sfx.ui(); G.nextQuest(); };
@@ -211,14 +221,14 @@ function start(hotData) {
     G.frontCart.position.z = layerZ(S.layer) + 7.5;
     G.power = { multi: 0, over: 0, vacuum: 0, rapid: 0, laser: 0, gold: 0 }; G.comboN = 0;
   }
-  G.depthReset = () => {
-    const gain = G.shardGain(); if (gain <= 0) return sfx.deny();
+  G.depthReset = (trial) => {
+    const gain = G.shardGain(); if (gain <= 0 && !trial) return sfx.deny();
     const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + gain]]);
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain;
     const keep = {
       shards: S.shards + gain, resets: S.resets + 1, perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily,
+      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone,
     };
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
     Object.assign(S, freshState(), keep);
@@ -229,11 +239,13 @@ function start(hotData) {
     S.credits = seedMoney(S.perks.seed);
     S.layer = S.maxLayer = S.startLayer = 1 + 3 * S.perks.express + startAdd;
     S.up.drone = S.perks.crew;
+    if (trial) S.trial = { id: trial, start: S.stats.time, goal: S.startLayer - 1 + trialById(trial).goal };
     if (keepAuto >= 1) S.up.drone = Math.max(S.up.drone, oldUp.drone);
     if (keepAuto >= 2) for (const k of ['turret', 'trate', 'tdmg']) S.up[k] = oldUp[k];
     if (keepAuto >= 3) for (const u of UPGRADES) if (u.cat === 'Automation') S.up[u.id] = oldUp[u.id];
     ensureContracts(S);
     closeShop(true); resetWorld(); fade(() => {});
+    if (trial) G.ui.toast(`TRIAL: ${trialById(trial).name}. ${trialById(trial).rule}. Reach layer ${S.trial.goal}`);
     G.ui.toast(`DEPTH RESET #${S.resets}: +${gain} Core shards`); sfx.collapse();
     markRun(); G.showReport(report);
     G.save();
@@ -247,7 +259,7 @@ function start(hotData) {
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
@@ -433,7 +445,7 @@ function start(hotData) {
     // foreman auto-buy
     foreT += dt;
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
-    achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); } }
+    achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); } }
     // front cart follows the wall
     const fz = layerZ(S.layer) + 7.5; G.frontCart.position.z += (fz - G.frontCart.position.z) * Math.min(1, dt * 2);
     // income rate for offline earnings
@@ -447,7 +459,7 @@ function start(hotData) {
     if (opts.length && S.credits >= opts[0][0]) { S.credits -= opts[0][0]; S.up[opts[0][1].id]++; G.refresh(); }
   };
   G.api = { unload, ride, openShop, closeShop, resetWorld, newGame };
-  window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC;
+  window.__boreConfig = CFG; window.__boreMeta = META; window.__boreAuto = AUTO; window.__boreAsc = ASC; window.__boreTrials = TRIALS_MOD;
 
   function frame(now) {
     requestAnimationFrame(frame);

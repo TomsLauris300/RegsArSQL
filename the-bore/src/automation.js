@@ -44,6 +44,7 @@ export class Automation {
       S.queue.ore += d.cargo.ore; S.queue.crystal += d.cargo.crystal; S.queue.gold += d.cargo.gold; S.ware.scrap += d.cargo.scrap;
     }
     while (this.turrets.length < G.m.turrets) this.turrets.push(this.makeTurret(this.turrets.length));
+    while (this.turrets.length > G.m.turrets) G.scene.remove(this.turrets.pop().g);
     this.placeTurrets(true);
   }
 

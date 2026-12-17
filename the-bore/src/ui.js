@@ -10,6 +10,7 @@ import { questProgress, rewardText } from './quests.js';
 import { EVENTS } from './events.js';
 import { dailyProgress, dailyMod, dailyReward } from './daily.js';
 import { ASC_UPS, ascCost, ascAvailable, essenceFor, ASC_MIN_LAYER } from './ascend.js';
+import { TRIALS, trialById } from './trials.js';
 
 const $ = id => document.getElementById(id);
 export const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.floor(n).toString();
@@ -44,6 +45,7 @@ export class UI {
     const n = S.layer;
     if (isBossLayer(n)) { const W = wardenOf(n); return `<span>${W.name.toUpperCase()}</span> guards layer ${n}. ${W.tip}`; }
     const next = Math.ceil(n / 10) * 10;
+    if (S.trial) { const t = trialById(S.trial.id); const left = this.G.m.timeLimit ? ` · ${fmtTime(Math.max(0, this.G.m.timeLimit - (S.stats.time - S.trial.start)))} left` : ''; return `<span>TRIAL: ${t.name}</span> · ${t.rule}. Reach <span>layer ${S.trial.goal}</span>${left}`; }
     let g = `Break <span>layer ${n}</span>. Warden at layer ${next}`;
     const sg = this.G.shardGain(); if (sg > 0) g += `<br>Depth Reset ready: <span>${sg} shards</span> (Workshop, Deep Core)`;
     const eg = essenceFor(S); if (eg > 0) g += `<br><span>ASCEND</span> ready: ${eg} Void Essence (Workshop, Ascension)`;
@@ -211,6 +213,13 @@ export class UI {
       <div class="d">Seal the Bore and start again from the top. You keep Core shards, perks, relics and discovered fusions. Credits, goods, workshop upgrades and mods reset.<br>
       Shards = ((deepest - 10) / 2)^1.3 + 2 per Warden this run, minus what your starting layer is worth. Reset now for <b style="color:var(--acc)">${gain}</b> shard${gain === 1 ? '' : 's'}.</div>
       <div class="c"><button class="go" data-act="reset" ${gain > 0 ? '' : 'disabled'}>${this.confirmReset ? 'Click again to confirm' : gain > 0 ? 'Depth Reset' : `Reach layer ${PRESTIGE_MIN_LAYER}`}</button></div></div>`;
+    if (S.resets > 0 || S.trial) {
+      html += `<h2 style="font-size:26px;margin:4px 0 6px">TRIALS ${S.trialsDone.length}/${TRIALS.length}</h2><p class="small" style="margin:0 0 8px">A Trial starts a new run under a rule (this also Depth Resets for any shards you've earned). Reach the goal layer to win its reward forever.</p><div class="grid" style="margin-bottom:14px">` + TRIALS.map(t => {
+        const done = S.trialsDone.includes(t.id), on = S.trial && S.trial.id === t.id;
+        const btn = on ? '<span class="small">ACTIVE</span>' : S.trial ? '' : `<button data-act="trial" data-id="${t.id}">${this.confirmTrial === t.id ? 'Click again to start' : done ? 'Replay' : 'Start'}</button>`;
+        return `<div class="up ${done ? 'act' : ''}"><div class="t"><span>${t.name}</span><span class="small">${done ? 'WON' : 'layer ' + t.goal}</span></div><div class="d">${t.rule}<br>Reward: ${t.reward}</div><div class="c">${btn}</div></div>`;
+      }).join('') + '</div>';
+    }
     html += '<div class="grid">' + PERKS.map(p => {
       const l = S.perks[p.id], max = l >= p.max, c = perkCost(p, l);
       const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button data-act="perk" data-id="${p.id}" ${S.shards >= c ? '' : 'disabled'}>Buy</button> <span class="cost ${S.shards >= c ? '' : 'no'}">${c} shard${c === 1 ? '' : 's'}</span>`;
@@ -367,6 +376,7 @@ export class UI {
     }
     if (a === 'perk') { const p = PERKS.find(x => x.id === id); const c = perkCost(p, S.perks[id]); if (S.shards < c || S.perks[id] >= p.max) return G.sfx.deny(); S.shards -= c; S.perks[id]++; G.sfx.buy(); G.onUpgrade(id); }
     if (a === 'qskip') { if (S.stats.time - (S.quest.since || 0) < 600) return G.sfx.deny(); G.skipQuest(); }
+    if (a === 'trial') { if (S.trial) return G.sfx.deny(); if (this.confirmTrial !== id) { this.confirmTrial = id; G.sfx.ui(); } else { this.confirmTrial = null; G.depthReset(id); return; } }
     if (a === 'asc') { const u = ASC_UPS.find(x => x.id === id), l = S.asc.up[id] || 0, c = ascCost(u, l); if (!ascAvailable(S, u) || l >= u.max || S.asc.essence < c) return G.sfx.deny(); S.asc.essence -= c; S.asc.up[id] = l + 1; G.sfx.levelup(); G.refresh(); }
     if (a === 'ascend') { if (!this.confirmAsc) { this.confirmAsc = true; G.sfx.ui(); } else { this.confirmAsc = false; G.ascend(); return; } }
     if (a === 'reset') { if (!this.confirmReset) { this.confirmReset = true; G.sfx.ui(); } else { this.confirmReset = false; G.depthReset(); return; } }
