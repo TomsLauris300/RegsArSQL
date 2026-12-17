@@ -1,6 +1,6 @@
 // The Bore: boot, game context, input, stations, cart rides, power-ups, combo, prestige and the main loop.
 import { TRAILS } from './cosmetics.js';
-import { isTouch, initTouch } from './touch.js';
+import { isTouch, initTouch, goFullscreen } from './touch.js';
 import { expById, expLoot, lootText } from './expeditions.js';
 import { SLUG_LVL } from './player.js';
 import { PASS_TIERS, PASS_XP, PASS_GAIN, passReward, rollPass } from './pass.js';
@@ -160,6 +160,7 @@ function start(hotData) {
 
   G.save = () => { if (G.loadingSave || G.cacheSpinning) return; /* mid-spin: keep the last save */ const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
   G.hitstop = t => { G.hs = Math.max(G.hs, t); };
+  G.buzz = p => { if (G.touch && S.settings.haptics && !G.manual && navigator.vibrate) try { navigator.vibrate(p); } catch (e) { /* unsupported */ } };
   // big moments: a short slow-motion and a field-of-view punch (scaled by the screen shake setting)
   G.slowmo = t => { if (!G.manual) G.slow = Math.max(G.slow || 0, t); };
   G.fovKick = k => { G.fk = Math.max(G.fk || 0, k * (S.settings.shake ?? 1)); };
@@ -255,7 +256,7 @@ function start(hotData) {
   G.onWardenKilled = (n, p) => {
     const firstKill = !S.wardensEver.includes(n);
     S.wardens++; G.journal('warden', n); G.passXp('warden');
-    sfx.warden(); G.shake(1.2); G.hitstop(0.15); G.fx.screenFlash = 0.5; G.slowmo(0.9); G.fovKick(9);
+    sfx.warden(); G.buzz([40, 30, 80]); G.shake(1.2); G.hitstop(0.15); G.fx.screenFlash = 0.5; G.slowmo(0.9); G.fovKick(9);
     if (!S.wardensEver.includes(n)) { S.wardensEver.push(n); S.shards += 1; G.ui.toast(`WARDEN ${n / 10} DESTROYED. First kill: +1 Core shard`); }
     else G.ui.toast('WARDEN DESTROYED');
     G.drops.spawn('relic', 1, 2, p);
@@ -283,7 +284,7 @@ function start(hotData) {
       return `<button class="bcard" data-i="${i}" style="border-color:${R.color}"><span class="k">${i + 1}</span><span class="r" style="color:${R.color}">${R.label}</span><b>${b.name}</b><span class="d">${b.desc(have + 1)}</span><span class="small">${have ? `stack ${have} → ${have + 1} of ${b.max}` : b.max > 1 ? `stacks up to ${b.max}` : 'unique'}</span></button>`;
     }).join('');
     $('boonH').textContent = S.boonFrom ? S.boonFrom + ' · CHOOSE A BOON' : 'WARDEN BOON';
-    $('bBoonRe').textContent = `Reroll [X] (${S.boonRerolls} left)`; $('bBoonRe').disabled = S.boonRerolls <= 0;
+    $('bBoonRe').textContent = `Reroll${G.touch?'':' [X]'} (${S.boonRerolls} left)`; $('bBoonRe').disabled = S.boonRerolls <= 0;
   }
   function openBoon() {
     boonOpen = true; renderBoon(); $('boon').classList.add('on'); G.paused = true; I.fire = false;
@@ -353,7 +354,7 @@ function start(hotData) {
     const t = nextCache(S), n = cacheCount(S);
     if (fresh) { $('cacheH').textContent = t ? CACHE_TIERS[t].name.toUpperCase() : 'NO CACHES LEFT'; $('cacheH').style.color = t ? CACHE_TIERS[t].color : ''; }
     $('cacheN').textContent = (fresh ? '' : t ? `Next: ${CACHE_TIERS[t].name} · ` : 'All caches opened · ') + ['core', 'silver', 'iron'].filter(k => S.caches[k]).map(k => `${CACHE_TIERS[k].name} x${S.caches[k]}`).join(' · ');
-    $('bCacheGo').textContent = t ? `Open [Space]` : 'Close'; $('bCacheGo').disabled = false;
+    $('bCacheGo').textContent = t ? (G.touch ? 'Open' : 'Open [Space]') : 'Close'; $('bCacheGo').disabled = false;
     $('bCacheAll').style.display = n > 1 ? '' : 'none';
     if (fresh) for (let i = 0; i < 3; i++) { const r = $('reel' + i); r.className = 'reel'; r.innerHTML = `<b>?</b>`; }
   }
@@ -548,18 +549,20 @@ function start(hotData) {
   }
   // ---------------------------------------------------------------- settings
   const SET = [
-    ['sens', 'Mouse sensitivity', 0.2, 3, 0.05, v => v.toFixed(2) + 'x'], ['fov', 'Field of view', 55, 100, 1, v => v + '°'],
+    ['sens', 'Look sensitivity', 0.2, 3, 0.05, v => v.toFixed(2) + 'x'], ['fov', 'Field of view', 55, 100, 1, v => v + '°'],
     ['vol', 'Sound volume', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'], ['mus', 'Music volume', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'],
     ['res', 'Render lines (PS1 = 240)', 180, 480, 60, v => v + 'p'], ['shake', 'Screen shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'],
+    ['fps', 'Frame rate cap (30 saves battery)', 30, 60, 30, v => v + ' fps'],
   ];
+  const CHK = [['invY', 'Invert look Y'], ['autofire', 'Touch: auto-fire at blocks'], ['haptics', 'Touch: vibration']];
   G.applySettings = () => {
     const c = S.settings; camera.fov = c.fov; pipeline.lh = c.res; resize(); setVolume(c.vol, c.mus);
   };
   $('settings').innerHTML = SET.map(([k, label, lo, hi, st]) => `<label><span>${label}</span><input type="range" data-set="${k}" min="${lo}" max="${hi}" step="${st}"><em id="set_${k}"></em></label>`).join('')
-    + '<label><span>Invert mouse Y</span><input type="checkbox" data-set="invY"><em></em></label>';
+    + CHK.map(([k, l]) => `<label><span>${l}</span><input type="checkbox" data-set="${k}"><em></em></label>`).join('');
   const syncSettings = () => {
     for (const [k, , , , , f] of SET) { $('settings').querySelector(`[data-set="${k}"]`).value = S.settings[k]; $('set_' + k).textContent = f(S.settings[k]); }
-    $('settings').querySelector('[data-set="invY"]').checked = !!S.settings.invY;
+    for (const [k] of CHK) $('settings').querySelector(`[data-set="${k}"]`).checked = !!S.settings[k];
   };
   $('settings').addEventListener('input', e => {
     const k = e.target.dataset.set; if (!k) return;
@@ -683,6 +686,7 @@ function start(hotData) {
     newGame(); $('bNew').style.display = 'none'; $('bPlay').textContent = 'Start digging';
   });
   $('bPlay').addEventListener('click', () => {
+    if (G.touch) goFullscreen();
     initAudio(); music.on = !S.musicOff; music.start(); setTimeout(() => G.journal('stratum', 1), 25000); G.player.yaw = attractYaw; G.player.pitch = 0; G.started = true; $('start').classList.remove('on'); $('hud').classList.remove('off'); lock();
   });
 
@@ -767,6 +771,7 @@ function start(hotData) {
 
   function frame(now) {
     requestAnimationFrame(frame);
+    if (S.settings.fps <= 30 && !G.manual && now - last < 30) return;   // 30 fps cap: skip every other display frame
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (G.manual) { if (!G.noRender) { pipeline.render(scene, camera); G.ui.update(); } return; }
     pollPad(dt); G.touchSync?.();

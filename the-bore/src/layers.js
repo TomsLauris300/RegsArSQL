@@ -312,7 +312,7 @@ export class Layers {
     if (L.collapsed) return;
     L.collapsed = true;
     const G = this.G;
-    G.sfx.collapse(); G.shake(0.8); G.hitstop(0.08); G.slowmo?.(0.45); G.fovKick?.(6);
+    G.sfx.collapse(); G.buzz?.(25); G.shake(0.8); G.hitstop(0.08); G.slowmo?.(0.45); G.fovKick?.(6);
     let i = 0;
     for (const b of L.blocks.slice()) { const k = b; this.pending.push({ t: 0.25 + (i++) * 0.05, fn: () => this.destroy(k, { quiet: true, collapse: true }) }); }
     if (L.ax) G.onAffixBroken?.(L);

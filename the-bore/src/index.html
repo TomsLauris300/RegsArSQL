@@ -33,7 +33,8 @@ canvas{display:block;width:100vw;height:100vh}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:2px solid rgba(255,217,160,.5);border-radius:50%;transition:width .06s,height .06s}
 #cross.chg{border-color:#ffb020;border-width:3px;transition:none}#cross.chg.full{border-color:#fff;box-shadow:0 0 8px #fff}
 #touch{display:none;position:fixed;inset:0;z-index:3;pointer-events:none}#touch.on{display:block}#touch .tb{pointer-events:auto;position:absolute;width:64px;height:64px;border-radius:50%;border:3px solid #ffb02088;background:#14110dcc;color:#ffd9a0;font:15px VT323,monospace;touch-action:none}#touch .tb.on{background:#ffb02066}#touch .big{right:18px;bottom:18px;width:96px;height:96px;font-size:20px}#touch [data-t=alt]{right:124px;bottom:14px}#touch [data-t=jump]{right:124px;bottom:86px}#touch [data-t=use]{right:34px;bottom:124px}#touch .trow{position:absolute;left:50%;transform:translateX(-50%);top:6px;display:flex;gap:6px}#touch .trow .tb{position:static;width:56px;height:34px;border-radius:8px;font-size:14px}#tStick{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #ffd9a055;display:none}#tStick.on{display:block}#tStick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffd9a066}
-body.touch #hud{zoom:.6}body.touch .ov .card{zoom:.8}@media (min-height:700px){body.touch #hud{zoom:.85}body.touch .ov .card{zoom:1}}
+#rotate{display:none}@media (orientation:portrait){body.touch #rotate{display:flex;position:fixed;inset:0;z-index:50;background:#0a0908;align-items:center;justify-content:center;text-align:center;color:#ffd9a0}body.touch #rotate b{font-size:80px;font-weight:400;display:block;animation:rot 2s infinite}body.touch #rotate p{font-size:30px;margin:8px 0}body.touch #rotate span{color:#a8977c}}@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+body:not(.touch) .tc{display:none!important}body.touch .kb{display:none!important}body.touch .ov{padding:6px}body.touch .card{max-height:calc(100vh - 12px);padding:14px 16px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}body.touch .bcard{width:200px;min-height:150px;padding:14px 10px 10px}body.touch #start h1{margin:0}body.touch #hud{zoom:.6}body.touch .ov .card{zoom:.8}@media (min-height:700px){body.touch #hud{zoom:.85}body.touch .ov .card{zoom:1}}
 #tgt{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:14px;text-align:center;color:#e8d9c0;text-shadow:0 1px 0 #000,0 0 3px #000;pointer-events:none;white-space:nowrap}#tgt b{font-weight:400;color:#fff2d8}#tgt i{display:inline-block;width:46px;height:5px;background:linear-gradient(90deg,#ffb020 var(--p),#3a3226 var(--p));vertical-align:middle;border:1px solid #000}#tgt span{font-size:12px;color:#a8977c}
 #cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:var(--ink)}
 #prompt{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:3px 12px;white-space:nowrap}
@@ -187,13 +188,20 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
     <button class="go" id="bPlay">Start digging</button>
     <button id="bNew" style="display:none">New game</button>
   </div>
-  <div class="keys">
+  <div class="keys tc">
+    <span><b>Left thumb</b> move</span><span><b>Right thumb drag</b> look</span>
+    <span><b>Aim at a block</b> auto-fires</span><span><b>FIRE</b> hold to shoot</span>
+    <span><b>USE</b> at carts and stations</span><span><b>SHOP</b> workshop</span>
+    <span><b>Tap the prompt</b> to use</span><span><b>II</b> pause and settings</span>
+  </div>
+  <p class="small tc">Play in landscape. Balls fly dead straight and bounce at the exact mirror angle. Progress saves on this device.</p>
+  <div class="keys kb">
     <span><b>Mouse</b> look</span><span><b>Hold left click</b> fire balls</span>
     <span><b>WASD</b> move, <b>Shift</b> run</span><span><b>Space</b> jump</span>
     <span><b>E</b> use cart, refinery, exchange</span><span><b>Tab</b> workshop</span>
     <span><b>Q</b> swap the mod in slot B</span><span><b>T</b> talents</span><span><b>F</b> Barrage, <b>R</b> Shockwave</span><span><b>M</b> mute, <b>N</b> music, <b>Esc</b> pause</span>
   </div>
-  <p class="small">Balls fly dead straight and bounce at the exact mirror angle. Bank shots off walls hit harder.<br>Keyboard and mouse, or a controller (RT fire, X use, Y workshop, LB/RB abilities). Your progress saves in this browser.</p>
+  <p class="small kb">Balls fly dead straight and bounce at the exact mirror angle. Bank shots off walls hit harder.<br>Keyboard and mouse, or a controller (RT fire, X use, Y workshop, LB/RB abilities). Your progress saves in this browser.</p>
 </div></div>
 
 <div class="ov" id="boon"><div class="card p" style="width:min(860px,100%);text-align:center">
@@ -204,7 +212,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
 <div class="ov" id="cache"><div class="card p" style="width:min(640px,100%);text-align:center">
   <h2 id="cacheH">CORE CACHE</h2><p class="sub" id="cacheN"></p>
   <div class="reels"><div class="reel" id="reel0"></div><div class="reel" id="reel1"></div><div class="reel" id="reel2"></div></div>
-  <div style="display:flex;gap:8px;justify-content:center;margin-top:14px"><button class="go" id="bCacheGo">Open [Space]</button><button id="bCacheAll">Open all [A]</button><button id="bCacheX">Later [Esc]</button></div>
+  <div style="display:flex;gap:8px;justify-content:center;margin-top:14px"><button class="go" id="bCacheGo">Open<span class="kb"> [Space]</span></button><button id="bCacheAll">Open all<span class="kb"> [A]</span></button><button id="bCacheX">Later<span class="kb"> [Esc]</span></button></div>
 </div></div>
 <div class="ov" id="report"><div class="card p" style="width:min(560px,100%)">
   <h2 id="repTitle">RUN REPORT</h2>
@@ -213,12 +221,12 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
 </div></div>
 <div class="ov" id="pause"><div class="card p" style="text-align:center;width:min(520px,100%)">
   <h2>PAUSED</h2>
-  <p class="sub">Click resume to keep digging.</p>
+  <p class="sub kb">Click resume to keep digging.</p>
   <button class="go" id="bResume">Resume</button>
   <div id="settings"></div>
   <div style="display:flex;gap:8px;justify-content:center;margin:8px 0"><button id="bExport">Copy save code</button><button id="bImport">Load save code</button></div>
   <textarea id="saveCode" style="display:none;width:100%;height:70px;font:11px monospace;background:#0e0c0a;color:#e8d9c0;border:2px solid var(--line)" placeholder="Paste a BORE1: save code here, then press Load save code again"></textarea>
-  <div class="keys" style="text-align:left">
+  <div class="keys kb" style="text-align:left">
     <span><b>E</b> use station</span><span><b>Tab</b> workshop</span><span><b>Q</b> cycle slot B</span><span><b>F</b> Barrage</span><span><b>R</b> Shockwave</span><span><b>M</b> mute</span><span><b>N</b> music</span>
   </div>
 </div></div>

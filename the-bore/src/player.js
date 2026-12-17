@@ -84,7 +84,8 @@ export class Player {
     else if (I.alt && G.S.level < SLUG_LVL && !G.menuOpen && !this.slugHint) { this.slugHint = true; G.ui.toast(`Charge shot unlocks at level ${SLUG_LVL}`); }
     if (!I.alt) this.slugHint = false;
     this.orb.scale.setScalar(1 + 1.6 * (this.charge || 0));
-    if (I.fire && !G.menuOpen && this.cool <= 0 && !(this.charge > 0)) this.fire();
+    const auto = G.touch && G.S.settings.autofire && G.aimBlock && this.pos.z < 0.5;   // touch: fire while the crosshair is on a block
+    if ((I.fire || auto) && !G.menuOpen && this.cool <= 0 && !(this.charge > 0)) this.fire();
     // firing from camp rarely reaches the wall: tell new players once
     if (I.fire && this.pos.z > 0.5 && !G.menuOpen) { this.campFire = (this.campFire || 0) + dt; if (this.campFire > 2.5 && !G.S.stats.campHint) { G.S.stats.campHint = true; G.ui.toast('The wall is far from camp: ride the CART [E] down the tunnel to dig'); } } else this.campFire = 0;
     this.cdF = Math.max(0, (this.cdF || 0) - dt); this.cdR = Math.max(0, (this.cdR || 0) - dt);
@@ -178,7 +179,7 @@ export class Player {
     if (b) { b.r *= 1 + 0.9 * c; b.m.scale.setScalar(b.r); b.slug = true; }
     S.stats.shots++; S.stats.slugs = (S.stats.slugs || 0) + 1;
     this.recoil = 1.5 + 1.5 * c; this.cool = Math.max(this.cool, M.fireInterval); this.muzzleT = 0.08;
-    G.shake(0.15 + 0.35 * c); G.sfx.slug(c); if (full) G.fovKick(3); if (full) G.fx.screenFlash = Math.max(G.fx.screenFlash, 0.12);
+    G.shake(0.15 + 0.35 * c); G.sfx.slug(c); G.buzz?.(full ? 30 : 12); if (full) G.fovKick(3); if (full) G.fx.screenFlash = Math.max(G.fx.screenFlash, 0.12);
   }
 
   // ---- active abilities: F Barrage (level 5), R Shockwave (level 15)

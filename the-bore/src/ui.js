@@ -35,16 +35,24 @@ export class UI {
     $('shopBody').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
     $('shopBody').addEventListener('change', e => { const c = e.target.closest('input[data-act]'); if (c) this.act(c.dataset.act, c.dataset.id); });
   }
+  // On touch devices, keyboard hints name the on-screen buttons instead
+  tt(s) {
+    if (!this.G.touch || typeof s !== 'string') return s;
+    return s.replace(/\[E\]/g, '[USE]').replace(/\[Tab\]/g, '[SHOP]').replace(/\[C\]/g, '[CACHE]').replace(/press C\b/gi, 'tap CACHE')
+      .replace(/Press T\b/g, 'Tap SHOP > Talents').replace(/\[T\]/g, '[SHOP > Talents]').replace(/Hold <span>left click<\/span> to fire/g, 'Aim at the wall: <span>auto-fire</span> shoots for you')
+      .replace(/hold right mouse \(LT\)/gi, 'hold CHARGE').replace(/Hold right mouse \(LT\)/g, 'Hold CHARGE').replace(/Press F \(LB\)/g, 'Tap F').replace(/Press R \(RB\)/g, 'Tap R').replace(/press E\b/gi, 'tap USE');
+  }
   set(id, v, prop = 'textContent') { if (this.cache[id + prop] === v) return; this.cache[id + prop] = v; $(id)[prop] = v; }
   show(id, on) { const k = id + 'disp'; if (this.cache[k] === on) return; this.cache[k] = on; $(id).style.display = on ? '' : 'none'; }
 
   banner(title, sub, color) {
     if (this.G.manual) return;
     const el = $('banner'); $('banT').textContent = title; $('banS').textContent = sub; $('banT').style.color = color || '';
+    $('banS').textContent = this.tt(sub);
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   }
   toast(text) {
-    const box = $('toasts'); const d = document.createElement('div'); d.className = 'toast p'; d.textContent = text; box.appendChild(d);
+    const box = $('toasts'); const d = document.createElement('div'); d.className = 'toast p'; d.textContent = this.tt(text); box.appendChild(d);
     while (box.children.length > 2) box.firstChild.remove();
     setTimeout(() => d.remove(), 2800);
   }
@@ -108,7 +116,7 @@ export class UI {
     const C = S.carryC; this.set('cScrap', fmt(C.scrap)); this.set('cOre', fmt(C.ore)); this.set('cCrys', fmt(C.crystal)); this.set('cGold', fmt(C.gold));
     const q = S.queue.ore + S.queue.crystal + S.queue.gold;
     this.set('ware', `${fmt(S.ware.scrap)} scrap · ${fmt(S.ware.bar)} bar · ${fmt(S.ware.lens)} lens · ${fmt(S.ware.ingot)} ingot${q >= 1 ? ` · ${fmt(q)} refining` : ''}`);
-    this.set('goal', this.goal(), 'innerHTML');
+    this.set('goal', this.tt(this.goal()), 'innerHTML');
     this.tags();
     const rec = G.balls.recipe();
     for (let i = 0; i < 3; i++) {
@@ -131,7 +139,7 @@ export class UI {
     if (pw.laser > 0) act.push(`LASER SIGHT ${pw.laser.toFixed(0)}s`); if (pw.gold > 0) act.push(`GOLD FEVER ${pw.gold.toFixed(0)}s`);
     this.show('power', act.length > 0); this.set('power', act.join(' · '));
     const pr = G.input.fire && G.player.pos.z < 0 ? '' : G.player.prompt;  // don't cover the wall while shooting
-    this.show('prompt', !!pr); if (pr) this.set('prompt', pr, 'innerHTML');
+    this.show('prompt', !!pr); if (pr) this.set('prompt', this.tt(pr), 'innerHTML');
     // target readout: what the crosshair is on (name, HP; a one-line explainer while the type is new)
     this.tgtT = (this.tgtT || 0) - 1;
     if (this.tgtT <= 0) {
@@ -146,6 +154,7 @@ export class UI {
           txt = `<b>${nm}</b> <i style="--p:${pct}%"></i> ${pct}%${fresh && BLOCK_INFO[blk.type] ? `<br><span>${BLOCK_INFO[blk.type]}</span>` : ''}`;
         }
       }
+      G.aimBlock = !!txt;
       if (this.cache.tgt !== txt) { this.cache.tgt = txt; $('tgt').innerHTML = txt; $('tgt').style.display = txt ? '' : 'none'; }
     }
     // crosshair opens with the real spread cone
@@ -272,7 +281,7 @@ export class UI {
     this.mode = mode; const tabs = this.tabs();
     if (!tabs.includes(this.tab)) this.tab = tabs[0];
     this.set('shopTitle', mode === 'exchange' ? 'EXCHANGE' : mode === 'lab' ? 'RESEARCH LAB' : 'WORKSHOP');
-    this.set('bClose', mode === 'workshop' ? 'Close (Tab)' : 'Close (E)');
+    this.set('bClose', this.G.touch ? 'Close' : mode === 'workshop' ? 'Close (Tab)' : 'Close (E)');
     this.renderShop();
   }
 

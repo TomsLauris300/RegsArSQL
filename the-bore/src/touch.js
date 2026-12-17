@@ -4,6 +4,15 @@ export function isTouch() {
   return (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
 }
 
+// Go fullscreen and lock to landscape (must run inside a tap). Silently does nothing where unsupported.
+export function goFullscreen() {
+  const d = document.documentElement;
+  try {
+    const p = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen?.();
+    Promise.resolve(p).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  } catch (e) { /* unsupported */ }
+}
+
 export function initTouch(G, I, api) {
   G.touch = true; G.dragLook = true; document.body.classList.add('touch');
   const root = document.createElement('div'); root.id = 'touch';
@@ -12,6 +21,10 @@ export function initTouch(G, I, api) {
     <button data-t="use" class="tb">USE</button><button data-t="jump" class="tb">JUMP</button>
     <div class="trow"><button data-t="shop" class="tb sm">SHOP</button><button data-t="cache" class="tb sm">CACHE</button><button data-t="bar" class="tb sm">F</button><button data-t="shock" class="tb sm">R</button><button data-t="pause" class="tb sm">II</button></div>`;
   document.body.appendChild(root);
+  const rot = document.createElement('div'); rot.id = 'rotate'; rot.innerHTML = '<div><b>↻</b><p>Turn your phone sideways</p><span>The Bore plays in landscape</span></div>'; document.body.appendChild(rot);
+  // the interaction prompt doubles as a button
+  const pr = document.getElementById('prompt');
+  if (pr) { pr.style.pointerEvents = 'auto'; pr.addEventListener('touchstart', e => { e.preventDefault(); if (!G.menuOpen) G.player.target?.use(); }, { passive: false }); }
   const stick = root.querySelector('#tStick'), knob = stick.querySelector('i');
   let stickId = null, sx = 0, sy = 0; const look = new Map();
   const R = 60;
@@ -65,5 +78,18 @@ export function initTouch(G, I, api) {
   };
   canvas.addEventListener('touchend', end); canvas.addEventListener('touchcancel', end);
   // hide the overlay while menus are up
-  G.touchSync = () => { const on = G.started && !G.menuOpen && !(G.boonOpen && G.boonOpen()) && !(G.cacheOpen && G.cacheOpen()); if (root.classList.contains('on') !== on) root.classList.toggle('on', on); };
+  const btn = t => root.querySelector(`[data-t="${t}"]`), st = {};
+  const put = (t, show, label) => { const k = t + show + label; if (st[t] === k) return; st[t] = k; const b = btn(t); b.style.display = show ? '' : 'none'; b.textContent = label; };
+  G.touchSync = () => {
+    const on = G.started && !G.menuOpen && !(G.boonOpen && G.boonOpen()) && !(G.cacheOpen && G.cacheOpen());
+    if (root.classList.contains('on') !== on) root.classList.toggle('on', on);
+    if (!on) return;
+    const S = G.S, P = G.player, cn = (S.caches.iron || 0) + (S.caches.silver || 0) + (S.caches.core || 0);
+    put('bar', S.level >= 5, P.cdF > 0 ? Math.ceil(P.cdF) + 's' : 'BARRAGE');
+    put('shock', S.level >= 15, P.cdR > 0 ? Math.ceil(P.cdR) + 's' : 'SHOCK');
+    put('cache', cn > 0, `CACHE ${cn}`);
+    put('alt', S.level >= 8, 'CHARGE');
+    put('use', !!P.target, 'USE');
+    put('fire', true, S.settings.autofire ? 'FIRE·A' : 'FIRE');
+  };
 }
