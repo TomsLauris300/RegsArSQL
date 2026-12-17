@@ -187,6 +187,8 @@ function start(hotData) {
     if (G.layers.front()?.rich) setTimeout(() => { if (S.layer === ln) G.ui.toast('RICH VEIN AHEAD: ore, crystal and gold'); }, 1200);
     const fx = G.layers.front()?.ax; if (fx) setTimeout(() => { if (S.layer === ln) G.ui.toast(`ELITE WALL: ${fx.name.toUpperCase()} (${fx.desc})`); }, 1200);
     if (S.layer % 10 === 1) G.journal('stratum', S.layer);
+    if (S.layer % 10 === 0) { const W = CFG.wardenOf(S.layer); setTimeout(() => G.ui.banner(W.name.toUpperCase(), W.tip, '#ff5a3a'), 900); }
+    else if (S.layer % 10 === 1 && S.layer > 1) setTimeout(() => G.ui.banner(st.name.toUpperCase(), `Stratum ${Math.floor((S.layer - 1) / 10) + 1} · layers ${S.layer}-${S.layer + 9}`, '#' + new THREE.Color(st.lamp).getHexString()), 900);
     G.ui.toast(S.layer % 10 === 1 && S.layer > 1 ? `NEW STRATUM: ${st.name.toUpperCase()}` : S.layer % 10 === 0 ? `LAYER ${n} BROKEN. THE ${CFG.wardenOf(n + 1).name.toUpperCase()} STIRS AHEAD` : `LAYER ${n} BROKEN`);
     G.save();
   };

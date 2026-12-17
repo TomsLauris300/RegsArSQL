@@ -34,6 +34,11 @@ export class UI {
   set(id, v, prop = 'textContent') { if (this.cache[id + prop] === v) return; this.cache[id + prop] = v; $(id)[prop] = v; }
   show(id, on) { const k = id + 'disp'; if (this.cache[k] === on) return; this.cache[k] = on; $(id).style.display = on ? '' : 'none'; }
 
+  banner(title, sub, color) {
+    if (this.G.manual) return;
+    const el = $('banner'); $('banT').textContent = title; $('banS').textContent = sub; $('banT').style.color = color || '';
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  }
   toast(text) {
     const box = $('toasts'); const d = document.createElement('div'); d.className = 'toast p'; d.textContent = text; box.appendChild(d);
     while (box.children.length > 2) box.firstChild.remove();
