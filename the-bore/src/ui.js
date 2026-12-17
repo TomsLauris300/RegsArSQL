@@ -40,7 +40,7 @@ export class UI {
     if (!this.G.touch || typeof s !== 'string') return s;
     return s.replace(/Press <span>\[T\]<\/span>/g, 'Tap the <span>XP bar</span>').replace(/\[E\]/g, '[USE]').replace(/\[Tab\]/g, '[SHOP]').replace(/\[C\]/g, '[CACHE]').replace(/press C\b/gi, 'tap CACHE')
       .replace(/Press T\b/g, 'Tap the XP bar').replace(/\[T\]/g, '[tap XP bar]').replace(/Hold <span>left click<\/span> to fire/g, 'Aim at the wall: <span>auto-fire</span> shoots for you')
-      .replace(/hold right mouse \(LT\)/gi, 'hold CHARGE').replace(/hold right mouse/gi, 'hold CHARGE').replace(/Hold right mouse \(LT\)/g, 'Hold CHARGE').replace(/Press F \(LB\)/g, 'Tap F').replace(/Press R \(RB\)/g, 'Tap R').replace(/press E\b/gi, 'tap USE');
+      .replace(/hold right mouse \(LT\)/gi, 'hold CHARGE').replace(/hold right mouse/gi, 'hold CHARGE').replace(/Hold right mouse \(LT\)/g, 'Hold CHARGE').replace(/Press F \(LB\)/g, 'Tap BARRAGE').replace(/Press R \(RB\)/g, 'Tap SHOCK').replace(/press E\b/gi, 'tap USE');
   }
   set(id, v, prop = 'textContent') { if (this.cache[id + prop] === v) return; this.cache[id + prop] = v; $(id)[prop] = v; }
   show(id, on) { const k = id + 'disp'; if (this.cache[k] === on) return; this.cache[k] = on; $(id).style.display = on ? '' : 'none'; }
@@ -115,6 +115,7 @@ export class UI {
     if (this.cache.full !== full) { this.cache.full = full; $('sack').parentElement.classList.toggle('full', full); }
     const C = S.carryC; this.set('cScrap', fmt(C.scrap)); this.set('cOre', fmt(C.ore)); this.set('cCrys', fmt(C.crystal)); this.set('cGold', fmt(C.gold));
     const q = S.queue.ore + S.queue.crystal + S.queue.gold;
+    if (G.touch) { const has = S.ware.scrap + S.ware.bar + S.ware.lens + S.ware.ingot + q >= 1; if (this.cache.wareOn !== has) { this.cache.wareOn = has; $('ware').parentElement.style.display = has ? '' : 'none'; } }
     this.set('ware', `${fmt(S.ware.scrap)} scrap · ${fmt(S.ware.bar)} bar · ${fmt(S.ware.lens)} lens · ${fmt(S.ware.ingot)} ingot${q >= 1 ? ` · ${fmt(q)} refining` : ''}`);
     this.set('goal', this.tt(this.goal()), 'innerHTML');
     this.tags();
@@ -138,7 +139,7 @@ export class UI {
     if (pw.rapid > 0) act.push(`RAPID ${Math.ceil(pw.rapid)}s`); if (pw.vacuum > 0) act.push('VACUUM');
     if (pw.laser > 0) act.push(`LASER SIGHT ${Math.ceil(pw.laser)}s`); if (pw.gold > 0) act.push(`GOLD FEVER ${Math.ceil(pw.gold)}s`);
     this.show('power', act.length > 0); this.set('power', act.join(' · '));
-    const pr = G.input.fire && G.player.pos.z < 0 ? '' : G.player.prompt;  // don't cover the wall while shooting
+    const pr = (G.input.fire || (G.touch && G.aimBlock && G.S.settings.autofire)) && G.player.pos.z < 0 ? '' : G.player.prompt;  // don't cover the wall while shooting
     this.show('prompt', !!pr); if (pr) this.set('prompt', this.tt(pr), 'innerHTML');
     // target readout: what the crosshair is on (name, HP; a one-line explainer while the type is new)
     this.tgtT = (this.tgtT || 0) - 1;
@@ -362,7 +363,7 @@ export class UI {
       <span style="color:#9aff9a">KEEP:</span> Core shards and perks, relics, research, companions, caches, fusions, trails, achievements.<br>
       <span style="color:#ff8a6a">LOSE:</span> credits, goods, workshop upgrades, mods, level and talents, Warden boons.<br>
       Reset now for <b style="color:var(--acc)">${gain}</b> shard${gain === 1 ? '' : 's'}${gain > 0 ? ` (${this.shardPreview(gain)})` : ''}. <span class="small">Shards = ((deepest - 10) / 2)^1.3 + 2 per Warden this run.</span></div>
-      <div class="c"><button class="go" data-act="reset" ${gain > 0 ? '' : 'disabled'}>${this.confirmReset ? 'Click again to confirm' : gain > 0 ? 'Depth Reset' : `Reach layer ${PRESTIGE_MIN_LAYER}`}</button></div></div>`;
+      <div class="c"><button class="go" data-act="reset" ${gain > 0 ? '' : 'disabled'}>${this.confirmReset ? (this.G.touch ? 'Tap' : 'Click') + ' again to confirm' : gain > 0 ? 'Depth Reset' : `Reach layer ${PRESTIGE_MIN_LAYER}`}</button></div></div>`;
     if (S.resets >= PRESSURE_UNLOCK) {
       const nx = S.pressureNext, b = pressureBonus(nx), cur = pressureBonus(S.pressure);
       html += `<h2 style="font-size:26px;margin:4px 0 6px">PRESSURE <span class="small">next run: +${Math.round(b * 100)}% shards${cur ? ` · this run: +${Math.round(cur * 100)}%` : ''}</span></h2><p class="small" style="margin:0 0 8px">Make your next run harder to earn more Core shards from it. Applies from the next Depth Reset (not during Trials).</p><div class="grid" style="margin-bottom:14px">` + PRESSURES.map(p => {
@@ -373,7 +374,7 @@ export class UI {
     if (S.resets > 0 || S.trial) {
       html += `<h2 style="font-size:26px;margin:4px 0 6px">TRIALS ${S.trialsDone.length}/${TRIALS.length}</h2><p class="small" style="margin:0 0 8px">A Trial starts a new run under a rule (this also Depth Resets for any shards you've earned). Reach the goal layer to win its reward forever.</p><div class="grid" style="margin-bottom:14px">` + TRIALS.map(t => {
         const done = S.trialsDone.includes(t.id), on = S.trial && S.trial.id === t.id;
-        const btn = on ? '<span class="small">ACTIVE</span>' : S.trial ? '' : `<button data-act="trial" data-id="${t.id}">${this.confirmTrial === t.id ? 'Click again to start' : done ? 'Replay' : 'Start'}</button>`;
+        const btn = on ? '<span class="small">ACTIVE</span>' : S.trial ? '' : `<button data-act="trial" data-id="${t.id}">${this.confirmTrial === t.id ? (this.G.touch ? 'Tap' : 'Click') + ' again to start' : done ? 'Replay' : 'Start'}</button>`;
         return `<div class="up ${done ? 'act' : ''}"><div class="t"><span>${t.name}</span><span class="small">${done ? 'WON' : 'layer ' + t.goal}</span></div><div class="d">${t.rule}<br>Reward: ${t.reward}</div><div class="c">${btn}</div></div>`;
       }).join('') + '</div>';
     }
@@ -472,7 +473,7 @@ export class UI {
     let html = `<div class="up" style="margin-bottom:10px;border-color:#b98aff"><div class="t"><span style="color:#d6b8ff">ASCENSION ${A.n ? '· ' + A.n + ' done' : ''}</span><span class="small">${A.essence} Void Essence</span></div>
       <div class="d">Do ${2} Depth Resets, then break layer ${ASC_MIN_LAYER} in one run, and reforge the Bore.${ascResetsLeft(S) ? ` <b style="color:var(--acc)">${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''} needed.</b>` : ''} Ascending wipes Core shards and perks on top of a Depth Reset. Research, companions, relics, milestones and orders stay.<br>
       Essence = 5 x ((deepest - 50) / 10)^1.5 + sqrt(shards earned since your last Ascension) / 2. Deepest this run: layer ${S.maxLayer}. Ascend now for <b style="color:#d6b8ff">${gain}</b>.</div>
-      <div class="c"><button class="go" data-act="ascend" ${gain > 0 ? '' : 'disabled'}>${this.confirmAsc ? 'Click again: this wipes shards and perks' : gain > 0 ? 'Ascend' : ascResetsLeft(S) ? `${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''}` : `Reach layer ${ASC_MIN_LAYER}`}</button></div></div>`;
+      <div class="c"><button class="go" data-act="ascend" ${gain > 0 ? '' : 'disabled'}>${this.confirmAsc ? (this.G.touch ? 'Tap' : 'Click') + ' again: this wipes shards and perks' : gain > 0 ? 'Ascend' : ascResetsLeft(S) ? `${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''}` : `Reach layer ${ASC_MIN_LAYER}`}</button></div></div>`;
     const W = 205, H = 84, SX = 112, SY = 100;
     const w = 6 * SX + W, h = 4 * SY + H + 4;
     const lines = ASC_UPS.flatMap(u => u.req.map(q => { const a = ASC_UPS.find(x => x.id === q); const on = (A.up[q] || 0) > 0; return `<line x1="${a.x * SX + W / 2}" y1="${a.y * SY + H}" x2="${u.x * SX + W / 2}" y2="${u.y * SY}" stroke="${on ? '#b98aff' : '#3a3048'}" stroke-width="3"/>`; })).join('');

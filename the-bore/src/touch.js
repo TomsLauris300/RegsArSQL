@@ -22,17 +22,6 @@ export function initTouch(G, I, api) {
     <div class="trow"><button data-t="shop" class="tb sm">SHOP</button><button data-t="cache" class="tb sm">CACHE</button><button data-t="bar" class="tb sm">F</button><button data-t="shock" class="tb sm">R</button><button data-t="pause" class="tb sm">II</button></div>`;
   document.body.appendChild(root);
   const rot = document.createElement('div'); rot.id = 'rotate'; rot.innerHTML = '<div><b>↻</b><p>Turn your phone sideways</p><span>The Bore plays in landscape</span></div>'; document.body.appendChild(rot);
-  // the interaction prompt doubles as a button
-  const pr = document.getElementById('prompt');
-  if (pr) { pr.style.pointerEvents = 'auto'; pr.addEventListener('touchstart', e => { e.preventDefault(); if (!G.menuOpen) G.player.target?.use(); }, { passive: false }); }
-  // the XP bar opens Talents (there is no T key on a phone)
-  const xp = document.getElementById('xp');
-  if (xp) xp.addEventListener('touchstart', e => { e.preventDefault(); if (!G.menuOpen && G.started) { G.ui.tab = 'Talents'; api.openShop('workshop'); } }, { passive: false });
-  // tap a mod slot: slot B cycles mods (Q), the others open the Ball Lab
-  for (const id of ['slotA', 'slotB', 'slotC']) {
-    const el = document.getElementById(id); if (!el) continue; el.style.pointerEvents = 'auto';
-    el.addEventListener('touchstart', e => { e.preventDefault(); if (G.menuOpen || !G.started) return; if (id === 'slotB' && api.cycleSlotB) api.cycleSlotB(); else { G.ui.tab = 'Ball Lab'; api.openShop('workshop'); } }, { passive: false });
-  }
   const stick = root.querySelector('#tStick'), knob = stick.querySelector('i');
   let stickId = null, sx = 0, sy = 0; const look = new Map();
   const R = 60;
@@ -59,39 +48,61 @@ export function initTouch(G, I, api) {
   const hM = hint('tHintM', '<b>MOVE</b><br>drag here', 'left:8%;bottom:22%'), hL = hint('tHintL', '<b>LOOK</b><br>drag anywhere here', 'right:24%;top:30%');
   const teach = bit => { G.S.stats.touchTaught = taught() | bit; (bit === 1 ? hM : hL).style.opacity = 0; };
   if (taught() & 1) hM.style.display = 'none'; if (taught() & 2) hL.style.display = 'none';
-  const canvas = G.renderer.domElement;
-  canvas.addEventListener('touchstart', e => {
+  // Gestures. Every finger that lands on the canvas or on a tappable HUD element (the prompt, the
+  // XP bar, the mod slots) becomes the stick (left 40%) or a look-drag. A tappable element only
+  // acts if that finger lifts again without having moved: resting or dragging a thumb never fires it.
+  const LOOK = 2.8, TAP_PX = 12;
+  const taps = {
+    prompt: () => G.player.target?.use(),
+    xp: () => { G.ui.tab = 'Talents'; api.openShop('workshop'); },
+    slotA: () => { G.ui.tab = 'Ball Lab'; api.openShop('workshop'); },
+    slotB: () => api.cycleSlotB?.(),
+    slotC: () => { G.ui.tab = 'Ball Lab'; api.openShop('workshop'); },
+  };
+  const start = e => {
     e.preventDefault();
+    const tapFn = taps[e.currentTarget.id];
     for (const t of e.changedTouches) {
+      const tap = tapFn ? { fn: tapFn, x: t.clientX, y: t.clientY } : null;
       if (t.clientX < innerWidth * 0.4 && stickId === null) {
-        stickId = t.identifier; sx = t.clientX; sy = t.clientY;
+        stickId = t.identifier; sx = t.clientX; sy = t.clientY; stickTap = tap;
         stick.style.left = sx - R + 'px'; stick.style.top = sy - R + 'px'; stick.classList.add('on'); if (!(taught() & 1)) teach(1);
-      } else look.set(t.identifier, { x: t.clientX, y: t.clientY });
+      } else look.set(t.identifier, { x: t.clientX, y: t.clientY, tap });
     }
-  }, { passive: false });
-  canvas.addEventListener('touchmove', e => {
-    e.preventDefault();
+  };
+  const canvas = G.renderer.domElement;
+  canvas.addEventListener('touchstart', start, { passive: false });
+  for (const id in taps) { const el = document.getElementById(id); if (el) { el.style.pointerEvents = 'auto'; el.addEventListener('touchstart', start, { passive: false }); } }
+  let stickTap = null;
+  const moved = (tap, t) => tap && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) > TAP_PX;
+  addEventListener('touchmove', e => {
+    let mine = false;
     for (const t of e.changedTouches) {
       if (t.identifier === stickId) {
+        mine = true; if (moved(stickTap, t)) stickTap = null;
         let dx = t.clientX - sx, dy = t.clientY - sy; const d = Math.hypot(dx, dy);
         if (d > R) { dx *= R / d; dy *= R / d; }
         knob.style.transform = `translate(${dx}px,${dy}px)`;
         I.ax = G.menuOpen ? 0 : dx / R; I.az = G.menuOpen ? 0 : dy / R;
       } else if (look.has(t.identifier)) {
-        const p = look.get(t.identifier);
-        if (!G.menuOpen) { I.dx += (t.clientX - p.x) * 1.6; I.dy += (t.clientY - p.y) * 1.6; if (!(taught() & 2) && Math.abs(t.clientX - p.x) > 2) teach(2); }
+        mine = true; const p = look.get(t.identifier); if (moved(p.tap, t)) p.tap = null;
+        const k = LOOK;   // the sensitivity setting scales this again in player.js
+        if (!G.menuOpen) { I.dx += (t.clientX - p.x) * k; I.dy += (t.clientY - p.y) * k; if (!(taught() & 2) && Math.abs(t.clientX - p.x) > 2) teach(2); }
         p.x = t.clientX; p.y = t.clientY;
       }
     }
+    if (mine) e.preventDefault();
   }, { passive: false });
   const end = e => {
     for (const t of e.changedTouches) {
-      if (t.identifier === stickId) { stickId = null; I.ax = I.az = 0; knob.style.transform = ''; stick.classList.remove('on'); }
-      look.delete(t.identifier);
+      let tap = null;
+      if (t.identifier === stickId) { tap = stickTap; stickId = null; stickTap = null; I.ax = I.az = 0; knob.style.transform = ''; stick.classList.remove('on'); }
+      else if (look.has(t.identifier)) { tap = look.get(t.identifier).tap; look.delete(t.identifier); }
+      if (tap && e.type === 'touchend' && !moved(tap, t) && !G.menuOpen && G.started) tap.fn();
     }
   };
-  G.touchReset = () => { stickId = null; look.clear(); I.ax = I.az = 0; I.fire = false; I.alt = false; knob.style.transform = ''; stick.classList.remove('on'); root.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on')); };
-  canvas.addEventListener('touchend', end); canvas.addEventListener('touchcancel', end);
+  G.touchReset = () => { stickId = null; stickTap = null; look.clear(); I.ax = I.az = 0; I.fire = false; I.alt = false; knob.style.transform = ''; stick.classList.remove('on'); root.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on')); };
+  addEventListener('touchend', end); addEventListener('touchcancel', end);
   // hide the overlay while menus are up
   const btn = t => root.querySelector(`[data-t="${t}"]`), st = {};
   const put = (t, show, label) => { const k = t + show + label; if (st[t] === k) return; st[t] = k; const b = btn(t); b.style.display = show ? '' : 'none'; b.textContent = label; };
@@ -105,6 +116,6 @@ export function initTouch(G, I, api) {
     put('cache', cn > 0, `CACHE ${cn}`);
     put('alt', S.level >= 8, 'CHARGE');
     put('use', !!P.target, 'USE');
-    put('fire', true, S.settings.autofire ? 'FIRE·A' : 'FIRE');
+    put('fire', true, 'FIRE'); btn('fire').classList.toggle('auto', !!S.settings.autofire);
   };
 }

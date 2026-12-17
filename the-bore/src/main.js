@@ -512,7 +512,7 @@ function start(hotData) {
     sfx.cart();
     fade(() => {
       if (toFront) { G.player.pos.set(1.6, 0, G.frontCart.position.z - 1.4); G.player.yaw = 0; }
-      else { G.player.pos.set(1.8, 0, 4.6); G.player.yaw = Math.PI; }
+      else { G.player.pos.set(1.8, 0, 4.6); const r = G.world.stations.refinery; G.player.yaw = S.carryN > 0 && r ? Math.atan2(-(r.x - 1.8), -(r.z - 4.6)) : Math.PI; }   // face the refinery when the sack has loot
       G.player.pitch = 0;
     });
   }
