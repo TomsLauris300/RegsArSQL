@@ -19,6 +19,7 @@ export function freshState() {
     trend: { scrap: 0, bar: 0, lens: 0, ingot: 0 },
     up, mods, perks,
     recipe: ['bounce', null, null],
+    chips: {}, chipOff: {}, unl: {}, unlNew: {},   // control chips (autopilot.js), progressive unlocks (unlocks.js)
     slotC: false,
     layer: 1,          // current front layer
     maxLayer: 1,       // deepest this run

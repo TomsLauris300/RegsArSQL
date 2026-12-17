@@ -38,3 +38,15 @@ export function checkUnlocks(S) {
 }
 export function seen(S, id) { if (S.unlNew && S.unlNew[id]) { delete S.unlNew[id]; return true; } return false; }
 export function isNew(S, id) { return !!(S.unlNew && S.unlNew[id]); }
+
+// Upgrades inside a tab also arrive a few at a time, so the first Workshop visit shows three cards, not ten.
+const UP_GATE = {
+  speed: S => q(S) >= 3 || S.deepest >= 2, acc: S => q(S) >= 3 || S.deepest >= 2,
+  crit: S => S.deepest >= 3, critd: S => S.deepest >= 4 || (S.up.crit || 0) >= 3,
+  stab: S => S.deepest >= 4, multi: S => S.deepest >= 5, slug: S => S.deepest >= 7,
+  mom: S => S.deepest >= 5, rico: S => S.deepest >= 4, overpen: S => S.deepest >= 7, impact: S => S.deepest >= 9,
+  luck: S => S.deepest >= 7, power: S => S.deepest >= 9,
+  dspeed: S => (S.up.drone || 0) > 0, trate: S => (S.up.turret || 0) > 0, tdmg: S => (S.up.turret || 0) > 0,
+  turret: S => S.deepest >= 11 || q(S) >= 23, autosell: S => S.deepest >= 12, yield: S => S.deepest >= 9,
+};
+export function upgradeOpen(S, id) { const g = UP_GATE[id]; return !g || vet(S) || (S.up[id] || 0) > 0 || g(S); }

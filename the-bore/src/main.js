@@ -17,6 +17,7 @@ import { Layers } from './layers.js';
 import { FX } from './fx.js';
 import { Balls } from './balls.js';
 import { Drops } from './drops.js';
+import { Juice } from './juice.js';
 import { UI, fmt, fmtTime } from './ui.js';
 import { Player } from './player.js';
 import { Automation } from './automation.js';
@@ -39,6 +40,7 @@ import * as AUTO from './automation.js';
 import * as ASC from './ascend.js';
 import * as TRIALS_MOD from './trials.js';
 import { checkUnlocks, isUnlocked } from './unlocks.js';
+import { tickChips } from './autopilot.js';
 
 const $ = id => document.getElementById(id);
 
@@ -73,7 +75,7 @@ function start(hotData) {
   G.world = new World(scene);
   G.fx = new FX(G);
   G.layers = new Layers(G);
-  G.drops = new Drops(G);
+  G.drops = new Drops(G); G.juice = new Juice(G);
   G.balls = new Balls(G);
   G.ui = new UI(G);
   G.player = new Player(G);
@@ -406,7 +408,7 @@ function start(hotData) {
     try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
   }
   function closeCache() { if (!cacheOpen || cacheSpin) return; cacheOpen = false; $('cache').classList.remove('on'); G.paused = false; lock(); }
-  G.cacheOpen = () => cacheOpen; G.openCache = openCache;
+  G.cacheOpen = () => cacheOpen; G.openCache = openCache; G.openAllCaches = openAllCaches;
   $('bCacheGo').addEventListener('click', () => nextCache(S) ? spinCache() : closeCache());
   $('bCacheAll').addEventListener('click', openAllCaches);
   $('bCacheX').addEventListener('click', closeCache);
@@ -439,7 +441,7 @@ function start(hotData) {
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext,
+      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
@@ -471,7 +473,7 @@ function start(hotData) {
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
-      tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp,
+      tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, unl: S.unl, unlNew: S.unlNew,
       ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext,
     };
     Object.assign(S, freshState(), keep);
@@ -509,21 +511,23 @@ function start(hotData) {
     if (S.carryN <= 0) return sfx.deny();
     if (how === 'chute') G.fx.sparks(G.player.chest(), 0xffb347, 10, 4);
     S.queue.ore += S.carry.ore; S.queue.crystal += S.carry.crystal; S.queue.gold += S.carry.gold; S.ware.scrap += S.carry.scrap;
-    G.ui.toast(how === 'auto' ? `Pneumatic line: ${S.carryN} items sent to the refinery` : how === 'chute' ? `Chute: ${S.carryN} items sent to the refinery` : `Unloaded ${S.carryN} items`);
+    if (how || G.noRender) G.ui.toast(how === 'auto' ? `Pneumatic line: ${S.carryN} items sent to the refinery` : how === 'chute' ? `Chute: ${S.carryN} items sent to the refinery` : `Unloaded ${S.carryN} items`);
+    G.juice.unload(how, { ...S.carryC }, S.carryN);   // items stream into the hopper, the furnace flares (cosmetic)
     S.carry = { scrap: 0, ore: 0, crystal: 0, gold: 0 }; S.carryC = { scrap: 0, ore: 0, crystal: 0, gold: 0 }; S.carryN = 0; S.stats.unloads++;
     if (S.tutorial === 2) S.tutorial = 3;
-    sfx.cash(); G.save();
+    if (G.noRender) sfx.cash(); G.save();
   }
   function fade(mid) {
     const f = $('fade'); f.style.opacity = '1';
     setTimeout(() => { mid(); setTimeout(() => { f.style.opacity = '0'; }, 120); }, 360);
   }
   function ride(toFront) {
-    sfx.cart();
+    sfx.cart(); G.juice.depart(toFront);
     fade(() => {
       if (toFront) { G.player.pos.set(1.6, 0, G.frontCart.position.z - 1.4); G.player.yaw = 0; }
       else { G.player.pos.set(1.8, 0, 4.6); const r = G.world.stations.refinery; G.player.yaw = S.carryN > 0 && r ? Math.atan2(-(r.x - 1.8), -(r.z - 4.6)) : Math.PI; }   // face the refinery when the sack has loot
       G.player.pitch = 0;
+      G.juice.arrive(toFront);   // roll in on the cart: sway, rail clacks, brake, hop out
     });
   }
   function openShop(mode) {
@@ -766,6 +770,7 @@ function start(hotData) {
     foreT += dt;
     if (foreT > 3) { foreT = 0; if (G.m.foreman && S.foreman.on) G.foremanBuy(); }
     passT += dt; if (passT >= 60) { passT = 0; if (S.stats.blocks > passBlk) G.passXp('minute'); passBlk = S.stats.blocks; }
+    tickChips(G, dt);
     achT += dt; if (achT > 0.5) { achT = 0; G.checkQuest(); G.checkTrial(); if (++achN % 4 === 0) { G.checkAch(); G.checkDaily(); G.checkExpeditions(); rollPass(S); } }
     // front cart follows the wall
     // beacon: in camp, mark the station the current order (or a full sack) needs
@@ -785,6 +790,7 @@ function start(hotData) {
     // income rate for offline earnings
     earnT += dt; if (earnT >= 10) { S.rate = S.rate * 0.7 + 0.3 * earnAcc / earnT; S.rateAll = (S.rateAll || 0) * 0.95 + 0.05 * allAcc / earnT; earnAcc = 0; allAcc = 0; earnT = 0; }
     saveT += dt; if (saveT > 10) { saveT = 0; if (!G.manual) G.save(); }
+    G.juice.update(dt);
     G.fx.update(dt, camera, innerWidth, innerHeight);
   };
   G.foremanBuy = () => {

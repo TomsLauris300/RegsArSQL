@@ -3,6 +3,7 @@ import { Vector3, Color } from 'three';
 import { TRAILS, trailsOwned } from './cosmetics.js';
 import { EXPEDITIONS, expById, lootText } from './expeditions.js';
 import { ico, iconURL } from './art/ui-icons.js';
+import { countTo } from './anim.js';
 import { PASS_XP, PASS_TIERS, PASS_GAIN, PASS_SRC_TEXT, passReward, weekEndsIn } from './pass.js';
 import {
   UPGRADES, UPGRADE_TABS, MODS, MOD_MAX, FUSIONS, FUSION_LVL, modCost, upgradeCost, carryCap, stratumOf, layerZ, fusionsOf,
@@ -21,7 +22,8 @@ import { TRIALS, trialById } from './trials.js';
 import { boonById, BOONS, BOON_RARITY } from './boons.js';
 import { PRESSURES, PRESSURE_UNLOCK, pressureBonus } from './pressure.js';
 import { JOURNAL } from './journal.js';
-import { isUnlocked, isNew, seen } from './unlocks.js';
+import { isUnlocked, isNew, seen, upgradeOpen } from './unlocks.js';
+import { chipsHtml, chipsAct } from './autopilot.js';
 
 const $ = id => document.getElementById(id);
 export const fmt = n => fmtBig(n);
@@ -139,9 +141,9 @@ export class UI {
     if (this.cache.integW !== integ) { this.cache.integW = integ; $('integ').style.width = integ + '%'; }
     this.set('integT', boss ? `${wardenOf(S.layer).name.toUpperCase()}${boss.shield > 0 ? ' · SHIELDED' : ''} ${fmt(boss.hp)} / ${fmt(boss.max)}` : S.stats.blocks < 60 ? `Wall ${integ}% · collapses at 20%` : '');
     if (this.cache.boss !== !!boss) { this.cache.boss = !!boss; $('integ').classList.toggle('boss', !!boss); }
-    this.set('cr', fmt(S.credits));
+    countTo($('cr'), S.credits, fmt);   // counts up/down and pulses (anim.js)
     const full = S.carryN >= G.m.carry;
-    this.set('sack', full ? `FULL ${S.carryN}/${G.m.carry}` : `${S.carryN}/${G.m.carry}`);
+    countTo($('sack'), S.carryN, full ? n => `FULL ${n}/${G.m.carry}` : n => `${n}/${G.m.carry}`);
     if (this.cache.full !== full) { this.cache.full = full; $('sack').parentElement.classList.toggle('full', full); }
     // carried goods: one compact row of icons, only the kinds you actually carry
     const C = S.carryC; this.show('carryRow', S.carryN > 0);
@@ -342,12 +344,16 @@ export class UI {
     if (this.tab === 'Automation' && this.G.m.foreman) {
       pre = `<div class="up" style="margin-bottom:10px"><div class="t"><span>FOREMAN</span><span class="small">${S.foreman.on ? 'working' : 'idle'}</span></div><div class="d">Every 3 seconds, buys the cheapest upgrades in the chosen tab (up to 25 at a time).</div><div class="c"><button data-act="foreman">${S.foreman.on ? 'Stop' : 'Start'}</button>${['Launcher', 'Ballistics', 'Suit', 'Automation', 'All'].map(t => `<button data-act="ftab" data-id="${t}" ${S.foreman.tab === t ? 'disabled' : ''}>${t}</button>`).join('')}</div></div>`;
     }
-    return pre + '<div class="grid">' + UPGRADES.filter(u => u.cat === this.tab && (!u.req || u.req(S))).sort((a, b) => (S.up[a.id] >= this.maxFor(a)) - (S.up[b.id] >= this.maxFor(b))).map(u => {
+    if (this.tab === 'Automation') pre += chipsHtml(this.G, this);
+    const inTab = UPGRADES.filter(u => u.cat === this.tab && (!u.req || u.req(S))), hidden = inTab.filter(u => !upgradeOpen(S, u.id)).length;
+    return pre + '<div class="grid">' + inTab.filter(u => upgradeOpen(S, u.id)).sort((a, b) => (S.up[a.id] >= this.maxFor(a)) - (S.up[b.id] >= this.maxFor(b))).map(u => {
       const l = S.up[u.id];
       const max = l >= this.maxFor(u); const c = [upgradeCost(u, l, disc)];
-      const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button data-act="up" data-id="${u.id}" ${this.canPay(c) ? '' : 'disabled'}>Buy</button><button data-act="upmax" data-id="${u.id}" ${this.canPay(c) ? '' : 'disabled'} title="Buy as many levels as you can afford">Max</button> ${this.costHtml(c)}`;
-      return `<div class="up"><div class="t"><span>${u.name}</span><span class="small">Lv ${l}/${this.maxFor(u)}</span></div><div class="d">${this.tt(`Now: ${u.desc(l)}${max ? '' : `<br>Next: ${u.desc(l + 1)}`}`)}${u.id === 'dmg' ? `<br><span class="small">Real hit with every bonus: <b>${fmt(this.G.m.dmg)}</b></span>` : ''}</div><div class="c">${btn}</div></div>`;
-    }).join('') + '</div>';
+      const can = !max && this.canPay(c), mx = this.maxFor(u), pct = Math.round(100 * l / mx);
+      const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button class="buy" data-act="up" data-id="${u.id}" ${can ? '' : 'disabled'}>${this.costHtml(c)}</button><button class="mx" data-act="upmax" data-id="${u.id}" ${can ? '' : 'disabled'} title="Buy as many levels as you can afford">MAX</button>`;
+      const now = this.tt(u.desc(l)), nxt = max ? '' : this.tt(u.desc(l + 1));
+      return `<div class="up uc ${can ? 'can' : ''} ${max ? 'maxd' : ''}"><div class="t"><span>${u.name}</span><span class="lv">${l}/${mx}</span></div><div class="pip"><i style="width:${pct}%"></i></div><div class="d">${now}${nxt ? `<span class="nx">next: ${nxt}</span>` : ''}${u.id === 'dmg' ? `<span class="nx">real hit with every bonus: <b>${fmt(this.G.m.dmg)}</b></span>` : ''}</div><div class="c">${btn}</div></div>`;
+    }).join('') + (hidden ? `<div class="up uc lockd"><div class="t"><span>${hidden} more</span><span class="lv">locked</span></div><div class="d">New upgrades arrive as you dig deeper.</div></div>` : '') + '</div>';
   }
 
   lab() {
@@ -595,6 +601,7 @@ export class UI {
   }
 
   act(a, id) {
+    if ((a === 'chipB' || a === 'chipT') && chipsAct(this.G, this, a, id)) { this.dirty = true; this.renderShop(); return; }
     const G = this.G, S = G.S;
     if (a === 'psave') { S.presets[+id] = S.recipe.slice(); G.sfx.buy(); this.toast(`Loadout ${+id + 1} saved`); this.renderShop(); return; }
     if (a === 'pload') { const p = S.presets[+id]; if (!p) return; for (let i = 0; i < 3; i++) S.recipe[i] = p[i] && S.mods[p[i]] > 0 && (i < 2 || S.slotC) ? p[i] : null; G.sfx.ui(); G.refresh(); this.renderShop(); return; }
@@ -617,7 +624,7 @@ export class UI {
     if (a === 'ascend') { if (!this.confirmAsc) { this.confirmAsc = true; G.sfx.ui(); } else { this.confirmAsc = false; G.ascend(); return; } }
     if (a === 'reset') { if (!this.confirmReset) { this.confirmReset = true; G.sfx.ui(); } else { this.confirmReset = false; G.depthReset(); return; } }
     if (a === 'reserve') { S.keepReserve = S.keepReserve === false; }
-    if (a === 'sell' || a === 'sellall') { const keep = a === 'sellall' && S.keepReserve !== false ? { bar: 20, lens: 10 } : {}; const held = {}; for (const k in keep) { held[k] = Math.min(S.ware[k], keep[k]); S.ware[k] -= held[k]; } const got = sell(G, a === 'sell' ? id : null); for (const k in held) S.ware[k] += held[k]; if (got > 0) { G.sfx.cash(); this.toast(`Sold for ${fmt(got)} cr`); if (S.tutorial === 3) S.tutorial = 4; } else G.sfx.deny(); }
+    if (a === 'sell' || a === 'sellall') { const keep = a === 'sellall' && S.keepReserve !== false ? { bar: 20, lens: 10 } : {}; const held = {}; for (const k in keep) { held[k] = Math.min(S.ware[k], keep[k]); S.ware[k] -= held[k]; } const got = sell(G, a === 'sell' ? id : null); for (const k in held) S.ware[k] += held[k]; if (got > 0) { G.sfx.cash(); if (G.juice) G.juice.sell(got, $('shopBody').querySelector(`button[data-act="${a}"]${a === 'sell' ? `[data-id="${id}"]` : ''}`)); else this.toast(`Sold for ${fmt(got)} cr`); if (S.tutorial === 3) S.tutorial = 4; } else G.sfx.deny(); }
     if (a === 'claim') G.claimContract(+id);
     if (a === 'tal') {
       const t = TALENTS.find(x => x.id === id); const r = S.talents[id] || 0;
