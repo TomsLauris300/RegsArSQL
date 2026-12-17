@@ -324,6 +324,27 @@ export class Balls {
     if (mom > 0) { b.speedMul = Math.min(2.5, b.speedMul * (1 + mom)); b.vel.setLength(b.baseSpeed * b.speedMul); }
     if (b.fus.lance) b.pierce++;
     if (b.fus.tesla) this.chain(cp, null, 1, b.dmg * 0.6, 0, b);
+    // Echo: a bounce can split off a ghost copy (only full balls echo, so it never cascades)
+    const echoL = b.mods.echo || 0;
+    const tunnelWall = h.axis !== 2;   // the containment field doesn't count
+    if (echoL && !b.mini && tunnelWall && Math.random() < (0.15 + 0.07 * echoL) * (b.fus.mirrorhall ? 2 : 1) && this.playerCount() < M.maxBalls * 2) {
+      const d = b.vel.clone().normalize().applyAxisAngle(this.v2.set(0, 1, 0), (Math.random() - 0.5) * 0.5);
+      this.spawn(b.pos.clone(), d, { mini: true, owner: b.owner, dmgAbs: (b.fus.reverb ? 1 : 0.65) * b.dmg, speedMul: 0.95, recipe: { mods: b.mods, fus: b.fus }, color: 0xc0a0ff });
+    }
+    // Quake: the bounce shakes the front wall
+    const qL = b.mods.quake || 0;
+    if (qL && tunnelWall) {
+      const F = G.layers.front();
+      if (F && !F.collapsed) {
+        const alive = F.blocks.filter(x => !x.dead);
+        for (let i = 0, n = qL >= 4 ? 2 : 1; i < n && alive.length; i++) {
+          const t = alive.splice(Math.floor(Math.random() * alive.length), 1)[0];
+          const amt = b.dmg * (0.05 + 0.02 * qL) * (b.fus.seismic ? 1.6 : 1);
+          if (b.fus.aftershock) G.layers.explode(G.layers.blockPos(t, this.v3.set(0, 0, 0)).clone(), 0.9, amt, { src: 'Quake' });
+          else G.layers.damage(t, amt, { src: 'Quake', show: false, pierce: !!b.fus.seismic });
+        }
+      }
+    }
     const seekL = b.mods.seeker || 0;
     if (b.seek || b.fus.meteor || (seekL && Math.random() < Math.min(1, 0.3 + 0.14 * seekL))) this.seekFrom(b);
     this.spend(b);

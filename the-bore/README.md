@@ -32,7 +32,7 @@ Collision is continuous (swept), not overlap-based (`src/balls.js`):
 |---|---|
 | Launcher | Damage (x2 every 10 levels), fire rate, muzzle velocity, accuracy, stabilizer, magazine, multishot, crit chance, crit damage |
 | Ballistics | Caliber, rubber core (bounces), momentum (speed per bounce), ricochet (damage per wall bounce, rewards bank shots), overpenetration, impact shock |
-| Ball Lab | 11 mods: Rubber, Chain, Blast, Pierce, Split, Drill, Frost, Acid, Seeker, Heavy, Midas. 19 fusions unlock when two matching mods reach Lv 3. A third slot can run three fusions at once |
+| Ball Lab | 13 mods: Rubber, Chain, Blast, Pierce, Split, Drill, Frost, Acid, Seeker, Heavy, Midas, Echo (bounces spawn echo balls) and Quake (bounces shake the wall). 23 fusions unlock when two matching mods reach Lv 3. A third slot can run three fusions at once |
 | Blocks | Stone, ore, geode, gold, armored, TNT, capsule, keystone, mirror, magma (regrows), ward stone (shields neighbours), fossil (relics), bumper (pinball kick), prism (splits balls), vault (gold strongbox), spore pod (acid burst) and void shard (swallows balls). There are seven strata, and a Warden every 10 layers |
 | Economy | Raw drops are refined into bars, lenses and ingots. Market prices drift, and dumping lowers them. Contracts pay extra. The broker auto-sells, and its later levels wait for good prices |
 | Automation | Collector drones, Bore turrets (fire your recipe), refinery coils and yield |

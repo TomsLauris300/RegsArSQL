@@ -158,7 +158,7 @@ export const ACHIEVEMENTS = [
   ...steps('eli', 'Elite Hunter', 'elites', [3, 15, 60, 200], v => `Break ${v} elite walls`, S => S.stats.elites || 0),
   ...steps('bon', 'Boon Collector', 'boons', [3, 8, 15], v => `Hold ${v} boon stacks in one run`, S => Object.values(S.boons || {}).reduce((a, b) => a + b, 0)),
   ...steps('prs', 'Under Pressure', 'pressure', [0.3, 0.75, 1.2], v => `Depth Reset under +${Math.round(v * 100)}% Pressure`, S => S.stats.maxPressure || 0),
-  ...steps('fus', 'Alchemist', 'fusions', [1, 4, 8, 14, 19], v => `Discover ${v} fusions`, S => S.fusionsSeen.length),
+  ...steps('fus', 'Alchemist', 'fusions', [1, 4, 8, 15, 23], v => `Discover ${v} fusions`, S => S.fusionsSeen.length),
   ...steps('rel', 'Curator', 'relics', [3, 10, 25, 60], v => `Find ${v} relics`, S => S.relics),
   ...steps('rst', 'Reborn', 'resets', [1, 3, 10], v => `Depth Reset ${v} time${v > 1 ? 's' : ''}`, S => S.resets),
   ...steps('lvl', 'Veteran', 'level', [10, 25, 50, 80], v => `Reach level ${v} in a run`, S => S.stats.bestLevel || 0),

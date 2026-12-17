@@ -131,9 +131,11 @@ export const MODS = {
   seeker: { name: 'Seeker',  color: 0xff6ad5, desc: l => `After a wall bounce, re-aims at a block ${Math.min(30 + 14 * l, 100)}% of the time`, unlock: [2600, 50, 20] },
   heavy:  { name: 'Heavy',   color: 0xb0b0b0, desc: l => `+${20 * l}% size, +${30 * l}% damage, -${8 * l}% speed`, unlock: [3500, 60, 26] },
   midas:  { name: 'Midas',   color: 0xffd700, desc: l => `${4 * l}% chance a broken block turns to gold, +${10 * l}% value`, unlock: [5000, 80, 34] },
+  echo:   { name: 'Echo',    color: 0xc0a0ff, desc: l => `${15 + 7 * l}% of wall bounces spawn an echo ball (65% damage)`, unlock: [6500, 100, 40] },
+  quake:  { name: 'Quake',   color: 0xd08a50, desc: l => `Wall bounces shake ${l >= 4 ? 2 : 1} wall block${l >= 4 ? 's' : ''} for ${5 + 2 * l}% damage`, unlock: [8000, 120, 50] },
 };
 export const MOD_MAX = 5;
-const MOD_BASE = { bounce: 40, chain: 90, blast: 140, pierce: 200, split: 260, drill: 320, frost: 420, acid: 520, seeker: 650, heavy: 800, midas: 1000 };
+const MOD_BASE = { bounce: 40, chain: 90, blast: 140, pierce: 200, split: 260, drill: 320, frost: 420, acid: 520, seeker: 650, heavy: 800, midas: 1000, echo: 1200, quake: 1400 };
 export function modCost(id, lvl) { // cost to go from lvl to lvl+1 (lvl >= 1)
   return [Math.round(MOD_BASE[id] * Math.pow(2.1, lvl - 1)), Math.round(3 * lvl * lvl), lvl >= 3 ? lvl * 2 : 0];
 }
@@ -158,6 +160,10 @@ export const FUSIONS = [
   { id: 'pinball',    name: 'Pinball Wizard', a: 'bounce', b: 'seeker', color: 0xff4fa0, desc: 'Every block hit also counts as a bank shot for Ricochet' },
   { id: 'voidwalk',   name: 'Voidwalker',     a: 'pierce', b: 'seeker', color: 0xb08aff, desc: 'Void shards cannot swallow it, and it seeks after each pierce' },
   { id: 'supernova',  name: 'Supernova',      a: 'blast',  b: 'midas',  color: 0xffc04a, desc: 'Blasts turn blocks to gold 12% of the time' },
+  { id: 'reverb',     name: 'Reverb',         a: 'echo',   b: 'bounce', color: 0xe0c8ff, desc: 'Echo balls deal full damage' },
+  { id: 'mirrorhall', name: 'Hall of Mirrors',a: 'echo',   b: 'split',  color: 0xd0b0ff, desc: 'Echoes trigger twice as often' },
+  { id: 'aftershock', name: 'Aftershock',     a: 'quake',  b: 'blast',  color: 0xff9a50, desc: 'Every quake tremor detonates' },
+  { id: 'seismic',    name: 'Seismic Slam',   a: 'quake',  b: 'heavy',  color: 0xb07040, desc: 'Quake deals +60% damage and ignores armor' },
   { id: 'venom',      name: 'Venom Arc',      a: 'chain',  b: 'acid',   color: 0x8aff6a, desc: 'Lightning leaves acid on every block it hits' },
   { id: 'avalanche',  name: 'Avalanche',      a: 'frost',  b: 'heavy',  color: 0xdff4ff, desc: 'Frozen blocks under 30% health shatter on impact' },
   { id: 'meteor',     name: 'Meteor',         a: 'heavy',  b: 'seeker', color: 0xff8a4a, desc: 'Seeks after every bounce and grows heavier each hit' },
