@@ -18,7 +18,7 @@ import { questProgress, rewardText } from './quests.js';
 import { EVENTS } from './events.js';
 import { dailyProgress, dailyMod, dailyReward } from './daily.js';
 import { ASC_UPS, ascCost, ascAvailable, ASC_MIN_LAYER, ascResetsLeft, ascResetsNeed } from './ascend.js';
-import { worksTab, worksAct, awakenHtml, worksHint, WORKS_CSS } from './works-ui.js';
+import { worksTab, worksAct, awakenHtml, worksHint, WORKS_CSS, stores as worksStores } from './works-ui.js';
 import { ladder, confirmCard, autoControls, breachTab, legacyTab, prestigeAct, readyLine, PRESTIGE_CSS } from './prestige-ui.js';
 import { TRIALS, trialById } from './trials.js';
 import { boonById, BOONS, BOON_RARITY } from './boons.js';
@@ -594,6 +594,7 @@ export class UI {
       return `<div class="up"><div class="t"><span>${GOOD_NAME[g]}</span><span class="${tr > 0.01 ? 'up1' : tr < -0.01 ? 'dn1' : 'st1'}">${arrow} x${m.toFixed(2)}</span></div><div class="d">${fmt(n)} in stock · ${p.toFixed(1)} cr each<br>Worth ${fmt(n * p)} cr now</div><div class="c"><button data-act="sell" data-id="${g}" ${n > 0 ? '' : 'disabled'}>Sell all</button></div></div>`;
     }).join('') + '</div>';
     html += `<div class="c" style="margin-top:12px"><button class="go" data-act="sellall">Sell everything</button> <label class="small"><input type="checkbox" data-act="reserve" ${S.keepReserve !== false ? 'checked' : ''}> keep a crafting reserve (bars, lenses${this.G.works.unlocked() ? ", plus the Fabricator's next parts" : ""})</label></div>`;
+    if (this.G.works.unlocked() && Object.keys(S.works.seen).length) html += `<h3 class="sech">Works goods</h3>` + worksStores(this.G, this);
     return html;
   }
 

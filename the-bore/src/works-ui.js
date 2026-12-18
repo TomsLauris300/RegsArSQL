@@ -71,7 +71,7 @@ function fabricator(G, ui) {
   return h;
 }
 
-function stores(G, ui) {
+export function stores(G, ui) {
   const S = G.S, w = G.works, W = S.works;
   let h = `<p class="small">Everything the Works hold. Sell surplus at the going price (dumping dents it for a few minutes)${W.up.brokers ? ', or let the brokers sell anything above the amount you keep' : ''}.</p>`;
   for (const kind of Object.keys(KIND_NAME)) {
