@@ -6,6 +6,7 @@ import * as ART from './art/world.js';
 import * as PROP from './art/props.js';
 import { isTouch } from './touch.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildWorks } from './works-view.js';
 const AT = (c, rep = true) => canvasTex(c, rep);   // pixel-art canvas -> nearest-filtered texture
 
 // calm() (ps1.js): background surfaces get lower-contrast, darker, cooler copies of their pixel art.
@@ -108,7 +109,8 @@ export class World {
     this.sign('REFINERY', 2.6, 0.6, 8.6, 5.3, 4.95, 0);
     this.box(2.6, 1.6, 2.2, 6.0, 0.8, 6.4, metal);
     this.furnace = this.box(1.4, 0.3, 0.06, 6.0, 0.9, 7.53, this.animMat(PROP.furnaceCanvas()));
-    this.box(1.6, 0.5, 1.2, 6.0, 1.85, 6.4, lambert({ map: AT(ART.metalTile(0x2b2620), false) })); // hopper
+    const darkM = lambert({ map: AT(ART.metalTile(0x2b2620), false) });
+    this.box(1.6, 0.5, 1.2, 6.0, 1.85, 6.4, darkM); // hopper
     this.collide(8.6, 3.4, 3.2, 3.2); this.collide(6.0, 6.4, 2.8, 2.4);
     this.stations.refinery = new THREE.Vector3(6.0, 1.2, 8.1);
     this.lamps.push({ pos: new THREE.Vector3(6.0, 1.4, 8.4), color: 0xff7a1a, seg: -1 });
@@ -150,8 +152,11 @@ export class World {
       const sl = new THREE.SpotLight(0xffb347, 260, 36, 0.75, 0.6, 1.4); sl.position.set(x, 11, 17); sl.target.position.set(x * 0.4, 0, 5); this.scene.add(sl, sl.target);
       this.box(1.2, 0.5, 0.5, x, 11, 17.5, this.floodM || (this.floodM = basic({ map: AT(PROP.floodCanvas(), false) })));
     }
+    this.buildWorks({ hutM, roofM, metal, darkM, crateM });   // Grotto Garden + Fabricator (works-view.js)
     mergeStatic(this.group);   // huts, roofs, crates, glow strips, rails: one draw call per material
   }
+
+  buildWorks(mats) { buildWorks(this, mats); }
 
   makeCart(x, z) {
     const g = new THREE.Group();

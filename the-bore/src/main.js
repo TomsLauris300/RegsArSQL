@@ -28,6 +28,7 @@ import { Companions } from './companions.js';
 import { Events } from './events.js';
 import { essenceFor, ASC_UPS } from './ascend.js';
 import { Works } from './works.js';
+import { WorksView } from './works-view.js';
 import * as WK from './works.js';
 import * as PRES from './prestige.js';
 import { embersFor, marksFor, FORGE } from './prestige.js';
@@ -94,7 +95,8 @@ function start(hotData) {
   G.player = new Player(G);
   G.auto = new Automation(G);
   G.comps = new Companions(G);
-  G.works = new Works(G); window.__boreWorks = WK;   // rare finds, the Grotto Garden, the Fabricator, logistics (works.js)
+  G.works = new Works(G); window.__boreWorks = WK;
+  G.worksView = new WorksView(G);   // garden beds, crops, harvest drone, Fabricator press and belt   // rare finds, the Grotto Garden, the Fabricator, logistics (works.js)
   G.events = new Events(G);
   G.loot = new Loot(G); G.lootDebug = lootDebug(G);   // gear, collection finds, boosts (items.js)
   G.refresh = () => { if (G.shopOpen) G.ui.dirty = true; G.m = computeMods(S); if (S.comp.active.length > G.m.compSlots) { S.comp.active = S.comp.active.slice(-G.m.compSlots); G.m = computeMods(S); } G.auto.sync(); G.comps.sync(); };
@@ -926,7 +928,7 @@ function start(hotData) {
     if (G.fk > 0.01 || G.fkOn) { G.fk = (G.fk || 0) * Math.exp(-dt * 5); G.fkOn = G.fk > 0.01; camera.fov = S.settings.fov + G.fk; camera.updateProjectionMatrix(); }
     S.stats.time += dt;
     G.player.update(dt);
-    G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt); G.works.tick(gdt); G.events.update(gdt); G.loot.update(dt);
+    G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt); G.works.tick(gdt); G.worksView.update(gdt, performance.now() / 1000); G.events.update(gdt); G.loot.update(dt);
     for (const k in G.power) if (G.power[k] > 0) G.power[k] = Math.max(0, G.power[k] - gdt);
     G.comboT -= gdt; if (G.comboT <= 0) G.comboN = Math.min(G.comboN, G.m.comboFloor);
     G.frenzy = Math.max(0, G.frenzy - gdt); G.frenzyCd -= gdt;

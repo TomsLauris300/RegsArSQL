@@ -1,7 +1,7 @@
 // Pixel-art props for the camp: animated station screens, the furnace mouth, the tank gauge,
 // the exchange price board, floodlight grilles, and the shaded ball sprite used for the gun's
 // breech orb. Animated canvases expose draw(t) and are redrawn a few times a second by World.
-import { drawText, textWidth } from './world.js';
+import { drawText, textWidth, signCanvas } from './world.js';
 import { rng } from './px.js';
 
 function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -167,4 +167,57 @@ export function glowCanvas() {
     if (!k) continue; const v = Math.round(255 * k); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 1, 1);
   }
   glowC = c; return c;
+}
+
+// The Works panel atlas (one animated canvas, one draw call): the GROTTO GARDEN and FABRICATOR
+// signs, the Fabricator status screen, the conveyor belt surface and the grow-lamp diffusers.
+// WorksView writes c.st each frame; World redraws the canvas a few times a second.
+// Regions (px): garden sign 0,0 144x24 | fab sign 144,0 112x24 | screen 0,24 64x40 |
+//               belt 64,24 64x8 | lamp 64,32 32x8
+export const WORKS_PANEL = { w: 256, h: 64, gsign: [0, 0, 144, 24], fsign: [144, 0, 112, 24], screen: [0, 24, 64, 40], belt: [64, 24, 64, 8], lamp: [64, 32, 32, 8] };
+export function worksPanel() {
+  const P = WORKS_PANEL, c = mk(P.w, P.h), g = c.getContext('2d');
+  g.drawImage(signCanvas('GROTTO GARDEN', 144, 24, '#1a1612', '#9fd86a'), 0, 0);
+  g.drawImage(signCanvas('FABRICATOR', 112, 24, '#1a1612', '#d9a21e'), 144, 0);
+  c.st = { busy: false, label: '', prog: 0, lines: 0, plates: 0, lamps: 0, belt: 0 };
+  const C0 = '#06161a', C1 = '#1f6a74', C2 = '#4fd0e0', C3 = '#c8f8ff', AM = '#d9a21e';
+  const lampRamp = ['#3a1a40', '#5a2668', '#7a3290', '#9a40b0', '#b852cc', '#d068e0', '#e488f0', '#f2aaf8', '#ffd0ff'];
+  c.draw = t => {
+    const s = c.st;
+    // ---- status screen
+    const [sx, sy, sw, sh] = P.screen;
+    g.save(); g.translate(sx, sy);
+    g.fillStyle = C0; g.fillRect(0, 0, sw, sh);
+    g.fillStyle = C1; g.fillRect(2, 2, sw - 4, 7); drawText(g, 'PRESS', 4, 2, C0);
+    if (s.busy && (t * 3 | 0) % 2) { g.fillStyle = C3; g.fillRect(sw - 7, 4, 3, 3); }
+    if (s.busy) {
+      drawText(g, s.label, 3, 12, C3);
+      g.fillStyle = C1; g.fillRect(3, 22, sw - 6, 6);
+      g.fillStyle = C0; g.fillRect(4, 23, sw - 8, 4);
+      g.fillStyle = C2; g.fillRect(4, 23, Math.round((sw - 8) * Math.max(0, Math.min(1, s.prog))), 4);
+      const pct = Math.floor(100 * s.prog) + '%'; drawText(g, pct, 3, 30, C2);
+      if (s.lines > 1) drawText(g, 'X' + s.lines, sw - 4 - textWidth('X' + s.lines), 30, C3);
+    } else {
+      if ((t * 1.5 | 0) % 2) drawText(g, 'IDLE', (sw - textWidth('IDLE')) / 2 | 0, 13, AM);
+      drawText(g, 'PLATES', 3, 26, C1);
+      const n = String(Math.min(9999, s.plates | 0)); drawText(g, n, sw - 4 - textWidth(n), 26, C2);
+    }
+    crt(g, sw, sh, C3);
+    g.restore();
+    // ---- conveyor belt: rubber with ribs that scroll while the press runs
+    const [bx, by, bw, bh] = P.belt, off = ((s.belt * 16) % 8 + 8) % 8 | 0;
+    g.fillStyle = '#26221e'; g.fillRect(bx, by, bw, bh);
+    g.fillStyle = '#4a433a'; for (let x = -8 + off; x < bw; x += 8) if (x >= 0) g.fillRect(bx + x, by + 1, 2, bh - 2);
+    g.fillStyle = '#6a6a62'; g.fillRect(bx, by, bw, 1); g.fillRect(bx, by + bh - 1, bw, 1);
+    // ---- grow-lamp diffuser: a row of bulbs, brighter with every lamp upgrade
+    const [lx, ly, lw, lh] = P.lamp, lv = Math.max(0, Math.min(8, s.lamps | 0));
+    g.fillStyle = '#1a1018'; g.fillRect(lx, ly, lw, lh);
+    g.fillStyle = lampRamp[Math.max(0, lv - 2)]; g.fillRect(lx + 1, ly + 1, lw - 2, lh - 2);
+    for (let x = 2; x < lw - 2; x += 4) {
+      const fl = lv > 0 && ((x * 7 + (t * 4 | 0)) % 23 === 0) ? -1 : 0;
+      g.fillStyle = lampRamp[Math.max(0, lv + fl)]; g.fillRect(lx + x, ly + 2, 3, lh - 4);
+      g.fillStyle = lampRamp[Math.min(8, lv + 1)]; g.fillRect(lx + x + 1, ly + 3, 1, 1);
+    }
+  };
+  c.draw(0); return c;
 }
