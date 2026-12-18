@@ -18,11 +18,18 @@ export class Juice {
     this.ride = null; this.blocks0 = -1; this.breakCd = 0;
   }
   get off() { return !!this.G.noRender; }
+  // flying items are plain transforms drawn by the batched FX layer (draw() below), like drops
   sprite(res) {
-    let m = this.pool.pop();
-    const mat = this.G.drops.mats[res];
-    if (!m) { m = new THREE.Sprite(mat); this.G.scene.add(m); }
-    m.material = mat && mat.isSpriteMaterial ? mat : this.G.drops.mats.ore; m.visible = true; return m;
+    const m = this.pool.pop() || { position: new THREE.Vector3(), scale: new THREE.Vector3(1, 1, 1), visible: true };
+    m.visible = true; return m;
+  }
+  draw(fx) {
+    const I = fx.F.icon, cut = fx.cut;
+    for (const it of this.items) {
+      const m = it.m; if (!m || !m.visible) continue;
+      const f = I[it.res] || I.ore; if (f == null) continue;
+      cut.push(m.position.x, m.position.y, m.position.z, m.scale.x, m.scale.y, 0, 1, 1, 1, 1, f);
+    }
   }
   later(t, fn) { this.timers.push({ t, fn }); }
   screen(p) {

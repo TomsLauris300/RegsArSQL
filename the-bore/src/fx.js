@@ -52,7 +52,7 @@ export class FX {
       mote: A.add('mote', moteCanvas()), flash: A.add('flash', flashCanvas()), crack: reg('crack', crackFrames()),
       icon: {},
     };
-    for (const k of ['scrap', 'ore', 'crystal', 'gold', 'relic']) { const c = iconCanvas(k); if (c) this.F.icon[k] = A.add('icon:' + k, c); }
+    for (const k of ['scrap', 'ore', 'crystal', 'gold', 'relic', 'bar', 'lens', 'ingot']) { const c = iconCanvas(k); if (c) this.F.icon[k] = A.add('icon:' + k, c); }
     this.boomSets = new Map(); this.boomSet(0xff9a2e); this.boomSet(0x9fe8ff); this.boomSet(0x8a6aff);
     // ---- batches
     this.cut = new QuadBatch(scene, A, 2000, false);
@@ -503,7 +503,7 @@ export class FX {
     cut.begin(); add.begin(); this.lines.begin();
     const G = this.G;
     G.balls?.draw?.(this, rdt, now / 1000);
-    G.drops?.draw?.(this);
+    G.drops?.draw?.(this); G.juice?.draw?.(this);
     for (const e of this.parts) {
       if (e.delay > 0) continue;
       const k = 1 - e.life / e.max;
