@@ -447,7 +447,7 @@ export class UI {
 
   renderShop() {
     const S = this.G.S;
-    let wh = `<span title="Credits">${ico('cr', 16)}<b>${fmt(S.credits)}</b></span><span title="Iron bars">${ico('bar', 16)}<b>${fmt(S.ware.bar)}</b></span><span title="Lenses">${ico('lens', 16)}<b>${fmt(S.ware.lens)}</b></span><span title="Gold ingots">${ico('ingot', 16)}<b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span title="Core shards">${ico('shards', 16)}<b>${fmt(S.shards)}</b></span>` : ''}`;
+    let wh = `<span title="Credits">${ico('cr', 16)}<b>${fmt(S.credits)}</b></span><span title="Iron bars">${ico('bar', 16)}<b>${fmt(S.ware.bar)}</b></span><span title="Lenses">${ico('lens', 16)}<b>${fmt(S.ware.lens)}</b></span><span title="Gold ingots">${ico('ingot', 16)}<b>${fmt(S.ware.ingot)}</b></span>${S.ware.scrap >= 1 ? `<span title="Scrap">${ico('scrap', 16)}<b>${fmt(S.ware.scrap)}</b></span>` : ''}${S.shards || S.resets ? `<span title="Core shards">${ico('shards', 16)}<b>${fmt(S.shards)}</b></span>` : ''}`;
     // goods waiting: sell them right here instead of walking to the Exchange
     const goods = S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap;
     if (goods >= 1 && S.up.autosell <= 0) wh += `<button class="wsell" data-act="sellall">Sell goods</button>`;

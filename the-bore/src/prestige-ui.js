@@ -25,7 +25,7 @@ export function ladder(G) {
   const S = G.S;
   const rows = tierStatus(G).filter(r => r.unlocked).map(r => `<div class="pl-row" style="--tc:${r.t.color}"><b>${r.t.n}. ${r.t.name}</b>
     <span>${fmt(r.have)} ${r.t.short}</span><em>${r.ready ? `ready: +${fmt(r.gain)}` : r.need}</em></div>`).join('');
-  const lg = S.legacy.total > 0 ? `<div class="pl-row" style="--tc:${LEGACY_COLOR}"><b>Legacy</b><span>${fmt(S.legacy.marks)} marks</span><em>paid by every prestige</em></div>` : '';
+  const lg = S.legacy.total > 0 ? `<div class="pl-row" style="--tc:${LEGACY_COLOR}"><b>Legacy</b><span>${fmt(S.legacy.marks)} mark${S.legacy.marks === 1 ? '' : 's'}</span><em>paid by every prestige</em></div>` : '';
   return `<div class="pladder">${rows}${lg}</div>`;
 }
 
@@ -64,7 +64,7 @@ export function autoControls(G, tier) {
 
 function nodeCard(u, l, cost, can, avail, have, cur, act) {
   const max = l >= u.max;
-  const btn = max ? '<span class="small">MAX</span>' : !avail ? `<span class="small">needs ${u.req.join(', ')}</span>` : `<button data-act="${act}" data-id="${u.id}" ${can ? '' : 'disabled'}>Buy</button> <span class="cost ${can ? '' : 'no'}">${fmt(cost)} ${cur}</span>`;
+  const btn = max ? '<span class="small">MAX</span>' : !avail ? `<span class="small">needs ${u.req.map(r => (FORGE.find(x => x.id === r) || { name: r }).name).join(' and ')}</span>` : `<button data-act="${act}" data-id="${u.id}" ${can ? '' : 'disabled'}>Buy</button> <span class="cost ${can ? '' : 'no'}">${fmt(cost)} ${cost === 1 ? cur.replace(/s$/, '') : cur}</span>`;
   return `<div class="up tcard ${l ? 'act' : ''} ${avail ? '' : 'lock'}" data-k="${act}:${u.id}"><div class="t"><span>${u.name}</span><span class="small">Lv ${l}/${u.max}</span></div><div class="d">${l ? 'Now: ' + u.desc(l) : u.desc(1)}${max || !l ? '' : `<br>Next: ${u.desc(l + 1)}`}</div><div class="c">${btn}</div></div>`;
 }
 
@@ -115,13 +115,13 @@ export function readyLine(G) {
 
 export const PRESTIGE_CSS = `
 .pladder{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}
-.pl-row{display:flex;gap:10px;align-items:center;padding:6px 10px;border:2px solid var(--tc);border-left-width:6px;background:rgba(0,0,0,.35);font-size:13px}
+.pl-row{display:flex;gap:10px;align-items:center;padding:6px 10px;border:2px solid var(--tc);border-left-width:6px;background:rgba(0,0,0,.35);font-size:15px}
 .pl-row b{color:var(--tc);min-width:130px}.pl-row span{min-width:110px}.pl-row em{font-style:normal;opacity:.8;margin-left:auto;text-align:right}
 .ptier{border-color:var(--tc)!important}.ph{font-size:24px;margin:6px 0;color:var(--tc)}
 button.go[style*="--tc"]{border-color:var(--tc)}
 .pconfirm{border:2px solid var(--tc);background:rgba(0,0,0,.5);padding:8px 10px;margin:6px 0}
-.pc-h{color:var(--tc);font-weight:bold;margin-bottom:6px}.pc-cols{display:flex;gap:16px;flex-wrap:wrap}.pc-cols>div{flex:1;min-width:160px;display:flex;flex-direction:column;gap:2px;font-size:12px}
-.pc-cols u{text-decoration:none;opacity:.7}
+.pc-h{color:var(--tc);font-weight:bold;margin-bottom:6px}.pc-cols{display:flex;gap:16px;flex-wrap:wrap}.pc-cols>div{flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px;font-size:15px}
+.pc-cols u{text-decoration:none;font-weight:bold;color:#9aff9a}.pc-cols>div+div u{color:#ff8a6a}
 .tcard.lock{opacity:.55}
-@media (max-width:900px){.pl-row{font-size:12px;gap:6px}.pl-row b{min-width:96px}.pl-row span{min-width:70px}}
+@media (max-width:900px){.pl-row{font-size:14px;gap:6px}.pl-row b{min-width:96px}.pl-row span{min-width:70px}}
 `;

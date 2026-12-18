@@ -159,7 +159,8 @@ export const WORKS_CSS = `
 .wk-timers{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px;font-size:12px}.wk-t{display:inline-flex;align-items:center;gap:4px;color:#ffd36a}
 .up .d span.ok,.up .c span.ok{color:#cfe8b0}.up .d span.no,.up .c span.no{color:#ff8a6a}
 .wk-n{display:inline-block;min-width:28px;text-align:center}
-.wk-rule{display:flex!important;align-items:center;gap:6px;flex-wrap:nowrap}.wk-rule button{min-width:44px;min-height:44px;padding:0;flex:0 0 44px}.wk-tog{display:inline-flex;align-items:center;gap:4px;font-size:12px;min-height:44px}
+.up .c.wk-rule{display:flex!important;align-items:center;gap:6px;flex-wrap:nowrap}.up .c.wk-rule button{min-width:44px;min-height:44px;padding:0;flex:0 0 44px}.wk-tog{display:inline-flex;align-items:center;gap:4px;font-size:12px;min-height:44px;flex:1 1 auto;min-width:0;line-height:1.15}.wk-tog input{flex:none}
+body.touch .ov .card .up .c.wk-rule button{min-width:56px;min-height:56px;flex-basis:56px}body.touch .ov .card .wk-tog input[type=checkbox]{width:56px;height:56px}
 .wk-dot{display:inline-block;border-radius:50%;background:#6a5a40;vertical-align:middle}
 .up .d img.ico,.up .c img.ico,.up .t img.ico,.wk-chip img.ico,.wk-line img.ico{vertical-align:middle;margin-right:3px}
 `;

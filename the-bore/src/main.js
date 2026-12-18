@@ -8,7 +8,7 @@ import { ico } from './art/ui-icons.js';
 import { logoCanvas } from './art/world.js';
 import { CACHE_TIERS, REWARD_ICON, rollReward, cacheCount, nextCache } from './caches.js';
 import * as THREE from 'three';
-import { TUN, layerZ, POWERUPS, stratumOf, seedMoney, shardsFor, MODS } from './config.js';
+import { TUN, layerZ, POWERUPS, stratumOf, seedMoney, shardsFor, MODS, valueScale } from './config.js';
 import { loadState, saveState, wipeSave, freshState, exportSave, importSave } from './state.js';
 import { PS1Pipeline } from './ps1.js';
 import { initAudio, setMuted, setVolume, sfx, music, suspendAudio } from './audio.js';
@@ -164,7 +164,7 @@ function start(hotData) {
     G.ui.toast(done.length === 1 ? `ORDER DONE: ${done[0]}` : `${done.length} ORDERS DONE: ${done.map(t => t.split('.')[0]).join(' · ')}`); sfx.levelup(); G.fx.screenFlash = 0.2;
   };
   G.checkTrial = () => {
-    const T = S.trial; if (!T) return; const t = trialById(T.id);
+    const T = S.trial; if (!T) return; const t = trialById(T.id); if (!t) { S.trial = null; return; }   // a trial this build doesn't know
     if (G.m.timeLimit && S.stats.time - T.start > G.m.timeLimit) { S.trial = null; G.ui.toast(`TRIAL FAILED: ${t.name} (out of time)`); sfx.deny(); G.refresh(); return; }
     if (S.maxLayer >= T.goal) {
       S.trial = null; if (!S.trialsDone.includes(t.id)) S.trialsDone.push(t.id);
@@ -289,7 +289,8 @@ function start(hotData) {
     if (S.startLayer > 1 && n <= S.startLayer + 9) return;            // head starts don't count
     if (best == null || t < best) { S.records[n] = t; if (!quiet && best != null) setTimeout(() => G.ui.toast(`NEW RECORD: layer ${n} in ${fmtTime(t)} (was ${fmtTime(best)})`), 1600); }
   };
-  G.runReport = (title, extra) => {
+  const legacyRow = (tier, gain) => { const n = marksFor(tier, gain); return n > 0 ? [['Legacy Marks', '+' + fmt(n)]] : []; };
+  G.runReport = (title, extra, next) => {
     const R = S.runStart, st = S.stats, t = st.time - (R.time || 0);
     const rows = [
       ['Run time', fmtTime(t)], ['Deepest layer', S.maxLayer], ['Blocks broken', fmt(st.blocks - (R.blocks || 0))],
@@ -299,6 +300,7 @@ function start(hotData) {
     const bl = Object.keys(S.boons || {}); if (bl.length) rows.push(['Boons', bl.map(id => boonById(id).name + (S.boons[id] > 1 ? ' x' + S.boons[id] : '')).join(', ')]);
     let html = rows.map(([k, v]) => k === 'Boons' ? `<span class="wide">${k}</span><b class="wide">${v}</b>` : `<span>${k}</span><b>${v}</b>`).join('');
     html += extra.map(([k, v]) => `<span>${k}</span><b class="rec">${v}</b>`).join('');
+    if (next) html += `<span class="nx">${next}</span>`;
     const recs = Object.keys(S.records).map(Number).sort((a, b) => a - b).filter(k => k <= S.maxLayer).slice(-4);
     if (recs.length) html += `<span class="hd">YOUR SPEED RECORDS</span>` + recs.map(k => `<span>Layer ${k}</span><b>${fmtTime(S.records[k])}</b>`).join('');
     const share = `THE BORE · ${title}\n⛏ Layer ${S.maxLayer} in ${fmtTime(t)} · ${fmt(st.blocks - (R.blocks || 0))} blocks · ${S.wardens} Warden${S.wardens === 1 ? '' : 's'}\n🔥 Best combo x${st.bestCombo} · ${S.resets} reset${S.resets === 1 ? '' : 's'}${S.asc.n ? ` · ascended ${S.asc.n}x` : ''}${bl.length ? `\n✨ ${bl.slice(0, 4).map(id => boonById(id).name).join(', ')}` : ''}\nHow deep can you dig?`;
@@ -542,13 +544,13 @@ function start(hotData) {
     G.cinematic(1, () => { G.resetting = false; doDepthReset(trial, gain); }, { gain });
   };
   function doDepthReset(trial, gain) {
-    const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + fmt(gain)], ...(pressureBonus(S.pressure) ? [['Pressure bonus', `+${Math.round(pressureBonus(S.pressure) * 100)}%`]] : [])]);
+    const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + fmt(gain)], ...(pressureBonus(S.pressure) ? [['Pressure bonus', `+${Math.round(pressureBonus(S.pressure) * 100)}%`]] : []), ...legacyRow(1, gain)], 'Spend shards in Workshop > Deep Core. Research, companions, relics and the Works stayed.');
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain; if (gain > 0) S.stats.lastShardGain = gain;
     const marks = G.payMarks(1, gain);
     const keep = {
       shards: S.shards + gain, resets: S.resets + (gain > 0 ? 1 : 0), perks: S.perks, relics: S.relics, fusionsSeen: S.fusionsSeen, deepest: S.deepest,
       wardensEver: S.wardensEver, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets, tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed,
-      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: S.works,
+      research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew, relicN: S.relicN, ach: S.ach, foreman: S.foreman, quest: S.quest, asc: S.asc, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, keepReserve: S.keepReserve, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: S.works,
     };
     const pr = pressureBonus(S.pressure); if (gain > 0 && pr > (S.stats.maxPressure || 0)) S.stats.maxPressure = pr;
     const mem = S.perks.memory, oldMods = S.mods, oldRecipe = S.recipe, oldC = S.slotC, oldUp = S.up, keepAuto = G.m.keepAuto, startAdd = G.m.startAdd;
@@ -591,12 +593,12 @@ function start(hotData) {
   function doAscend(gain) {
     S.stats.essenceEarned = (S.stats.essenceEarned || 0) + gain;
     const marks = G.payMarks(2, gain);
-    const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + fmt(gain)]]);
+    const report = G.runReport(`ASCENSION #${S.asc.n + 1}`, [['Void Essence gained', '+' + fmt(gain)], ...legacyRow(2, gain)], 'Spend Void Essence in Workshop > Ascension (the Reforge chart). Shards and perks were wiped; research, companions and the Works stayed.');
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: S.works,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, keepReserve: S.keepReserve, breach: S.breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: S.works,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
@@ -617,7 +619,7 @@ function start(hotData) {
     G.cinematic(3, () => { G.resetting = false; doBreach(gain); }, { gain });
   };
   function doBreach(gain) {
-    const report = G.runReport(`CORE BREACH ${S.breach.n + 1}`, [['Embers gained', '+' + fmt(gain)]]);
+    const report = G.runReport(`CORE BREACH #${S.breach.n + 1}`, [['Embers gained', '+' + fmt(gain)], ...legacyRow(3, gain)], 'Spend Embers in Workshop > Core Breach (the Ember Forge). Part of the Reforge chart, the Works beds and Logistics stayed.');
     S.stats.embersEarned = (S.stats.embersEarned || 0) + gain;
     const marks = G.payMarks(3, gain);
     const rk = (G.m.rekindle || 0) + 1, ascUp = {};   // a Breach always keeps a quarter of the chart; Rekindle keeps more
@@ -628,7 +630,7 @@ function start(hotData) {
       asc, breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: { ...S.works, up: WK.breachKeep(S.works.up) },   // a Breach melts the Works machines; beds, Logistics, stores and seeds stay
       relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew,
-      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
+      ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags, keepReserve: S.keepReserve,
     };
     Object.assign(S, freshState(), keep);
     G.m = computeMods(S);
@@ -711,7 +713,8 @@ function start(hotData) {
   function openShop(mode, tab, sub) {
     G.shopOpen = true; G.input.fire = false;
     if (tab) { G.ui.tab = tab; if (sub) G.ui.worksSub = sub; }
-    G.ui.open(mode); $('shop').classList.add('on');
+    // show the panel first: a hidden panel ignores scrollTop, so a reopen kept the last tab's scroll
+    $('shop').classList.add('on'); G.ui.open(mode); $('shopBody').scrollTop = 0;
     try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
     sfx.ui();
   }
@@ -991,7 +994,7 @@ function start(hotData) {
     // music follows the stratum and how hot the fight is
     if (!G.noRender) { music.stratum = Math.floor((S.layer - 1) / 10); const want = G.player.pos.z > 0.5 ? 0 : G.layers.boss() ? 0.95 : G.events.cur ? 0.65 : Math.min(0.75, G.comboN / 50); music.intensity += (want - music.intensity) * Math.min(1, dt * 0.6); }
     // income rate for offline earnings
-    earnT += dt; if (earnT >= 10) { S.rate = S.rate * 0.7 + 0.3 * earnAcc / earnT; S.rateAll = (S.rateAll || 0) * 0.95 + 0.05 * allAcc / earnT; earnAcc = 0; allAcc = 0; earnT = 0; }
+    earnT += dt; if (earnT >= 10) { { const smp = earnAcc / earnT, cap = Math.max(3 * (S.rate || 0), 3 * (S.rateAll || 0), 20 * valueScale(Math.max(1, S.maxLayer))); S.rate = S.rate * 0.7 + 0.3 * Math.min(smp, cap); } S.rateAll = (S.rateAll || 0) * 0.95 + 0.05 * allAcc / earnT; earnAcc = 0; allAcc = 0; earnT = 0; }   // the rate sample is capped: one big batch sale can't spike the night-shift rate
     saveT += dt; if (saveT > 10) { saveT = 0; if (!G.manual) G.save(); }
     G.juice.update(dt);
     G.fx.update(dt, camera, innerWidth, innerHeight);

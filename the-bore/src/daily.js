@@ -4,7 +4,7 @@ export const DAILY_MODS = [
   { id: 'golden',  name: 'Golden Hour',      desc: '+50% sale value',                     eff: m => { m.valueMul *= 1.5; } },
   { id: 'glass',   name: 'Glass Cannon',     desc: '+60% damage, -25% fire rate',         eff: m => { m.dmgMul *= 1.6; m.rateMul *= 0.75; } },
   { id: 'gremlin', name: 'Gremlin Season',   desc: 'Tunnel events twice as often',        eff: m => { m.eventRate *= 2; } },
-  { id: 'pockets', name: 'Deep Pockets',     desc: '+50% sack capacity, +30% magnet',     eff: m => { m.carryMul = 1.5; m.magnetMul *= 1.3; } },
+  { id: 'pockets', name: 'Deep Pockets',     desc: '+50% sack capacity, +30% magnet',     eff: m => { m.carryMul *= 1.5; m.magnetMul *= 1.3; } },
   { id: 'crits',   name: 'Sharpshooter Day', desc: '+15% crit chance, +1x crit damage',   eff: m => { m.critAdd += 15; m.critMulAdd += 1; } },
   { id: 'bouncy',  name: 'Rubber Day',       desc: '+4 bounces, +20% ricochet',           eff: m => { m.bounceAdd += 4; m.ricoAdd += 0.2; } },
   { id: 'scholar', name: 'Scholar Day',      desc: '+50% XP, research 25% faster',        eff: m => { m.xpMul *= 1.5; m.labSpeed *= 1.25; } },

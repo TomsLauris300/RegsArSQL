@@ -128,6 +128,7 @@ export function freshWorks() {
     fab: { lines: [], target: {}, auto: {} },   // lines: { r, t, need }; target: recipe -> keep amount
     keep: {}, sell: {},          // broker rules: keep amount, sell on/off
     seen: {},                    // codex: resources ever found
+    vb: {},                      // value basis per stock item (depth value it was made at)
     fed: 0, over: 0, fluxT: 0,   // seconds left: crew fed, Overdrive, flux
     awake: {},                   // companion -> awakenings (each lifts the level cap by 1)
     found: 0, dirtN: 0,          // counts: rare finds, dirt broken (first seed is guaranteed)
@@ -152,7 +153,11 @@ export class Works {
   constructor(G) { this.G = G; this.sellT = 0; this.autoT = 0; this.busy = false; this.events = []; this.fx = null; }
   get W() { return this.G.S.works; }
   n(id) { return this.W.st[id] || 0; }
-  add(id, k) { const W = this.W; W.st[id] = Math.max(0, (W.st[id] || 0) + k); if (k > 0 && !W.seen[id]) { W.seen[id] = 1; this.first(id); } }
+  add(id, k) {
+    const W = this.W, have = W.st[id] || 0;
+    // value basis: stock remembers the depth it was made at, so parts crafted shallow after a reset don't sell at deep prices
+    if (k > 0) { const vb = W.vb || (W.vb = {}), v = V(this.G.S); vb[id] = have > 0 && vb[id] > 0 ? (have * vb[id] + k * v) / (have + k) : v; }
+    W.st[id] = Math.max(0, have + k); if (k > 0 && !W.seen[id]) { W.seen[id] = 1; this.first(id); } }
   plots() { return PLOTS_BASE + (this.W.up.beds || 0); }
   unlocked() { return isUnlocked(this.G.S, 'Works'); }
 
@@ -283,7 +288,7 @@ export class Works {
   compCap(id, base) { return base + ((this.W && this.W.awake[id]) || 0); }
 
   // ------------------------------------------------------------ market
-  price(id) { const S = this.G.S; return RES[id].price * V(S) * (this.G.m.valueMul || 1) * ((S.works.mk && S.works.mk[id]) || 1); }
+  price(id) { const S = this.G.S, vb = S.works.vb && S.works.vb[id], v = V(S); return RES[id].price * (vb > 0 ? Math.min(v, vb) : v) * (this.G.m.valueMul || 1) * ((S.works.mk && S.works.mk[id]) || 1); }
   sell(id, n, auto = false) {
     const G = this.G, S = G.S; n = Math.min(Math.floor(this.n(id)), n == null ? Infinity : n); if (n <= 0) return 0;
     // dumping a lot dents the price as you sell (the batch pays the average of the slide); it recovers over a few minutes
@@ -320,7 +325,7 @@ export class Works {
     W.fab.target = W.fab.target || {};
     W.fab.lines = W.fab.lines.filter(l => l && RECIPES[l.r] && isFinite(l.t) && isFinite(l.need));
     W.plots = W.plots.filter(P => P && typeof P === 'object').map(P => (P.crop && !CROPS[P.crop]) || !isFinite(P.t) ? { crop: null, t: 0, need: 0, fert: 0 } : P);
-    for (const k of ['st', 'up', 'keep', 'sell', 'seen', 'awake']) if (!W[k] || typeof W[k] !== 'object') W[k] = {};
+    for (const k of ['st', 'up', 'keep', 'sell', 'seen', 'awake', 'vb']) if (!W[k] || typeof W[k] !== 'object') W[k] = {};
     for (const k in W.st) if (!RES[k] || !isFinite(W.st[k])) delete W.st[k];
     this.clean = true;
   }
