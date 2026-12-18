@@ -99,7 +99,7 @@ function start(hotData) {
   G.worksView = new WorksView(G);   // garden beds, crops, harvest drone, Fabricator press and belt   // rare finds, the Grotto Garden, the Fabricator, logistics (works.js)
   G.events = new Events(G);
   G.loot = new Loot(G); G.lootDebug = lootDebug(G);   // gear, collection finds, boosts (items.js)
-  G.refresh = () => { if (G.shopOpen) G.ui.dirty = true; G.m = computeMods(S); if (S.comp.active.length > G.m.compSlots) { S.comp.active = S.comp.active.slice(-G.m.compSlots); G.m = computeMods(S); } G.auto.sync(); G.comps.sync(); };
+  G.refresh = () => { if (G.shopOpen) G.ui.dirty = true; G.m = computeMods(S); if (new Set(S.comp.active).size !== S.comp.active.length) S.comp.active = [...new Set(S.comp.active)]; if (S.comp.active.length > G.m.compSlots) { S.comp.active = S.comp.active.slice(-G.m.compSlots); G.m = computeMods(S); } G.auto.sync(); G.comps.sync(); };
 
   // ---------------------------------------------------------------- XP, talents, relics, achievements
   G.talentPoints = () => S.level + (G.m.talentBonus ? Math.floor(S.level / 5) : 0) - TALENTS.reduce((n, t) => n + (S.talents[t.id] || 0), 0);
@@ -427,7 +427,7 @@ function start(hotData) {
       const e = expById(ex.id), loot = expLoot(e, S.comp.lv[cid] || 0);
       for (const t in loot) S.caches[t] += loot[t];
       S.stats.expeditions = (S.stats.expeditions || 0) + 1;
-      if (S.comp.active.length < G.m.compSlots) S.comp.active.push(cid);
+      if (!S.comp.active.includes(cid) && S.comp.active.length < G.m.compSlots) S.comp.active.push(cid);
       G.ui.toast(`${COMPANIONS[cid].name.toUpperCase()} IS BACK: ${lootText(loot)} cache${Object.values(loot).reduce((a, b) => a + b, 0) > 1 ? 's' : ''} · press C`); sfx.levelup();
       G.refresh();
     }
@@ -875,7 +875,7 @@ function start(hotData) {
   const bootSavedAt = S.savedAt;   // offline steps below must not see a save made while catching up
   if (!fromHot && S.savedAt > 0) { G.loadingSave = true; try { G.works.offline(Math.min(Math.max(0, (Date.now() - S.savedAt) / 1000), (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600)); } catch (e) { console.error(e); } G.loadingSave = false; S.savedAt = bootSavedAt; }   // the garden grew, the machines ran
   if (!fromHot && S.savedAt > 0 && G.m.shardForge) {
-    const pressed = G.forgeTick(Math.max(0, (Date.now() - S.savedAt) / 1000));
+    const pressed = G.forgeTick(Math.min(Math.max(0, (Date.now() - S.savedAt) / 1000), (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600));
     if (pressed > 0) setTimeout(() => G.ui.toast(`Shard Forge pressed ${pressed} Core shard${pressed > 1 ? 's' : ''} while you were away`), 3000);
   }
   if (!fromHot && S.savedAt > 0 && S.research.cur) {
@@ -913,7 +913,7 @@ function start(hotData) {
       if (away > 60 && G.started && !G.manual) {
         if (S.research.cur) S.research.prog += away * G.m.labSpeed;
         try { G.works.offline(Math.min(away, (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600)); } catch (e) { console.error(e); }
-        { const f = G.forgeTick(away); if (f > 0) setTimeout(() => G.ui.toast(`SHARD FORGE: +${f} Core shards while you were away`), 1500); }
+        { const f = G.forgeTick(Math.min(away, (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600)); if (f > 0) setTimeout(() => G.ui.toast(`SHARD FORGE: +${f} Core shards while you were away`), 1500); }
         if (S.rate > 0 && (S.up.drone > 0 || S.up.turret > 0 || S.up.autosell > 0)) {
           const cap = (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
           const got = Math.floor(S.rate * Math.min(away, cap) * frac);

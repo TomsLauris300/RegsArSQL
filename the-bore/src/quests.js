@@ -12,6 +12,7 @@ const hasRarity = (S, r) => RELICS.some(x => x.rarity === r && (S.relicN[x.id] |
 
 const V = {
   blocks: S => S.stats.blocks,
+  dig: S => S.stats.blocks + (S.stats.filler || 0),   // first order: dirt and gravel count, so every visible break moves the counter
   layer: S => S.deepest,
   runLayer: S => S.maxLayer,
   unloads: S => S.stats.unloads || 0,
@@ -48,7 +49,7 @@ const V = {
 // reward: cr (or `secs` of current income, whichever is more), lens, bar, shards, relic (min rarity), xp levels
 const Q = (v, need, text, reward, kind = 'abs') => ({ v, need, text, reward, kind });
 export const QUESTS = [
-  Q('blocks', 25, 'Break 25 blocks', { cr: 20 }),
+  Q('dig', 25, 'Break 25 blocks', { cr: 20 }),
   Q('unloads', 1, 'Unload your sack at the Refinery', { cr: 20 }),
   Q('sold', 1, 'Sell goods at the Exchange', { cr: 30 }),
   Q('reload', 1, 'Upgrade Reload speed (Workshop > Launcher)', { cr: 25 }),
@@ -60,7 +61,7 @@ export const QUESTS = [
   Q('rubber', 1, 'Fit a Rubber core: your balls learn to bounce', { cr: 60 }),
   Q('bank', 1, 'Land a bank shot: hit a block after a wall bounce', { cr: 60 }),
   Q('ups', 12, 'Own 12 Workshop upgrade levels', { cr: 80 }),
-  Q('mods', 2, 'Unlock two ball mods in the Ball Lab (Rubber and Chain)', { cr: 80, bar: 4 }),
+  Q('mods', 2, 'Unlock two ball mods in the Ball Lab (Springback and Chain)', { cr: 80, bar: 4 }),
   Q('research', 1, 'Start a project at the Research Lab', { cr: 120 }),
   Q('layer', 5, 'Break through to layer 5', { cr: 160 }),
   Q('combo', 20, 'Reach a x20 combo', { cr: 160 }),
@@ -77,7 +78,7 @@ export const QUESTS = [
   Q('comp1', 1, 'Train a companion at the Research Lab', { cr: 1200, secs: 60 }),
   Q('layer', 15, 'Break through to layer 15', { cr: 1600, secs: 60 }),
   Q('relics', 3, 'Own 3 relics', { relic: 'rare' }),
-  Q('turrets', 1, 'Mount a Bore turret (Automation)', { cr: 2400, secs: 60 }),
+  Q('turrets', 1, 'Mount a Crawler turret (Automation)', { cr: 2400, secs: 60 }),
   Q('researchDone', 5, 'Finish 5 research projects', { cr: 3200, secs: 75 }),
   Q('layer', 20, 'Destroy the second Warden at layer 20', { relic: 'epic' }),
   Q('resets', 1, 'Perform a Depth Reset (Deep Core)', { shards: 3 }),

@@ -68,12 +68,12 @@ export function computeMods(S) {
 
   // derived values
   m.dmg = baseDmg(U.dmg) * m.dmgMul * overdriveMul(U.overdrive || 0);
-  m.fireInterval = fireInterval(U.rate) / m.rateMul;
+  m.fireInterval = Math.max(0.02, fireInterval(U.rate || 0) / m.rateMul) || fireInterval(0);
   m.speed = ballSpeed(U.speed) * m.speedMul;
   m.radius = ballRadius(U.size);
   m.spread = spreadDeg(U.acc) * m.spreadMul;
   m.bloom = bloomDeg(U.stab) * m.spreadMul;
-  m.magCap = Math.max(1, magCap(U.balls) + m.ballsAdd);   // the magazine: fire a burst, balls reload one by one
+  m.magCap = Math.max(1, Math.floor(magCap(U.balls || 0) + m.ballsAdd) || 1);   // the magazine: fire a burst, balls reload one by one
   m.maxBalls = Math.max(3, 2 * m.magCap);                  // soft cap on balls in flight (echo/split limits key off this)
   m.multi = multiChance(U.multi);
   m.crit = Math.min(100, critChance(U.crit) + m.critAdd);

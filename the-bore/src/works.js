@@ -388,7 +388,7 @@ export class Works {
       for (const id in S.comp.lv) if (S.comp.lv[id] > 0 && !S.comp.active.includes(id) && !(S.comp.exp || {})[id]) { G.sendExpedition(id, longest.id); break; }
     }
     if (W.up.clerk && G.claimContract) for (const c of S.contracts.slice()) { if (c.claimed) continue; if (c.done || (c.k === 'deliver' && S.ware[c.t] >= c.need * 2)) { const i = S.contracts.indexOf(c); if (i >= 0) G.claimContract(i); } }
-    if (W.up.scheduler && !S.research.cur && G.startResearch) G.startResearch();
+    if (W.up.scheduler && !this.away && !S.research.cur && G.startResearch) G.startResearch();
   }
   brokers() {
     const W = this.W;

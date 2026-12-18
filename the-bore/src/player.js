@@ -83,7 +83,7 @@ export class Player {
     this.muzzleT -= dt; this.flashM.visible = this.muzzleT > 0; if (this.muzzleT > 0) this.flashM.rotation.z += 1.3;
     this.cool -= dt;
     // magazine: balls reload one at a time; a full magazine fires as a quick burst
-    { const M = G.m, cap = M.magCap || 1; if (this.ammo == null) this.ammo = cap;
+    { const M = G.m, cap = M.magCap || 1; if (!(this.ammo >= 0)) this.ammo = cap;
       if (this.ammo < cap) { this.ammo = Math.min(cap, this.ammo + dt / this.reloadTime()); if (this.ammo >= cap && this.ammoWas < cap && cap > 1) G.sfx.reload?.(); }
       else this.ammo = Math.min(this.ammo, cap);
       this.ammoWas = this.ammo; }
@@ -100,9 +100,11 @@ export class Player {
       this.orb.scale.setScalar(this.orbBase * ld * (1 + 1.6 * (this.charge || 0))); }
     const auto = G.touch && G.S.settings.autofire && G.aimBlock && this.pos.z < 0.5;   // touch: fire while the crosshair is on a block
     // active reload: a fresh trigger pull while the magazine is empty, timed inside the sweet spot, snaps the ball in hot
-    if (I.fire && !this.fireWas && !G.menuOpen && this.ammo < 1 && this.pos.z < 0.5) {
+    if (this.ammo >= 1) this.jam = false;
+    if (I.fire && !this.fireWas && !G.menuOpen && this.ammo < 1 && this.pos.z < 0.5 && !this.jam) {
       const p = this.ammo % 1;
-      if (p >= RELOAD_SWEET[0] && p <= RELOAD_SWEET[1]) { this.ammo = Math.floor(this.ammo) + 1; this.hot = 1; this.perfects = (this.perfects || 0) + 1; G.S.stats.perfectReloads = (G.S.stats.perfectReloads || 0) + 1; G.sfx.reload?.(); G.pop?.('PERFECT RELOAD'); G.buzz?.(15); }
+      if (p < RELOAD_SWEET[0] || p > RELOAD_SWEET[1]) { this.jam = true; G.sfx.deny?.(); }   // a missed pull jams the active reload until this ball is in: no click-spamming the window
+      else { this.ammo = Math.floor(this.ammo) + 1; this.hot = 1; this.perfects = (this.perfects || 0) + 1; G.S.stats.perfectReloads = (G.S.stats.perfectReloads || 0) + 1; G.sfx.reload?.(); G.pop?.('PERFECT RELOAD'); G.buzz?.(15); }
     }
     this.fireWas = !!I.fire;
     if ((I.fire || auto) && !G.menuOpen && this.cool <= 0 && !(this.charge > 0)) this.fire();

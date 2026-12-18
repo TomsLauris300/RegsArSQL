@@ -1,7 +1,7 @@
 // Block layers inside the Bore: generation, damage and status effects, gravity, chain reactions,
 // Warden boss layers and collapse.
 import * as THREE from 'three';
-import { TUN, BLOCKS, BLOCK_HALF, layerZ, blockScale, wardenScale, valueScale, stratumOf, isBossLayer, wardenOf, AFFIXES, AFFIX_IDS, deepCycle } from './config.js';
+import { TUN, BLOCKS, BLOCK_HALF, layerZ, blockScale, wardenScale, wallHump, valueScale, stratumOf, isBossLayer, wardenOf, AFFIXES, AFFIX_IDS, deepCycle } from './config.js';
 import { blockXp } from './meta.js';
 import { blockTex, blockGlow, blockMaterial } from './ps1.js';
 import { MineRender } from './mine.js';
@@ -421,7 +421,7 @@ export class Layers {
     for (const b of this.blocksInRadius(p, rad)) {
       if (o.freeze) this.freeze(b, 3, 1.5);
       // blasts sized to rock (o.wall) hit a Warden for its own, softer scale
-      this.damage(b, o.wall && b.boss ? dmg * wardenScale(b.layer.n) / blockScale(b.layer.n) : dmg, { blast: true, tnt: !!o.tnt, src: o.src, crit: false, show: !o.tnt, drillBonus: o.drillBonus, midas: o.midas || 0, dir: this.tmp.copy(this.blockPos(b, new THREE.Vector3())).sub(p) });
+      this.damage(b, o.wall && b.boss ? dmg * Math.pow(wallHump(b.layer.n), -0.4) : dmg, { blast: true, tnt: !!o.tnt, src: o.src, crit: false, show: !o.tnt, drillBonus: o.drillBonus, midas: o.midas || 0, dir: this.tmp.copy(this.blockPos(b, new THREE.Vector3())).sub(p) });
     }
   }
 

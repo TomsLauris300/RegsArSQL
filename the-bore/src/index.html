@@ -42,12 +42,12 @@ canvas{display:block;width:100vw;height:100vh}
 body:not(.touch) .tc{display:none!important}body.touch .kb{display:none!important}body.touch{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}body.touch #hud{left:env(safe-area-inset-left);right:env(safe-area-inset-right)}body.touch #touch .big{right:calc(18px + env(safe-area-inset-right))}body.touch #touch [data-t=alt],body.touch #touch [data-t=jump]{right:calc(124px + env(safe-area-inset-right))}body.touch #touch [data-t=use]{right:calc(34px + env(safe-area-inset-right))}body.touch .ov .card{touch-action:pan-y}body.touch #combo{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:96px}body.touch #banner{top:30%}body.touch #xp{pointer-events:auto}body.touch #abF,body.touch #abR,body.touch #cacheT{display:none!important}#touch .trow .tb{width:auto!important;min-width:56px;padding:0 8px}body.touch .ov{padding:6px}body.touch .card{max-height:calc(100vh - 12px);padding:14px 16px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}body.touch .bcard{width:200px;min-height:150px;padding:14px 10px 10px}body.touch #start h1{margin:0}body.touch #hud{zoom:.74}body.touch .ov button{min-height:52px;min-width:56px}body.touch input[type=checkbox]{width:30px;height:30px}body.touch input[type=range]{height:30px}body.touch .bcard .k{display:none}body.touch #dayT,body.touch #passT{display:none}body.touch #xp{padding-top:14px}body.touch .slot{min-height:48px}body.touch .ov .card{zoom:.8;max-height:calc(125vh - 15px)}body.touch .ov .card button{min-height:65px}body.touch .ov .card input[type=checkbox]{width:54px;height:54px}body.touch #settings input[type=range]{height:54px}@media (min-height:700px){body.touch #hud{zoom:.85}body.touch .ov .card{zoom:1;max-height:calc(100vh - 12px)}body.touch .ov .card button{min-height:52px}body.touch .ov .card input[type=checkbox]{width:30px;height:30px}body.touch #settings input[type=range]{height:32px}}
 #tgt{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:14px;text-align:center;color:#e8d9c0;text-shadow:0 1px 0 #000,0 0 3px #000;pointer-events:none;white-space:nowrap}#tgt b{font-weight:400;color:#fff2d8}#tgt i{display:inline-block;width:46px;height:5px;background:linear-gradient(90deg,#ffb020 var(--p),#3a3226 var(--p));vertical-align:middle;border:1px solid #000}#tgt span{font-size:12px;color:#a8977c}
 #ammo{position:absolute;left:50%;bottom:calc(50% + 22px);transform:translateX(-50%);display:flex;gap:3px;align-items:center;pointer-events:none;font:700 11px/1 var(--font,monospace);color:#ffd9a0;text-shadow:1px 1px 0 #000}
-#ammo i{display:block;width:10px;height:10px;border:1px solid rgba(255,217,160,.75);background:linear-gradient(to top,#ffd060 var(--f,0%),rgba(0,0,0,.35) var(--f,0%));box-shadow:1px 1px 0 #000}
+#ammo i{display:block;width:12px;height:12px;border:1px solid #ffd9a0;background:linear-gradient(to top,#ffd060 var(--f,0%),rgba(0,0,0,.6) var(--f,0%));box-shadow:1px 1px 0 #000}
 #ammo.dry i{border-color:#ff6a4a}
 #ammo b{margin-left:3px}
-#ammo .rl{position:relative;display:block;width:64px;height:8px;margin-left:6px;border:1px solid rgba(255,217,160,.6);background:rgba(0,0,0,.45)}
-#ammo .rl u{position:absolute;top:0;bottom:0;background:#ffd060;opacity:.55}
-#ammo .rl em{position:absolute;top:-3px;width:2px;height:12px;background:#fff;margin-left:-1px}
+#ammo .rl{position:relative;display:block;width:84px;height:10px;margin-left:6px;border:1px solid #ffd9a0;background:rgba(0,0,0,.7);box-shadow:1px 1px 0 #000}
+#ammo .rl u{position:absolute;top:0;bottom:0;background:#ffc830;box-shadow:0 0 4px #ffb020}
+#ammo .rl em{position:absolute;top:-4px;width:3px;height:16px;background:#fff;margin-left:-1px;box-shadow:0 0 0 1px #000}
 #cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:var(--ink)}
 #prompt{padding:3px 12px;max-width:100%;text-align:center;line-height:1.15}
 #prompt b{color:var(--acc);font-weight:400}
@@ -354,7 +354,7 @@ body.touch #bBoonRe{margin-top:8px!important}
     <span><b>USE</b> at carts and stations</span><span><b>SHOP</b> workshop</span>
     <span><b>Tap the prompt</b> to use</span><span><b>II</b> pause and settings</span>
   </div>
-  <p class="small tc">Play in landscape. You start with a one-ball magazine and a long road down. Progress saves on this device.</p>
+  <p class="small tc">Play in landscape. One-ball magazine: tap FIRE in the reload bar's gold zone for a hot reload. Saves on this device.</p>
   <div class="keys kb">
     <span><b>Mouse</b> look</span><span><b>Hold left click</b> fire balls</span>
     <span><b>WASD</b> move, <b>Shift</b> run</span><span><b>Space</b> jump</span>

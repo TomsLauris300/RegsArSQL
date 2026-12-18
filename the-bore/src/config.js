@@ -154,12 +154,12 @@ export const GOOD_NAME = { scrap: 'Scrap', bar: 'Iron bars', lens: 'Lenses', ing
 // ---------------------------------------------------------------- ball mods
 // Level 0 = locked. unlock: [credits, bars, lenses]
 export const MODS = {
-  bounce: { name: 'Rubber',  color: 0xffe08a, desc: l => `+${2 * l} bounces per ball, +${5 * l}% speed per wall bounce`, unlock: [40, 1, 0] },
+  bounce: { name: 'Springback', color: 0xffe08a, desc: l => `+${2 * l} bounces per ball, +${5 * l}% speed per wall bounce`, unlock: [40, 1, 0] },
   chain:  { name: 'Chain',   color: 0xbfefff, desc: l => `Lightning jumps to ${Math.min(1 + l, 6)} blocks for ${30 + 6 * l}% damage`, unlock: [60, 2, 0] },
   blast:  { name: 'Blast',   color: 0xff7a1a, desc: l => `Explodes on hit: ${(0.9 + 0.25 * l).toFixed(2)} m, ${40 + 10 * l}% damage`, unlock: [260, 14, 0] },
   pierce: { name: 'Pierce',  color: 0xe8e8ff, desc: l => `Passes through ${l} block${l > 1 ? 's' : ''}, ignores armor`, unlock: [420, 10, 4] },
   split:  { name: 'Split',   color: 0x9aff9a, desc: l => `First hit splits into ${Math.min(l + 1, 5)} mini balls`, unlock: [650, 20, 6] },
-  drill:  { name: 'Drill',   color: 0xffb347, desc: l => `+${25 * l}% resources, +${20 * l}% damage vs ore and gold`, unlock: [900, 25, 10] },
+  drill:  { name: 'Prospector', color: 0xffb347, desc: l => `+${25 * l}% resources, +${20 * l}% damage vs ore and gold`, unlock: [900, 25, 10] },
   frost:  { name: 'Frost',   color: 0x8fd8ff, desc: l => `Freezes blocks ${(2 + 0.5 * l).toFixed(1)} s: frozen take +${20 + 10 * l}% damage`, unlock: [1300, 30, 12] },
   acid:   { name: 'Acid',    color: 0x9cff3a, desc: l => `Corrodes ${(1.5 + 0.5 * l).toFixed(1)}x damage over 3 s, spreads on kill`, unlock: [1800, 40, 16] },
   seeker: { name: 'Seeker',  color: 0xff6ad5, desc: l => `After a wall bounce, re-aims at a block ${Math.min(30 + 14 * l, 100)}% of the time`, unlock: [2600, 50, 20] },
@@ -261,7 +261,7 @@ export function fmtBig(n, small = 0) {
 }
 function fmtN(n) { return fmtBig(n, 1); }
 export function baseDmg(l) { return 4 * (1 + 0.35 * l) * Math.pow(2, Math.floor(l / 10)); }
-export function fireInterval(l) { return 1.5 * Math.pow(0.885, l); }   // seconds to reload one ball
+export function fireInterval(l) { return 1.25 * Math.pow(0.885, l); }   // seconds to reload one ball
 export function magCap(l) { return 1 + l + Math.floor(l / 5); }          // magazine size: 1 ball at the start
 export function ballSpeed(l) { return 24 * (1 + 0.07 * l); }
 export function spreadDeg(l) { return 4.5 * Math.pow(0.82, l); }
@@ -270,7 +270,7 @@ export function multiChance(l) { return 5 * l; }
 export function critChance(l) { return 5 + 3 * l; }
 export function critMul(l) { return 2.5 + 0.25 * l; }
 export function ballRadius(l) { return 0.15 * (1 + 0.08 * l); }
-export function carryCap(l) { return Math.round(16 + 10 * l + 0.4 * l * l); }
+export function carryCap(l) { return Math.round(20 + 10 * l + 0.4 * l * l); }
 export function refineRate(l) { return 1 + 0.6 * l; }
 // Crawler turrets: slow at first (one ball every 3 s), feeders make them a real second gun
 export function turretInterval(l) { return 3 * Math.pow(0.88, l); }

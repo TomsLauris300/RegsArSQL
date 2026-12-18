@@ -95,6 +95,8 @@ export function loadState(hotData) {
   if (!saved) { try { const raw = localStorage.getItem(KEY); if (raw) saved = JSON.parse(raw); } catch (e) { /* storage blocked */ } }
   const S = saved ? merge(freshState(), saved) : freshState();
   while (S.recipe.length < 3) S.recipe.push(null);
+  // saves from before the Drill tip predate the magazine/reload/drill/rubber orders: move them to the same order, not 5 back (re-paid rewards)
+  if (saved && saved.quest && saved.up && !('drill' in saved.up) && S.quest.i > 3) { const j = S.quest.i; S.quest.i = j >= 11 ? j + 5 : [0, 1, 2, 3, 4, 8, 10, 8, 13, 13, 14][j]; }
   return S;
 }
 

@@ -151,7 +151,7 @@ export class UI {
     if (!S.trial && G.stalled(240) && sgN >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Progress is slowing. A <span>Depth Reset</span> now pays <span>${fmt(sgN)} Core shards</span>: Workshop [Tab] > Deep Core`;
     const full = S.carryN >= G.m.carry ? `<span>SACK FULL</span>: ${inCamp ? 'unload at the <span>REFINERY [E]</span>' : 'ride the <span>cart [E]</span> back to camp'}<br>` : '';
     const hints = {
-      blocks: S.stats.blocks < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Your magazine holds one ball: it reloads by itself') : null,
+      dig: S.stats.blocks + (S.stats.filler || 0) < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Your magazine holds one ball: it reloads by itself') : null,
       unloads: S.carryN > 0 ? (inCamp ? 'Unload at the <span>REFINERY [E]</span>: follow the beacon' : 'Ride the <span>cart [E]</span> back to camp to unload') : 'Walk over the glowing drops to <span>collect</span> them',
       sold: S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap >= 1 ? 'Sell refined goods at the <span>EXCHANGE [E]</span>: follow the beacon' : 'The refinery is working. Goods appear in the warehouse (top right)',
       ups: 'Open the <span>WORKSHOP [Tab]</span> and buy upgrades. Accuracy tightens your aim',
@@ -170,7 +170,7 @@ export class UI {
       comboQ: 'Keep breaking blocks quickly: the combo drops if you stop',
       fusions: 'Load two mods at <span>Lv ' + G.m.fusionLvl + '</span> into slots A and B to fuse them (Ball Lab)',
       drones: '<span>Workshop [Tab] > Automation</span>: build a collector drone',
-      turrets: '<span>Workshop [Tab] > Automation</span>: mount a Bore turret',
+      turrets: '<span>Workshop [Tab] > Automation</span>: mount a Crawler turret',
       comp1: G.m.companions.length ? '<span>RESEARCH LAB [E] > Companions</span>: adopt or train one' : '<span>RESEARCH LAB [E] > Research</span>: research a companion in the tree first',
       resets: '<span>Workshop [Tab] > Deep Core</span>: Depth Reset for Core shards',
     };
@@ -198,7 +198,7 @@ export class UI {
     const goods = S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap;
     const chainIn = S.recipe[1] === 'chain' || S.recipe[0] === 'chain';
     const H = {
-      blocks: S.stats.blocks < 25 ? (inCamp ? 'Ride the <span>CART</span> [E] to the wall' : T ? 'Aim at the wall: <span>auto-fire</span>' : '<span>Hold click</span> to fire') : null,
+      dig: S.stats.blocks + (S.stats.filler || 0) < 25 ? (inCamp ? 'Ride the <span>CART</span> [E] to the wall' : T ? 'Aim at the wall: <span>auto-fire</span>' : '<span>Hold click</span> to fire') : null,
       unloads: S.carryN > 0 ? (inCamp ? 'Unload at the <span>REFINERY</span> [E]' : 'Ride the <span>cart</span> back [E]') : 'Collect the glowing drops',
       sold: goods >= 1 ? 'Sell at the <span>EXCHANGE</span> [E]' : 'The refinery is working',
       ups: 'Buy upgrades: <span>WORKSHOP</span> [Tab]',
@@ -276,7 +276,7 @@ export class UI {
     for (let i = 0; i < 3; i++) {
       const id = S.recipe[i], el = 'slot' + SLOTS[i];
       if (i === 2 && !S.slotC) { this.show(el, false); continue; }
-      if (i === 1 && !id && !isUnlocked(S, 'Ball Lab')) { this.show(el, false); continue; }
+      if (i < 2 && !id && !isUnlocked(S, 'Ball Lab')) { this.show(el, false); continue; }
       this.show(el, true);
       this.set(el, id ? `${ico(id, 32, 'big')}<br>${MODS[id].name} ${S.mods[id]}` : `empty<br><span class="small">Ball Lab</span>`, 'innerHTML');
     }
@@ -326,14 +326,16 @@ export class UI {
     // magazine readout under the crosshair: one pip per ball, the reloading pip fills up
     { const P = G.player, cap = G.m.magCap || 1, a = Math.max(0, Math.min(cap, P.ammo ?? cap)), hide = modal || inCamp;
       const pips = Math.min(cap, 12), full = Math.floor(a), part = a - full;
-      const key = hide ? 'h' : `${cap}|${full}|${Math.round(part * (full < 1 ? 50 : 8))}`;
+      const key = hide ? 'h' : `${cap}|${full}|${Math.round(part * (full < 1 ? 50 : 8))}|${P.jam ? 1 : 0}`;
       if (this.cache.ammo !== key) { this.cache.ammo = key; const el = $('ammo');
         if (hide) el.style.display = 'none';
         else { el.style.display = ''; el.className = full < 1 ? 'dry' : '';
           let h = ''; for (let i = 0; i < pips; i++) { const f = cap > 12 ? Math.min(1, Math.max(0, a / cap * 12 - i)) : i < full ? 1 : i === full ? part : 0; h += `<i style="--f:${Math.round(f * 100)}%"></i>`; }
           if (cap > 12) h += `<b>${full}/${cap}</b>`;
-          if (full < 1) h += `<s class="rl"><u style="left:${RELOAD_SWEET[0] * 100}%;width:${(RELOAD_SWEET[1] - RELOAD_SWEET[0]) * 100}%"></u><em style="left:${part * 100}%"></em></s>`;
-          el.innerHTML = h; } } }
+          if (full < 1) h += `<s class="rl"${P.jam ? ' style="opacity:.35"' : ''}><u style="left:${RELOAD_SWEET[0] * 100}%;width:${(RELOAD_SWEET[1] - RELOAD_SWEET[0]) * 100}%"></u><em style="left:${part * 100}%"></em></s>`;
+          el.innerHTML = h; } }
+      // teach the active reload once, the first few times the bar shows up at the wall
+      if (!hide && a < 1 && !S.stats.arTaught && (S.stats.shots || 0) >= 3) { S.stats.arTaught = 1; this.toast(G.touch ? 'Reloading: tap FIRE as the white mark crosses the gold zone' : 'Reloading: click again as the white mark crosses the gold zone'); } }
     this.set('relics', S.relics ? `RELICS ${S.relics} · ${Object.keys(S.relicN).length} kinds` : '');
     this.show('relicRow', S.relics > 0);
     // XP bar, talent points, research
@@ -838,6 +840,7 @@ export class UI {
     }
     if (a === 'exp') { const [cid, eid] = id.split(':'); G.sendExpedition(cid, eid); this.renderShop(); return; }
     if (a === 'bring') {
+      if ((S.comp.exp || {})[id]) return G.sfx.deny();
       const i = S.comp.active.indexOf(id);
       if (i >= 0) S.comp.active.splice(i, 1);
       else { if (S.comp.active.length >= G.m.compSlots) S.comp.active.shift(); S.comp.active.push(id); }
