@@ -190,12 +190,49 @@ export class FX {
     // rapid hits on the same block add up into one number instead of stacking
     // (crits merge with crits the same way); and past a cap only labels and new crits get a fresh number
     if (key && !label) for (const n of this.nums) if (n.key === key && n.life > 0.45 && n.crit === crit) { n.sum += amount; n.life = 0.7; n.d.textContent = (crit ? 'CRIT ' : '') + fmtDmg(n.sum); return; }
-    if (!label) { let live = 0; for (const n of this.nums) if (n.life > 0) live++; if (live >= (this.G?.touch ? 12 : 22) && !(crit && live < 30)) return; }
+    const touch = !!this.G?.touch;
+    if (!label) { let live = 0; for (const n of this.nums) if (n.life > 0) live++; if (live >= (touch ? 8 : 18) && !(crit && live < (touch ? 11 : 26))) return; }
+    const pos = this.tmpP || (this.tmpP = new THREE.Vector3());
+    pos.copy(p).add(this.v.set(rs() * 0.4, 0.3, 0.6));
+    // where will it land on screen? Numbers of the same kind right on top of a live one merge into it
+    // (side-by-side blocks would otherwise print "891k891k"); anything else takes the nearest free row
+    // above or below inside the safe area, and a plain number with no free row is dropped
+    let oy = 0, sx = null, sy = 0;
+    const sc = this.numScreen(pos);
+    if (sc) {
+      const txt = label || (crit ? 'CRIT ' : '') + fmtDmg(amount), cw = (touch ? 8.5 : 11) * (crit ? 1.25 : 1), row = touch ? 20 : 26;
+      const hits = (y, w) => this.nums.find(n => n.life > 0.1 && n.sx != null && Math.abs(n.sx - sc.x) < (w + n.w) / 2 + 4 && Math.abs(n.sy - (sc.y + y)) < row - 2);
+      const w = txt.length * cw, near = hits(0, w);
+      if (near && !label && !near.label && near.crit === crit) { near.sum += amount; near.life = 0.7; near.d.textContent = (crit ? 'CRIT ' : '') + fmtDmg(near.sum); near.w = near.d.textContent.length * cw; return; }
+      if (near) {
+        let ok = false;
+        for (const k of [-1, 1, -2, 2, -3, 3]) { const y = sc.y + k * row; if (y < sc.y0 - 2 || y > sc.y1 + 2 || hits(k * row, w)) continue; oy = k * row; ok = true; break; }
+        if (!ok && !label && !crit) return;
+      }
+      sx = sc.x; sy = sc.y + oy;
+    }
+    // the clamp into the safe area is fixed at spawn: every number then rises the same way, so two
+    // numbers never slide into each other against the edge of the safe area
     const e = this.nums[this.ni++ % this.nums.length];
-    e.key = key; e.sum = amount; e.crit = crit;
-    e.p.copy(p).add(this.v.set(rs() * 0.4, 0.3, 0.6)); e.life = 0.7;
+    e.key = key; e.sum = amount; e.crit = crit; e.label = !!label; e.oy = oy; e.sx = sx; e.sy = sy;
+    e.dx = sc ? sc.x - sc.rx : 0; e.dy = sc ? sc.y - sc.ry : 0;
+    e.p.copy(pos); e.life = 0.7;
     e.d.textContent = label || (crit ? 'CRIT ' : '') + fmtDmg(amount);
+    e.w = e.d.textContent.length * (touch ? 8.5 : 11) * (crit ? 1.25 : 1);
     e.d.className = crit ? 'num crit' : bank ? 'num bank' : 'num';
+  }
+  // screen position of a world point, clamped into the safe middle of the screen (clear of the HUD
+  // columns, the top button row and the touch buttons); null when behind the camera
+  numScreen(p) {
+    const cam = this.cam; if (!cam) return null;
+    const v = this.v2 || (this.v2 = new THREE.Vector3()); v.copy(p).project(cam);
+    if (v.z > 1) return null;
+    const w = this.vw, h = this.vh, t = !!this.G?.touch;
+    const x0 = w * (t ? 0.25 : 0.22), x1 = w * (t ? 0.74 : 0.78), y0 = h * (t ? 0.3 : 0.14), y1 = h * (t ? 0.74 : 0.8);
+    const out = this.scOut || (this.scOut = { x: 0, y: 0 });
+    out.rx = (v.x + 1) / 2 * w; out.ry = (1 - v.y) / 2 * h;
+    out.x = Math.max(x0, Math.min(x1, out.rx)); out.y = Math.max(y0, Math.min(y1, out.ry)); out.x0 = x0; out.x1 = x1; out.y0 = y0; out.y1 = y1;
+    return out;
   }
   toast(t) { this.G.ui.toast(t); }
   after(t, fn) { this.timers.push({ t, fn }); }
@@ -486,13 +523,15 @@ export class FX {
     this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 160);
     for (const e of this.bolts) if (e.life > 0) e.life -= dt;
     this.screenFlash = Math.max(0, this.screenFlash - dt * 1.5);
+    this.cam = camera; this.vw = w; this.vh = h;
     for (const e of this.nums) {
-      if (e.life <= 0) { if (e.d.style.opacity !== '0') e.d.style.opacity = '0'; continue; }
+      if (e.life <= 0) { if (e.d.style.opacity !== '0') e.d.style.opacity = '0'; e.sx = null; continue; }
       e.life -= dt; e.p.y += dt * 1.2;
-      this.v.copy(e.p).project(camera);
-      if (this.v.z > 1) { e.d.style.opacity = '0'; continue; }
-      e.d.style.transform = `translate(${((this.v.x + 1) / 2 * w) | 0}px,${((1 - this.v.y) / 2 * h) | 0}px)`;
-      e.d.style.opacity = String(Math.min(1, e.life * 3));
+      const sc = this.numScreen(e.p);
+      if (!sc) { e.d.style.opacity = '0'; e.sx = null; continue; }
+      e.sx = Math.max(sc.x0, Math.min(sc.x1, sc.rx + (e.dx || 0))); e.sy = Math.max(sc.y0 - 36, Math.min(sc.y1 + 30, sc.ry + (e.dy || 0) + (e.oy || 0)));
+      e.d.style.transform = `translate(${e.sx | 0}px,${e.sy | 0}px) translate(-50%,-50%)`;
+      e.d.style.opacity = String(Math.min(1, e.life * 3) * Math.max(0, Math.min(1, (e.sy - (sc.y0 - 36)) / 20)));   // fades out rising past the top of the safe area
     }
   }
 

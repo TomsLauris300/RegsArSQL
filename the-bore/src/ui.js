@@ -19,7 +19,7 @@ import { EVENTS } from './events.js';
 import { dailyProgress, dailyMod, dailyReward } from './daily.js';
 import { ASC_UPS, ascCost, ascAvailable, ASC_MIN_LAYER, ascResetsLeft, ascResetsNeed } from './ascend.js';
 import { worksTab, worksAct, awakenHtml, worksHint, WORKS_CSS, stores as worksStores } from './works-ui.js';
-import { ladder, confirmCard, autoControls, breachTab, legacyTab, prestigeAct, readyLine, PRESTIGE_CSS } from './prestige-ui.js';
+import { ladder, confirmCard, confirmBtns, keepLose, autoControls, breachTab, legacyTab, prestigeAct, readyLine, PRESTIGE_CSS } from './prestige-ui.js';
 import { TRIALS, trialById } from './trials.js';
 import { boonById, BOONS, BOON_RARITY } from './boons.js';
 import { PRESSURES, PRESSURE_UNLOCK, pressureBonus } from './pressure.js';
@@ -41,8 +41,16 @@ export class UI {
     this.G = G; this.cache = {}; this.tab = 'Launcher'; this.mode = 'workshop'; this.confirmReset = false;
     $('tabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.tab = t.dataset.tab; this.confirmReset = this.confirmAsc = this.confirm3 = false; G.sfx.ui(); this.renderShop(); $('shopBody').scrollTop = 0; } });
     // never re-render the panel between mousedown and click, or the click lands on a dead node
-    $('shop').addEventListener('pointerdown', () => { this.press = true; }); const unpress = () => setTimeout(() => { this.press = false; }, 60);
-    for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, unpress);
+    // touch: a finger counts as down from touchstart to the last touchend (a scroll fires pointercancel
+    // early, which must not let a live refresh swap the panel under the finger)
+    const unpress = () => { clearTimeout(this.unpT); this.unpT = setTimeout(() => { this.press = false; }, 250); };
+    $('shop').addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') { clearTimeout(this.unpT); this.press = true; } });
+    $('shop').addEventListener('touchstart', () => { clearTimeout(this.unpT); this.press = true; }, { passive: true });
+    for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if (e.pointerType !== 'touch') unpress(); });
+    for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, e => { if (!e.touches || !e.touches.length) unpress(); });
+    addEventListener('blur', unpress);
+    $('shopBody').addEventListener('scroll', () => { this.scrollT = performance.now(); }, { passive: true });
+    $('tabs').addEventListener('scroll', () => this.tabHints(), { passive: true });
     $('shopBody').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
     $('wallet').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
     $('shopBody').addEventListener('change', e => { const c = e.target.closest('input[data-act]'); if (c) this.act(c.dataset.act, c.dataset.id); });
@@ -87,11 +95,11 @@ export class UI {
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   }
   // Toasts queue up and show one or two at a time; repeats merge into a counter instead of stacking.
-  // keep toasts to one short line: drop asides in brackets and everything after the first sentence
+  // keep toasts short: drop asides in brackets and everything after the first sentence (up to two lines)
   terse(t) {
     if (typeof t !== 'string') return t;
     let s = t.replace(/\s*\([^)]*\)/g, '').replace(/\.\s.*$/, '.').replace(/\.$/, '');
-    const cap = this.G.touch ? 38 : 56; if (s.length > cap) s = s.slice(0, cap - 1).replace(/\s+\S*$/, '') + '…';
+    const cap = this.G.touch ? 84 : 112; if (s.length > cap) s = s.slice(0, cap - 1).replace(/\s+\S*$/, '') + '…';
     return s;
   }
   toast(text) {
@@ -111,7 +119,7 @@ export class UI {
     // phones: one message at a time, and none while a reward card is up
     if (this.G.touch && this.busyCard() && Q.length) { clearTimeout(this.tpk); this.tpk = setTimeout(() => this.toastPump(), 600); return; }
     while (box.children.length < max && Q.length) {
-      const { t, n } = Q.shift(), d = document.createElement('div'); d.className = 'toast p'; d._t = t; d.textContent = t;
+      const { t, n } = Q.shift(), d = document.createElement('div'); d.className = 'toast p' + (t.length > (this.G.touch ? 40 : 56) ? ' long' : ''); d._t = t; d.textContent = t;
       if (n > 1) { const b = document.createElement('b'); b.textContent = 'x' + n; d.appendChild(b); d.classList.add('x'); }
       box.appendChild(d); d._k = setTimeout(() => this.toastDone(d), Q.length > 1 ? 1300 : 2000);
     }
@@ -139,7 +147,7 @@ export class UI {
     // the hint always follows the active order, so tip and objective never disagree
     // stalled with a good reset available: say so before anything else
     const sgN = G.shardGain();
-    if (!S.trial && G.stalled(240) && sgN >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Progress is slowing. A <span>Depth Reset</span> now pays <span>${sgN} Core shards</span>: Workshop [Tab] > Deep Core`;
+    if (!S.trial && G.stalled(240) && sgN >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Progress is slowing. A <span>Depth Reset</span> now pays <span>${fmt(sgN)} Core shards</span>: Workshop [Tab] > Deep Core`;
     const full = S.carryN >= G.m.carry ? `<span>SACK FULL</span>: ${inCamp ? 'unload at the <span>REFINERY [E]</span>' : 'ride the <span>cart [E]</span> back to camp'}<br>` : '';
     const hints = {
       blocks: S.stats.blocks < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Balls bounce at a perfect mirror angle') : null,
@@ -168,8 +176,8 @@ export class UI {
     const next = Math.ceil(n / 10) * 10;
     if (S.trial) { const t = trialById(S.trial.id); const left = this.G.m.timeLimit ? ` · ${fmtTime(Math.max(0, this.G.m.timeLimit - (S.stats.time - S.trial.start)))} left` : ''; return `<span>TRIAL: ${t.name}</span> · ${t.rule}. Reach <span>layer ${S.trial.goal}</span>${left}`; }
     let g = `Break <span>layer ${n}</span>. Warden at layer ${next}`;
-    const sg = this.G.shardGain(); if (sg >= 3 && sg >= 0.6 * Math.min(...PERKS.filter(p => S.perks[p.id] < p.max).map(p => perkCost(p, S.perks[p.id])), 1e9)) g += `<br>Depth Reset ready: <span>${sg} shards</span> (Workshop, Deep Core)`;
-    const eg = this.G.essenceGain(); if (eg > 0) g += `<br><span>ASCEND</span> ready: ${eg} Void Essence (Workshop, Ascension)`;
+    const sg = this.G.shardGain(); if (sg >= 3 && sg >= 0.6 * Math.min(...PERKS.filter(p => S.perks[p.id] < p.max).map(p => perkCost(p, S.perks[p.id])), 1e9)) g += `<br>Depth Reset ready: <span>${fmt(sg)} shards</span> (Workshop, Deep Core)`;
+    const eg = this.G.essenceGain(); if (eg > 0) g += `<br><span>ASCEND</span> ready: ${fmt(eg)} Void Essence (Workshop, Ascension)`;
     return g;
   }
 
@@ -219,8 +227,17 @@ export class UI {
 
   update() {
     const G = this.G, S = G.S;
-    // keep an open panel honest: re-render when the wallet or research moved (at most 2x a second)
-    if (G.shopOpen && !this.press && performance.now() - (this.lastRender || 0) > 700 && (this.dirty || this.wallet() !== this.walletSig)) this.renderShop();
+    // keep an open panel honest: re-render when the wallet or research moved. Never under a finger or a
+    // scroll, at most ~1.4x a second (the Works tab, whose timers tick every second, every 1.5 s), and
+    // renderShop only touches the DOM when the markup really changed
+    if (G.shopOpen && !this.press) {
+      const now = performance.now();
+      if (now - (this.scrollT || 0) > 400 && now - (this.lastRender || 0) > (this.tab === 'Works' ? 1500 : 700) && (this.dirty || this.wallet() !== this.walletSig)) this.renderShop();
+    }
+    // HUD noise (combo chip, FRENZY, callouts, damage numbers, the station prompt) stays out of menus
+    const inCamp = G.player.pos.z > 0.5, modal = G.menuOpen || !!(G.boonOpen && G.boonOpen()) || !!(G.cacheOpen && G.cacheOpen()) || $('report').classList.contains('on');
+    if (this.cache.modal !== modal) { this.cache.modal = modal; document.body.classList.toggle('modal', modal); }
+    if (this.cache.camp !== inCamp) { this.cache.camp = inCamp; document.body.classList.toggle('camp', inCamp); }
     const st = stratumOf(S.layer); const F = G.layers.front();
     this.set('stratum', st.name.toUpperCase());
     const sc = '#' + (st.lamp ?? 0xffb347).toString(16).padStart(6, '0'); if (this.cache.sc !== sc) { this.cache.sc = sc; $('depthP').style.setProperty('--sc', sc); }
@@ -262,14 +279,14 @@ export class UI {
     this.show('fusion', fl.length > 0);
     this.set('fusion', fl.length ? fl.map(f => f.name).join(' + ') : '');
     const c = G.comboN;
-    this.show('combo', c >= 5); this.set('comboN', 'x' + c + (c >= 10 ? `  +${Math.round((G.comboMul() - 1) * 100)}% dmg` + (c >= 100 ? ' MAX' : '') : ''));
+    this.show('combo', c >= 5 && !modal && !inCamp); this.set('comboN', 'x' + c + (c >= 10 ? `  +${Math.round((G.comboMul() - 1) * 100)}% dmg` + (c >= 100 ? ' MAX' : '') : ''));
     const pw = G.power; const act = [];
     if (pw.multi > 0) act.push(`MULTIBALL ${Math.ceil(pw.multi)}s`); if (pw.over > 0) act.push(`OVERCHARGE ${Math.ceil(pw.over)}s`);
     if (pw.rapid > 0) act.push(`RAPID ${Math.ceil(pw.rapid)}s`); if (pw.vacuum > 0) act.push('VACUUM');
     if (pw.laser > 0) act.push(`LASER SIGHT ${Math.ceil(pw.laser)}s`); if (pw.gold > 0) act.push(`GOLD FEVER ${Math.ceil(pw.gold)}s`);
     this.show('power', act.length > 0); this.set('power', act.join(' · '));
     const pr = (G.input.fire || (G.touch && G.aimBlock && G.S.settings.autofire)) && G.player.pos.z < 0 ? '' : G.player.prompt;  // don't cover the wall while shooting
-    this.show('prompt', !!pr); if (pr) this.set('prompt', this.tt(pr), 'innerHTML');
+    this.show('prompt', !!pr && !modal); if (pr) this.set('prompt', this.tt(pr), 'innerHTML');
     // target readout: what the crosshair is on (name, HP; a one-line explainer while the type is new)
     this.tgtT = (this.tgtT || 0) - 1;
     if (this.tgtT <= 0) {
@@ -309,7 +326,7 @@ export class UI {
     const R = S.research; let rs = '';
     if (R.cur) { const n = RESEARCH.find(r => r.id === R.cur); rs = `LAB ${Math.floor(100 * R.prog / n.time)}% · ${fmtTime((n.time - R.prog) / G.m.labSpeed)}`; }
     this.set('resT', rs); this.show('resT', !!rs);
-    this.show('frenzy', G.frenzy > 0); if (G.frenzy > 0) this.set('frenzy', `FRENZY ${G.frenzy.toFixed(1)}s`);
+    this.show('frenzy', G.frenzy > 0 && !modal && !inCamp); if (G.frenzy > 0) this.set('frenzy', `FRENZY ${G.frenzy.toFixed(1)}s`);
     const rich = F && (F.rich || F.ax); this.show('richT', !!rich);
     if (this.cache.richD !== !!rich) { this.cache.richD = !!rich; $('richDot').classList.toggle('on', !!rich); }
     if (rich) { this.set('richT', F.ax ? `ELITE · ${F.ax.name.toUpperCase()}: ${F.ax.desc}` : 'RICH VEIN: this wall is loaded'); const col = F.ax ? '#' + F.ax.color.toString(16).padStart(6, '0') : '#ffd700'; if (this.cache.richC !== col) { this.cache.richC = col; $('richT').style.color = col; $('richDot').style.background = col; } }
@@ -430,15 +447,36 @@ export class UI {
 
   renderShop() {
     const S = this.G.S;
-    $('wallet').innerHTML = `<span title="Credits">${ico('cr', 16)}<b>${fmt(S.credits)}</b></span><span title="Iron bars">${ico('bar', 16)}<b>${fmt(S.ware.bar)}</b></span><span title="Lenses">${ico('lens', 16)}<b>${fmt(S.ware.lens)}</b></span><span title="Gold ingots">${ico('ingot', 16)}<b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span title="Core shards">${ico('shards', 16)}<b>${S.shards}</b></span>` : ''}`;
+    let wh = `<span title="Credits">${ico('cr', 16)}<b>${fmt(S.credits)}</b></span><span title="Iron bars">${ico('bar', 16)}<b>${fmt(S.ware.bar)}</b></span><span title="Lenses">${ico('lens', 16)}<b>${fmt(S.ware.lens)}</b></span><span title="Gold ingots">${ico('ingot', 16)}<b>${fmt(S.ware.ingot)}</b></span>${S.shards || S.resets ? `<span title="Core shards">${ico('shards', 16)}<b>${fmt(S.shards)}</b></span>` : ''}`;
     // goods waiting: sell them right here instead of walking to the Exchange
     const goods = S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap;
-    if (goods >= 1 && S.up.autosell <= 0) $('wallet').insertAdjacentHTML('beforeend', `<button class="wsell" data-act="sellall">Sell goods</button>`);
+    if (goods >= 1 && S.up.autosell <= 0) wh += `<button class="wsell" data-act="sellall">Sell goods</button>`;
+    // only touch the DOM where something changed: a live refresh must not reset scroll or swap nodes
+    if (this.walletH !== wh || !$('wallet').firstChild) { this.walletH = wh; $('wallet').innerHTML = wh; }
     seen(S, this.tab);
-    $('tabs').innerHTML = this.tabs().map(t => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${t}${isNew(S, t) ? '<em class="new">NEW</em>' : ''}</button>`).join('');
+    const th = this.tabs().map(t => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${t}${isNew(S, t) ? '<em class="new">NEW</em>' : ''}</button>`).join('');
+    if (this.tabsH !== th || !$('tabs').firstChild) { this.tabsH = th; $('tabs').innerHTML = th; }
+    // (after layout: on open the panel is still hidden while this runs)
+    const into = this.tabShown !== this.tab + this.mode; this.tabShown = this.tab + this.mode;
+    requestAnimationFrame(() => { if (into) this.tabIntoView(); this.tabHints(); });
     const fn = { 'Ball Lab': this.lab, 'Deep Core': this.core, Codex: this.codex, Market: this.market, Contracts: this.contracts, Talents: this.talents, Relics: this.relics, Milestones: this.milestones, Research: this.research, Companions: this.companions, Ascension: this.ascension, 'Core Breach': () => breachTab(this.G, this), Works: () => worksTab(this.G, this), Monument: () => legacyTab(this.G), 'Dig Pass': this.passTab, Gear: () => lootTab(this.G, 'Gear'), Collection: () => lootTab(this.G, 'Collection'), Boosts: () => lootTab(this.G, 'Boosts') }[this.tab] || this.upgrades;
-    const body = $('shopBody'), sc = body.scrollTop; body.innerHTML = fn.call(this); if (this.G.touch) this.fold(body); body.scrollTop = sc;
-    this.dirty = false; this.walletSig = this.wallet(); this.lastRender = performance.now();
+    const body = $('shopBody'), html = fn.call(this);
+    if (html !== this.bodyH || !body.firstChild) { this.bodyH = html; const sc = body.scrollTop; body.innerHTML = html; if (this.G.touch) this.fold(body); body.scrollTop = this.toTop ? 0 : sc; this.renders = (this.renders || 0) + 1; }
+    this.dirty = false; this.toTop = false; this.walletSig = this.wallet(); this.lastRender = performance.now();
+    // a prestige button just asked for confirmation: bring its card (buttons on top) into view
+    if (this.wantConfirm) { this.wantConfirm = false; const c = body.querySelector('.pconfirm'); if (c) { let y = 0, e = c; while (e && e !== body) { y += e.offsetTop; e = e.offsetParent; } if (e === body && (y < body.scrollTop || y + Math.min(c.offsetHeight, body.clientHeight - 16) > body.scrollTop + body.clientHeight)) body.scrollTop = Math.max(0, y - 8); } }
+  }
+  // the tab strip scrolls sideways on phones: fade + arrow on the side that has more tabs
+  tabHints() {
+    const t = $('tabs'), w = $('tabw'); if (!t || !w) return;
+    const l = t.scrollLeft > 4, r = t.scrollLeft + t.clientWidth < t.scrollWidth - 4;
+    if (w.classList.contains('l') !== l) w.classList.toggle('l', l);
+    if (w.classList.contains('r') !== r) w.classList.toggle('r', r);
+  }
+  tabIntoView() {
+    const t = $('tabs'), b = t && t.querySelector('button.on'); if (!b || t.scrollWidth <= t.clientWidth) return;
+    const x = b.offsetLeft - t.offsetLeft, want = x - (t.clientWidth - b.offsetWidth) / 2;
+    t.scrollLeft = Math.max(0, Math.min(t.scrollWidth - t.clientWidth, want));
   }
   // phones: each headed section folds away, long explanations hide behind an (i) chip,
   // and terse cards remember which ones were opened for details
@@ -447,7 +485,7 @@ export class UI {
     for (const el of [...body.children]) {
       if (el.matches('h2,h3.sech')) {
         const key = this.tab + ':' + el.textContent.replace(/[^A-Za-z' ]+/g, ' ').trim().slice(0, 28);
-        cur = document.createElement('details'); cur.className = 'sec'; cur.dataset.sec = key; cur.open = key in this.secOpen ? !!this.secOpen[key] : !body.querySelector('details.sec');   // the first section starts open
+        cur = document.createElement('details'); cur.className = 'sec'; cur.dataset.sec = key; cur.open = key in this.secOpen ? !!this.secOpen[key] : el.dataset.open === '1' || !body.querySelector('details.sec');   // the first section starts open
         const sm = document.createElement('summary'); el.replaceWith(cur); el.removeAttribute('style'); sm.appendChild(el); cur.appendChild(sm);
         continue;
       }
@@ -527,12 +565,12 @@ export class UI {
   }
   core() {
     const S = this.G.S; const gain = this.G.shardGain();
-    let html = ladder(this.G) + autoControls(this.G, 1) + (this.confirmReset && gain > 0 ? confirmCard(this.G, 1, gain) : '') + `<div class="up" style="margin-bottom:12px"><div class="t"><span>DEPTH RESET</span><span class="small">deepest this run: layer ${S.maxLayer}</span></div>
+    const conf = this.confirmReset && gain > 0;
+    let html = ladder(this.G) + autoControls(this.G, 1) + `<div class="up" style="margin-bottom:12px"><div class="t"><span>DEPTH RESET</span><span class="small">deepest this run: layer ${S.maxLayer}</span></div>
       <div class="d">Seal the Bore and start again from layer 1, stronger.<br>
-      <span style="color:#9aff9a">KEEP:</span> Core shards and perks, relics, research, companions, caches, fusions, trails, achievements.<br>
-      <span style="color:#ff8a6a">LOSE:</span> credits, goods, workshop upgrades, mods, level and talents, Warden boons.<br>
-      Reset now for <b style="color:var(--acc)">${gain}</b> shard${gain === 1 ? '' : 's'}${gain > 0 ? ` (${this.shardPreview(gain)})` : ''}. <span class="small kb">Shards = ((deepest - 10) / 2)^1.3 + 2 per Warden this run.</span></div>
-      <div class="c"><button class="go" data-act="reset" ${gain > 0 ? '' : 'disabled'}>${this.confirmReset ? (this.G.touch ? 'Tap' : 'Click') + ' again to confirm' : gain > 0 ? 'Depth Reset' : `Reach layer ${PRESTIGE_MIN_LAYER}`}</button></div></div>`;
+      ${conf ? '' : keepLose(1) + '<br>'}
+      Reset now for <b style="color:var(--acc)">${fmt(gain)}</b> shard${gain === 1 ? '' : 's'}${gain > 0 ? ` (${this.shardPreview(gain)})` : ''}. <span class="small kb">Shards = ((deepest - 10) / 2)^1.3 + 2 per Warden this run.</span></div>
+      ${conf ? confirmCard(this.G, 1, gain, confirmBtns(this.G, 1, 'reset', 'Depth Reset')) : `<div class="c"><button class="go" data-act="reset" ${gain > 0 ? '' : 'disabled'}>${gain > 0 ? 'Depth Reset' : `Reach layer ${PRESTIGE_MIN_LAYER}`}</button></div>`}</div>`;
     if (S.resets >= PRESSURE_UNLOCK) {
       const nx = S.pressureNext, b = pressureBonus(nx), cur = pressureBonus(S.pressure);
       html += `<h2 style="font-size:26px;margin:4px 0 6px">PRESSURE <span class="small">next run: +${Math.round(b * 100)}% shards${cur ? ` · this run: +${Math.round(cur * 100)}%` : ''}</span></h2><p class="small" style="margin:0 0 8px">Make your next run harder to earn more Core shards from it. Applies from the next Depth Reset (not during Trials).</p><div class="grid" style="margin-bottom:14px">` + PRESSURES.map(p => {
@@ -549,7 +587,7 @@ export class UI {
     }
     html += `<h2 style="font-size:26px;margin:4px 0 6px">CORE PERKS <span class="small">${fmt(S.shards)} shards</span></h2><div class="grid">` + PERKS.map(p => {
       const l = S.perks[p.id], max = l >= p.max, c = perkCost(p, l);
-      const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button data-act="perk" data-id="${p.id}" ${S.shards >= c ? '' : 'disabled'}>Buy</button> <span class="cost ${S.shards >= c ? '' : 'no'}">${c} shard${c === 1 ? '' : 's'}</span>`;
+      const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button data-act="perk" data-id="${p.id}" ${S.shards >= c ? '' : 'disabled'}>Buy</button> <span class="cost ${S.shards >= c ? '' : 'no'}">${fmt(c)} shard${c === 1 ? '' : 's'}</span>`;
       return `<div class="up tcard" data-k="p:${p.id}"><div class="t"><span>${p.name}</span><span class="small">Lv ${l}/${p.max}</span></div><div class="d">Now: ${p.desc(l)}${max ? '' : `<br>Next: ${p.desc(l + 1)}`}</div><div class="c">${btn}</div></div>`;
     }).join('') + '</div>';
     return html;
@@ -593,8 +631,9 @@ export class UI {
       const arrow = tr > 0.01 ? 'rising' : tr < -0.01 ? 'falling' : 'steady';
       return `<div class="up"><div class="t"><span>${GOOD_NAME[g]}</span><span class="${tr > 0.01 ? 'up1' : tr < -0.01 ? 'dn1' : 'st1'}">${arrow} x${m.toFixed(2)}</span></div><div class="d">${fmt(n)} in stock · ${p.toFixed(1)} cr each<br>Worth ${fmt(n * p)} cr now</div><div class="c"><button data-act="sell" data-id="${g}" ${n > 0 ? '' : 'disabled'}>Sell all</button></div></div>`;
     }).join('') + '</div>';
-    html += `<div class="c" style="margin-top:12px"><button class="go" data-act="sellall">Sell everything</button> <label class="small"><input type="checkbox" data-act="reserve" ${S.keepReserve !== false ? 'checked' : ''}> keep a crafting reserve (bars, lenses${this.G.works.unlocked() ? ", plus the Fabricator's next parts" : ""})</label></div>`;
-    if (this.G.works.unlocked() && Object.keys(S.works.seen).length) html += `<h3 class="sech">Works goods</h3>` + worksStores(this.G, this);
+    html += `<div class="c" style="margin-top:12px"><button class="go" data-act="sellall">Sell everything</button>  <label class="small rsv"><input type="checkbox" data-act="reserve" ${S.keepReserve !== false ? 'checked' : ''}> keep a crafting reserve (bars, lenses${this.G.works.unlocked() ? ", plus the Fabricator's next parts" : ""})</label></div>`;
+    // one flat section (open by default): the kinds are plain sub-headings, not nested folds
+    if (this.G.works.unlocked() && Object.keys(S.works.seen).length) html += `<h3 class="sech" data-open="1">Works goods</h3>` + worksStores(this.G, this).replace(/<h3 class="sech">/g, '<h4 class="wk-sub">').replace(/<\/h3>/g, '</h4>');
     return html;
   }
 
@@ -640,17 +679,19 @@ export class UI {
 
   ascension() {
     const G = this.G, S = G.S, A = S.asc, gain = G.essenceGain();
-    let html = ladder(G) + autoControls(G, 2) + (this.confirmAsc && gain > 0 ? confirmCard(G, 2, gain) : '') + `<div class="up" style="margin-bottom:10px;border-color:#b98aff"><div class="t"><span style="color:#d6b8ff">ASCENSION ${A.n ? '· ' + A.n + ' done' : ''}</span><span class="small">${A.essence} Void Essence</span></div>
+    const conf = this.confirmAsc && gain > 0;
+    let html = ladder(G) + autoControls(G, 2) + `<div class="up" style="margin-bottom:10px;border-color:#b98aff"><div class="t"><span style="color:#d6b8ff">ASCENSION ${A.n ? '· ' + A.n + ' done' : ''}</span><span class="small">${fmt(A.essence)} Void Essence</span></div>
       <div class="d">Do ${ascResetsNeed(S)} Depth Reset${ascResetsNeed(S) > 1 ? 's' : ''}, then break layer ${ASC_MIN_LAYER} in one run, and reforge the Bore.${ascResetsLeft(S) ? ` <b style="color:var(--acc)">${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''} needed.</b>` : ''} Ascending wipes Core shards and perks on top of a Depth Reset. Research, companions, relics, milestones and orders stay.<br>
-      Essence = 5 x ((deepest - 50) / 10)^1.5 + sqrt(shards earned since your last Ascension) / 2, x1.3 for every Ascension already done. Deepest this run: layer ${S.maxLayer}. Ascend now for <b style="color:#d6b8ff">${gain}</b>.</div>
-      <div class="c"><button class="go" data-act="ascend" ${gain > 0 ? '' : 'disabled'}>${this.confirmAsc ? (this.G.touch ? 'Tap' : 'Click') + ' again: this wipes shards and perks' : gain > 0 ? 'Ascend' : ascResetsLeft(S) ? `${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''}` : `Reach layer ${ASC_MIN_LAYER}`}</button></div></div>`;
+      Deepest this run: layer ${S.maxLayer}. Ascend now for <b style="color:#d6b8ff">${fmt(gain)}</b>.</div>
+      ${conf ? confirmCard(G, 2, gain, confirmBtns(G, 2, 'ascend', 'Ascend (wipes shards and perks)')) : `<div class="c"><button class="go" data-act="ascend" ${gain > 0 ? '' : 'disabled'}>${gain > 0 ? 'Ascend' : ascResetsLeft(S) ? `${ascResetsLeft(S)} more Depth Reset${ascResetsLeft(S) > 1 ? 's' : ''}` : `Reach layer ${ASC_MIN_LAYER}`}</button></div>`}</div>
+      <p class="small" style="margin:0 0 8px">How Essence is counted: 5 x ((deepest - 50) / 10)^1.5 + sqrt(shards earned since your last Ascension) / 2, x1.3 for every Ascension already done.</p>`;
     const W = 205, H = 84, SX = 112, SY = 100;
     const w = 6 * SX + W, h = Math.max(...ASC_UPS.map(u => u.y)) * SY + H + 4;
     const lines = ASC_UPS.flatMap(u => u.req.map(q => { const a = ASC_UPS.find(x => x.id === q); const on = (A.up[q] || 0) > 0; return `<line x1="${a.x * SX + W / 2}" y1="${a.y * SY + H}" x2="${u.x * SX + W / 2}" y2="${u.y * SY}" stroke="${on ? '#b98aff' : '#3a3048'}" stroke-width="3"/>`; })).join('');
     const nodes = ASC_UPS.map(u => {
       const l = A.up[u.id] || 0, av = ascAvailable(S, u), max = l >= u.max, c = ascCost(u, l);
-      const st = l ? 'done' : av ? 'av' : 'lock';
-      return `<button class="rn asc ${st}" data-act="asc" data-id="${u.id}" ${!av || max || A.essence < c ? 'disabled' : ''} title="${u.desc(Math.max(1, l))}" style="left:${u.x * SX}px;top:${u.y * SY}px;width:${W}px;height:${H}px"><b>${u.name} ${l}/${u.max}</b><span class="small">${u.desc(Math.max(1, l))}</span><span class="small">${max ? 'MAX' : c + ' essence'}</span></button>`;
+      const st = l ? 'done' : av ? 'av' : 'lock', dsc = u.desc(Math.max(1, l)).replace(/x(\d{4,})/g, (m, n) => 'x' + fmt(+n));   // big multipliers (Void Core) read like every other number
+      return `<button class="rn asc ${st}" data-act="asc" data-id="${u.id}" ${!av || max || A.essence < c ? 'disabled' : ''} title="${dsc}" style="left:${u.x * SX}px;top:${u.y * SY}px;width:${W}px;height:${H}px"><b>${u.name} ${l}/${u.max}</b><span class="small">${dsc}</span><span class="small">${max ? 'MAX' : fmt(c) + ' essence'}</span></button>`;
     }).join('');
     return html + `<div class="rtree" style="width:${w}px;height:${h}px;transform-origin:0 0;transform:scale(${Math.min(1, 824 / w).toFixed(3)});margin-bottom:${-Math.round(h * (1 - Math.min(1, 824 / w)))}px"><svg width="${w}" height="${h}">${lines}</svg>${nodes}</div>`;
   }
@@ -749,8 +790,8 @@ export class UI {
     if (a === 'qskip') { if (S.stats.time - (S.quest.since || 0) < 600) return G.sfx.deny(); G.skipQuest(); }
     if (a === 'trial') { if (S.trial) return G.sfx.deny(); if (this.confirmTrial !== id) { this.confirmTrial = id; G.sfx.ui(); } else { this.confirmTrial = null; G.depthReset(id); return; } }
     if (a === 'asc') { const u = ASC_UPS.find(x => x.id === id), l = S.asc.up[id] || 0, c = ascCost(u, l); if (!ascAvailable(S, u) || l >= u.max || S.asc.essence < c) return G.sfx.deny(); S.asc.essence -= c; S.asc.up[id] = l + 1; G.sfx.levelup(); G.refresh(); }
-    if (a === 'ascend') { if (!this.confirmAsc) { this.confirmAsc = true; G.sfx.ui(); } else { this.confirmAsc = false; G.ascend(); return; } }
-    if (a === 'reset') { if (!this.confirmReset) { this.confirmReset = true; G.sfx.ui(); } else { this.confirmReset = false; G.depthReset(); return; } }
+    if (a === 'ascend') { if (!this.confirmAsc) { this.confirmAsc = true; this.wantConfirm = true; G.sfx.ui(); } else { this.confirmAsc = false; G.ascend(); return; } }
+    if (a === 'reset') { if (!this.confirmReset) { this.confirmReset = true; this.wantConfirm = true; G.sfx.ui(); } else { this.confirmReset = false; G.depthReset(); return; } }
     if (a === 'reserve') { S.keepReserve = S.keepReserve === false; }
     if (a === 'sell' || a === 'sellall') { const keep = a === 'sellall' && S.keepReserve !== false ? { bar: 20, lens: 10 } : {}; const held = {}; for (const k in keep) { held[k] = Math.min(S.ware[k], keep[k]); S.ware[k] -= held[k]; } const got = sell(G, a === 'sell' ? id : null); for (const k in held) S.ware[k] += held[k]; if (got > 0) { G.sfx.cash(); if (G.juice) G.juice.sell(got, $('shop').querySelector(`button[data-act="${a}"]${a === 'sell' ? `[data-id="${id}"]` : ''}`)); else this.toast(`Sold for ${fmt(got)} cr`); if (S.tutorial === 3) S.tutorial = 4; } else G.sfx.deny(); }
     if (a === 'claim') G.claimContract(+id);

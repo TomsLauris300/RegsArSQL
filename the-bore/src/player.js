@@ -219,8 +219,17 @@ export class Player {
   }
 
   interact() {
-    const G = this.G; let best = null, bd = 2.6;
-    for (const s of G.stations()) { const d = Math.hypot(s.pos.x - this.pos.x, s.pos.z - this.pos.z); if (d < bd) { bd = d; best = s; } }
+    // every station in reach (big props carry a larger radius `r`); with several in reach, the one you
+    // FACE wins, so standing between the refinery and the fabricator looking at the fabricator picks it
+    const G = this.G; let best = null, bs = -Infinity;
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    for (const s of G.stations()) {
+      const dx = s.pos.x - this.pos.x, dz = s.pos.z - this.pos.z, d = Math.hypot(dx, dz), r = s.r || 2.6;
+      if (d >= r) continue;
+      const dot = d < 0.6 ? 1 : (dx * fx + dz * fz) / d;
+      const sc = dot - 0.25 * d / r;
+      if (sc > bs) { bs = sc; best = s; }
+    }
     this.target = best; this.prompt = best ? `<b>[E]</b> ${best.label()}` : '';
   }
 }

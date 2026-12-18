@@ -131,8 +131,9 @@ export function initTouch(G, I, api) {
     if (root.classList.contains('on') !== on) root.classList.toggle('on', on);
     if (!on) return;
     const S = G.S, P = G.player, cn = (S.caches.iron || 0) + (S.caches.silver || 0) + (S.caches.core || 0);
-    put('bar', S.level >= 5, P.cdF > 0 ? Math.ceil(P.cdF) + 's' : 'BARRAGE');
-    put('shock', S.level >= 15, P.cdR > 0 ? Math.ceil(P.cdR) + 's' : 'SHOCK');
+    const front = P.pos.z < 0.5;   // abilities only matter at the wall: hide them in camp
+    put('bar', S.level >= 5 && front, P.cdF > 0 ? Math.ceil(P.cdF) + 's' : 'BARRAGE');
+    put('shock', S.level >= 15 && front, P.cdR > 0 ? Math.ceil(P.cdR) + 's' : 'SHOCK');
     put('cache', cn > 0, `CACHE ${cn}`);
     put('alt', S.level >= 8, 'CHARGE');
     put('use', !!P.target, 'USE');

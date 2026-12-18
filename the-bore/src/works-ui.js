@@ -122,7 +122,7 @@ export function worksAct(G, ui, a, id) {
   if (!a || a[0] !== 'w') return false;
   const ok = v => { (v ? G.sfx.ui : G.sfx.deny)?.(); return true; };
   switch (a) {
-    case 'wsub': ui.worksSub = id; return ok(true);
+    case 'wsub': if (ui.worksSub !== id) ui.toTop = true; ui.worksSub = id; return ok(true);
     case 'wplant': { const [i, k] = id.split(':'); return ok(w.plant(+i, k)); }
     case 'wplantall': return ok(w.plantAll() > 0);
     case 'wharv': { const n = w.harvest(+id); if (n) G.sfx.cash?.(); return ok(!!n); }

@@ -29,16 +29,27 @@ export function ladder(G) {
   return `<div class="pladder">${rows}${lg}</div>`;
 }
 
-// The confirm card: shown after the first press of a prestige button
-export function confirmCard(G, tier, gain) {
+// The confirm card: shown after the first press of a prestige button. Its buttons sit at the top of
+// the card, so the second tap is right where the first one revealed it.
+export function confirmCard(G, tier, gain, btns = '') {
   const t = TIERS[tier - 1], K = KEEPS[tier], marks = marksFor(tier, gain);
-  return `<div class="pconfirm" style="--tc:${t.color}"><div class="pc-h">${t.name.toUpperCase()}: +${fmt(gain)} ${t.cur}${marks ? ` · +${marks} Legacy` : ''}</div>
+  return `<div class="pconfirm" style="--tc:${t.color}"><div class="pc-h">${t.name.toUpperCase()}: +${fmt(gain)} ${t.cur}${marks ? ` · +${fmt(marks)} Legacy` : ''}</div>${btns}
     <div class="pc-cols"><div><u>KEEP</u>${K.keep.map(x => `<span>✓ ${x}</span>`).join('')}</div><div><u>RESET</u>${K.wipe.map(x => `<span>✕ ${x}</span>`).join('')}</div></div></div>`;
 }
 
+// the confirm-state buttons (second tap + cancel)
+export function confirmBtns(G, tier, act, label) {
+  return `<div class="c"><button class="go" data-act="${act}" style="--tc:${TIERS[tier - 1].color}">${tap(G)} again: ${label}</button> <button data-act="pcancel" data-id="${tier}">Cancel</button></div>`;
+}
+// the same KEEP / LOSE lists the confirm card shows, as one line each
+export function keepLose(tier) {
+  const K = KEEPS[tier];
+  return `<span style="color:#9aff9a">KEEP:</span> ${K.keep.join(', ')}.<br><span style="color:#ff8a6a">LOSE:</span> ${K.wipe.join(', ')}.`;
+}
 export function prestigeButton(G, ui, tier, gain, act, label, needText) {
   const key = 'confirm' + tier, on = ui[key];
-  return (on && gain > 0 ? confirmCard(G, tier, gain) : '') + `<div class="c"><button class="go" data-act="${act}" ${gain > 0 ? '' : 'disabled'} style="--tc:${TIERS[tier - 1].color}">${on && gain > 0 ? `${tap(G)} again: ${label}` : gain > 0 ? `${label} +${fmt(gain)}` : needText}</button>${on && gain > 0 ? ` <button data-act="pcancel" data-id="${tier}">Cancel</button>` : ''}</div>`;
+  if (on && gain > 0) return confirmCard(G, tier, gain, confirmBtns(G, tier, act, label));
+  return `<div class="c"><button class="go" data-act="${act}" ${gain > 0 ? '' : 'disabled'} style="--tc:${TIERS[tier - 1].color}">${gain > 0 ? `${label} +${fmt(gain)}` : needText}</button></div>`;
 }
 
 // auto-prestige controls (Echo Protocol for tier 1, Eternal Return for tier 2)
@@ -62,7 +73,7 @@ export function breachTab(G, ui) {
   const st = tierStatus(G)[2];
   let html = ladder(G);
   html += `<div class="up ptier" style="--tc:${TIERS[2].color};margin-bottom:12px"><div class="t"><span>CORE BREACH</span><span class="small">${S.breach.n} done · deepest this run ${S.maxLayer}</span></div>
-    <div class="d">Tear open the core. Wipes Void Essence and the Reforge chart for <b>Embers</b>, which buy the Ember Forge: a twin launcher, magma balls, ember ore, auto-Ascend.<br><span class="small">Needs ${BREACH_MIN_LAYER}+ and 2 Ascensions since the last Breach. Embers grow with depth past 80 and with Essence earned since your last Breach.</span></div>
+    <div class="d">Tear open the core. Wipes Void Essence and the Reforge chart for <b>Embers</b>, which buy the Ember Forge: a twin launcher, magma balls, ember ore, auto-Ascend.<br><span class="small">Needs layer ${BREACH_MIN_LAYER} and 2 Ascensions since the last Breach. Embers grow with depth past 80 and with Essence earned since your last Breach.</span></div>
     ${prestigeButton(G, ui, 3, gain, 'breach', 'Breach the core', st.need ? `Needs: ${st.need}` : 'Breach')}</div>`;
   html += `<h2 class="ph" style="--tc:${TIERS[2].color}">EMBER FORGE <span class="small">${fmt(S.breach.embers)} embers</span></h2><div class="grid">`;
   html += FORGE.map(u => { const l = S.breach.up[u.id] || 0, c = forgeCost(u, l), av = forgeAvailable(S, u); return nodeCard(u, l, c, av && S.breach.embers >= c && l < u.max, av, S.breach.embers, 'embers', 'forge'); }).join('');
@@ -83,7 +94,7 @@ export function prestigeAct(G, ui, a, id) {
   const S = G.S;
   if (a === 'forge') { const u = FORGE.find(x => x.id === id), l = S.breach.up[id] || 0, c = forgeCost(u, l); if (!forgeAvailable(S, u) || l >= u.max || S.breach.embers < c) { G.sfx.deny(); return true; } S.breach.embers -= c; S.breach.up[id] = l + 1; G.sfx.buy(); G.onUpgrade(); return true; }
   if (a === 'legacy') { const u = LEGACY.find(x => x.id === id), l = S.legacy.up[id] || 0, c = legacyCost(u, l); if (l >= u.max || S.legacy.marks < c) { G.sfx.deny(); return true; } S.legacy.marks -= c; S.legacy.up[id] = l + 1; G.sfx.buy(); G.onUpgrade(); if (id === 'hands') G.headStart(); return true; }
-  if (a === 'breach') { if (!ui.confirm3) { ui.confirm3 = true; G.sfx.ui(); ui.renderShop?.(); } else { ui.confirm3 = false; G.breach(); } return true; }
+  if (a === 'breach') { if (!ui.confirm3) { ui.confirm3 = true; ui.wantConfirm = true; G.sfx.ui(); ui.renderShop?.(); } else { ui.confirm3 = false; G.breach(); } return true; }
   if (a === 'pcancel') { ui['confirm' + id] = false; ui.confirmReset = ui.confirmAsc = false; G.sfx.ui(); ui.renderShop?.(); return true; }
   if (a === 'auto' || a === 'autoup' || a === 'autodn') {
     const t = +id, k = t === 1 ? 'reset' : 'asc', kk = k + 'At';

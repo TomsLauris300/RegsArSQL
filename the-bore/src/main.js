@@ -209,9 +209,9 @@ function start(hotData) {
     if (G.comboN > (S.stats.bestComboQ || 0)) S.stats.bestComboQ = G.comboN;
     if (G.comboN % 5 === 0) G.contractEvent('combo', G.comboN);
     // milestone pops: the combo counter punches and a callout rises from the crosshair
-    if (!G.manual && (G.comboN === 10 || G.comboN === 25 || G.comboN % 50 === 0)) {
+    if (!G.manual && (G.comboN === 10 || G.comboN === 25 || G.comboN % 50 === 0) && !G.menuOpen && G.player.pos.z < 0.5) {   // never over a menu or in camp
       const word = G.comboN >= 200 ? 'UNSTOPPABLE' : G.comboN >= 100 ? 'RAMPAGE' : G.comboN >= 50 ? 'ON FIRE' : G.comboN >= 25 ? 'GREAT' : 'NICE';
-      popText(`x${G.comboN} ${word}!`, { x: innerWidth / 2, y: innerHeight * 0.36 }, 'gold', 1100); bump($('combo'), 1.5, 260);
+      popText(`x${G.comboN} ${word}!`, { x: innerWidth / 2, y: innerHeight * 0.36 }, 'gold combo', 1100); bump($('combo'), 1.5, 260);
       sfx.tick?.(Math.min(24, G.comboN / 5)); G.buzz(12);
     }
   };
@@ -297,7 +297,7 @@ function start(hotData) {
       ['Tunnel events', (st.events || 0) - (R.events || 0)], ['Gremlins caught', (st.gremlins || 0) - (R.gremlins || 0)],
     ];
     const bl = Object.keys(S.boons || {}); if (bl.length) rows.push(['Boons', bl.map(id => boonById(id).name + (S.boons[id] > 1 ? ' x' + S.boons[id] : '')).join(', ')]);
-    let html = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('');
+    let html = rows.map(([k, v]) => k === 'Boons' ? `<span class="wide">${k}</span><b class="wide">${v}</b>` : `<span>${k}</span><b>${v}</b>`).join('');
     html += extra.map(([k, v]) => `<span>${k}</span><b class="rec">${v}</b>`).join('');
     const recs = Object.keys(S.records).map(Number).sort((a, b) => a - b).filter(k => k <= S.maxLayer).slice(-4);
     if (recs.length) html += `<span class="hd">YOUR SPEED RECORDS</span>` + recs.map(k => `<span>Layer ${k}</span><b>${fmtTime(S.records[k])}</b>`).join('');
@@ -306,6 +306,9 @@ function start(hotData) {
   };
   G.showReport = rep => {
     if (G.manual) return;
+    // the prestige cinematic is still drawing its title: show the report once it has finished
+    // (the world holds still meanwhile, so no boon draft or cache opens in between)
+    if (G.fx && G.fx.pres) { G.paused = true; clearTimeout(G.repWait); G.repWait = setTimeout(() => G.showReport(rep), 100); return; }
     $('repTitle').textContent = rep.title; $('repBody').innerHTML = rep.html; $('report').classList.add('on'); G.lastShare = rep.share; $('bShare').textContent = 'Share run'; $('bShare').style.display = ''; $('bReport').textContent = 'Dig again'; G.wbPending = null;
     G.paused = true; try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
   };
@@ -342,7 +345,7 @@ function start(hotData) {
     if (cachesN > 0) rows.push(['Caches to open', cachesN]);
     if (Object.values(S.loot?.act || {}).some(t => t > 0)) rows.push(['Boosts', 'still ticking']);
     $('repTitle').textContent = 'WELCOME BACK';
-    $('repBody').innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('') + (got > 0 ? '' : `<span class="hd">Buy a drone or turret and the camp earns while you're away.</span>`);
+    $('repBody').innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('') + (got > 0 || S.up.drone > 0 || S.up.turret > 0 ? '' : `<span class="hd">Buy a drone or turret and the camp earns while you're away.</span>`);
     $('bReport').textContent = got > 0 ? `Collect ${fmt(got)}` : 'Back to the dig'; $('bShare').style.display = 'none';
     G.wbPending = { got, away, daily: !!opts.daily };
     $('report').classList.add('on'); G.paused = true; try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
@@ -539,7 +542,7 @@ function start(hotData) {
     G.cinematic(1, () => { G.resetting = false; doDepthReset(trial, gain); }, { gain });
   };
   function doDepthReset(trial, gain) {
-    const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + gain], ...(pressureBonus(S.pressure) ? [['Pressure bonus', `+${Math.round(pressureBonus(S.pressure) * 100)}%`]] : [])]);
+    const report = G.runReport(`DEPTH RESET #${S.resets + 1}`, [['Core shards gained', '+' + fmt(gain)], ...(pressureBonus(S.pressure) ? [['Pressure bonus', `+${Math.round(pressureBonus(S.pressure) * 100)}%`]] : [])]);
     S.stats.shardsEarned = (S.stats.shardsEarned || 0) + gain; if (gain > 0) S.stats.lastShardGain = gain;
     const marks = G.payMarks(1, gain);
     const keep = {
@@ -566,7 +569,7 @@ function start(hotData) {
     closeShop(true); resetWorld(); fade(() => {});
     if (trial) G.ui.toast(`TRIAL: ${trialById(trial).name}. ${trialById(trial).rule}. Reach layer ${S.trial.goal}`);
     G.m = computeMods(S); G.headStart(); G.m = computeMods(S);
-    G.ui.toast(`DEPTH RESET #${S.resets}: +${gain} Core shards${marks ? ` · +${marks} Legacy` : ''}`); sfx.collapse();
+    G.ui.toast(`DEPTH RESET #${S.resets}: +${fmt(gain)} Core shards${marks ? ` · +${fmt(marks)} Legacy` : ''}`); sfx.collapse();
     markRun(); G.showReport(report);
     G.save();
   }
@@ -588,7 +591,7 @@ function start(hotData) {
   function doAscend(gain) {
     S.stats.essenceEarned = (S.stats.essenceEarned || 0) + gain;
     const marks = G.payMarks(2, gain);
-    const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + gain]]);
+    const report = G.runReport(`ASCENSION ${S.asc.n + 1}`, [['Void Essence gained', '+' + fmt(gain)]]);
     const asc = { n: S.asc.n + 1, essence: S.asc.essence + gain, up: S.asc.up, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
       asc, relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
@@ -603,7 +606,7 @@ function start(hotData) {
     markRun(); G.showReport(report);
     G.journal('ascend', 1);
     G.headStart(); G.m = computeMods(S);
-    G.ui.toast(`ASCENSION ${S.asc.n}: +${gain} Void Essence${marks ? ` · +${marks} Legacy` : ''}. The Bore is reforged`); sfx.warden(); G.fx.screenFlash = 0.8; G.shake(1);
+    G.ui.toast(`ASCENSION ${S.asc.n}: +${fmt(gain)} Void Essence${marks ? ` · +${fmt(marks)} Legacy` : ''}. The Bore is reforged`); sfx.warden(); G.fx.screenFlash = 0.8; G.shake(1);
     G.save();
   }
   // ---------------------------------------------------------------- tier 3: Core Breach
@@ -673,8 +676,8 @@ function start(hotData) {
   ];
   // the Works stations (works-view.js builds them)
   const wlock = () => !isUnlocked(S, 'Works');
-  if (G.world.stations.garden) stations.push({ pos: G.world.stations.garden, locked: wlock, lockText: 'Grotto Garden: opens with your first seed or rare find (or layer 6)', label: () => { const r = G.works.readyCount(), e = G.works.emptyCount(); return `Grotto Garden${r ? `: ${r} ripe` : e ? `: ${e} empty bed${e > 1 ? 's' : ''}` : ''}`; }, use: () => openShop('workshop', 'Works', 'Garden') });
-  if (G.world.stations.fabricator) stations.push({ pos: G.world.stations.fabricator, locked: wlock, lockText: 'Fabricator: opens with your first seed or rare find (or layer 6)', label: () => `Fabricator${S.works.fab.lines.length ? ': working' : ''}`, use: () => openShop('workshop', 'Works', 'Fabricator') });
+  if (G.world.stations.garden) stations.push({ pos: G.world.stations.garden, r: 3.6, locked: wlock, lockText: 'Grotto Garden: opens with your first seed or rare find (or layer 6)', label: () => { const r = G.works.readyCount(), e = G.works.emptyCount(); return `Grotto Garden${r ? `: ${r} ripe` : e ? `: ${e} empty bed${e > 1 ? 's' : ''}` : ''}`; }, use: () => openShop('workshop', 'Works', 'Garden') });
+  if (G.world.stations.fabricator) stations.push({ pos: G.world.stations.fabricator, r: 3.0, locked: wlock, lockText: 'Fabricator: opens with your first seed or rare find (or layer 6)', label: () => `Fabricator${S.works.fab.lines.length ? ': working' : ''}`, use: () => openShop('workshop', 'Works', 'Fabricator') });
   // stations that are still locked say so instead of opening
   for (const st of stations) if (st.locked) { const l = st.label, u = st.use; st.label = () => st.locked() ? st.lockText : l(); st.use = () => { if (st.locked()) { G.ui.toast(st.lockText); sfx.deny(); return; } u(); }; }
   const chuteSt = { pos: new THREE.Vector3(), label: () => S.carryN ? `Ore chute: send ${S.carryN} items to the refinery` : 'Ore chute (sack empty)', use: () => unload('chute') };

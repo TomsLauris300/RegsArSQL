@@ -42,7 +42,7 @@ canvas{display:block;width:100vw;height:100vh}
 body:not(.touch) .tc{display:none!important}body.touch .kb{display:none!important}body.touch{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}body.touch #hud{left:env(safe-area-inset-left);right:env(safe-area-inset-right)}body.touch #touch .big{right:calc(18px + env(safe-area-inset-right))}body.touch #touch [data-t=alt],body.touch #touch [data-t=jump]{right:calc(124px + env(safe-area-inset-right))}body.touch #touch [data-t=use]{right:calc(34px + env(safe-area-inset-right))}body.touch .ov .card{touch-action:pan-y}body.touch #combo{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:96px}body.touch #xp{pointer-events:auto}body.touch #abF,body.touch #abR,body.touch #cacheT{display:none!important}#touch .trow .tb{width:auto!important;min-width:56px;padding:0 8px}body.touch .ov{padding:6px}body.touch .card{max-height:calc(100vh - 12px);padding:14px 16px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}body.touch .bcard{width:200px;min-height:150px;padding:14px 10px 10px}body.touch #start h1{margin:0}body.touch #hud{zoom:.74}body.touch .ov button{min-height:52px;min-width:56px}body.touch input[type=checkbox]{width:30px;height:30px}body.touch input[type=range]{height:30px}body.touch .bcard .k{display:none}body.touch #dayT,body.touch #passT{display:none}body.touch #xp{padding-top:14px}body.touch .slot{min-height:48px}body.touch .ov .card{zoom:.8;max-height:calc(125vh - 15px)}body.touch .ov .card button{min-height:65px}body.touch .ov .card input[type=checkbox]{width:54px;height:54px}body.touch #settings input[type=range]{height:54px}@media (min-height:700px){body.touch #hud{zoom:.85}body.touch .ov .card{zoom:1;max-height:calc(100vh - 12px)}body.touch .ov .card button{min-height:52px}body.touch .ov .card input[type=checkbox]{width:30px;height:30px}body.touch #settings input[type=range]{height:32px}}
 #tgt{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:14px;text-align:center;color:#e8d9c0;text-shadow:0 1px 0 #000,0 0 3px #000;pointer-events:none;white-space:nowrap}#tgt b{font-weight:400;color:#fff2d8}#tgt i{display:inline-block;width:46px;height:5px;background:linear-gradient(90deg,#ffb020 var(--p),#3a3226 var(--p));vertical-align:middle;border:1px solid #000}#tgt span{font-size:12px;color:#a8977c}
 #cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:var(--ink)}
-#prompt{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:3px 12px;white-space:nowrap}
+#prompt{padding:3px 12px;max-width:100%;text-align:center;line-height:1.15}
 #prompt b{color:var(--acc);font-weight:400}
 .trails{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.trails .trl{display:block;text-align:left;padding:6px;min-height:64px}.trails .trl i{display:block;height:8px;margin-bottom:4px;border:1px solid #000}.trails .trl b{display:block;font-size:14px}.trails .trl.in{border-color:var(--acc);opacity:1}.trails .trl.in .small{color:#2a1a08}.trails .trl:disabled:not(.in){opacity:.55}
 .presets{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.presets .pr{display:inline-flex}.presets .pr button{padding:3px 8px;font-size:14px;min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.presets .pr button+button{border-left:0;color:#a8977c}
@@ -67,17 +67,19 @@ button.in{color:#1a1612!important;background:var(--acc)!important;opacity:1!impo
 .tag{position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;font-size:13px;letter-spacing:1px;font-size:15px;color:var(--acc);text-shadow:0 0 3px #000,1px 1px 0 #000;transition:opacity .2s}
 .tag i{display:block;font-style:normal;font-size:13px;color:#e8d9c0;letter-spacing:0}
 .tag.hot{color:#fff2b8}.tag.hot::after{content:'';display:block;margin:2px auto 0;width:0;height:0;border:5px solid transparent;border-top-color:#ffd25a}
-#toasts{position:absolute;left:50%;bottom:124px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;align-content:end;width:min(620px,56vw);pointer-events:none}
-.toast{padding:4px 14px;color:var(--acc);font-size:22px;text-align:center;animation:tin .25s}
+#bstack{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:min(620px,56vw);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#toasts{display:grid;gap:6px;justify-items:center;width:100%;pointer-events:none}#toasts:empty{display:none}
+.toast{padding:4px 14px;color:var(--acc);font-size:22px;line-height:1.1;text-align:center;animation:tin .25s;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
 #goal{padding:6px 12px;font-size:18px;width:100%}
 #quest{padding:6px 12px;width:100%;border-color:#c9b0ff55}#quest .qh{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#c9b0ff}#quest #qT{font-size:18px;margin:2px 0 4px}#quest .bar{height:6px}#dayT{font-size:14px;color:#9fd8ff;margin-top:5px}#dayT.done{color:#9fffa0}#quest .bar i{background:#c9b0ff}#quest.flash{animation:qf .6s 2}@keyframes qf{50%{border-color:#fff;background:#c9b0ff33}}
 #goal span{color:var(--acc)}
 #power{padding:2px 10px;color:var(--acc);white-space:normal;width:100%}
 .row.full{border-color:#ff5a3a;animation:qf .8s infinite}.row.full b{color:#ff7a5a}
-#nums{position:absolute;z-index:1;inset:0;overflow:hidden}
-.num{position:absolute;left:0;top:0;font-size:22px;color:#fff;text-shadow:2px 2px 0 #000;opacity:0;will-change:transform}
+#nums{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.num{position:absolute;left:0;top:0;font-size:22px;line-height:1;color:#fff;text-shadow:2px 2px 0 #000;opacity:0;will-change:transform;white-space:nowrap}
 .num.crit{color:var(--acc);font-size:28px}
+body.touch .num{font-size:17px}body.touch .num.crit{font-size:21px}body.modal #nums{visibility:hidden}body.modal #flyLayer .jt.combo,body.camp #flyLayer .jt.combo{display:none!important}
 .num.bank{color:var(--ice)}
 .bar i.boss{background:#ff3a2a}
 .up.act{border-color:var(--acc)}
@@ -111,7 +113,7 @@ button.go{background:#3a2a12;border-color:var(--acc);color:var(--acc);font-size:
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .small{font-size:17px;color:var(--mute)}
 #start .card{text-align:center}#start h1 .logo{image-rendering:pixelated;max-width:100%;height:auto;display:block;margin:0 auto 4px}body.touch #start h1 .logo{width:min(420px,70vw)}
-#xp{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:min(420px,50vw);text-align:center}
+#xp{width:min(420px,100%);text-align:center}
 #xp .bar{height:6px;margin:0}#xp .bar i{background:#9fe8ff}
 #xpT{font-size:17px;color:var(--mute)}#xpT.hot{color:var(--acc);animation:pulse 1s infinite alternate}
 @keyframes pulse{to{color:#fff}}
@@ -162,7 +164,7 @@ body .ov .card button.rn.rn{min-height:0}.rn{position:absolute;display:grid;alig
 .slot{width:70px;height:58px;padding:4px;font-size:14px;line-height:1.05}.slot .ico.big{width:28px;height:28px}
 .fus{font-size:15px;padding:4px 8px}
 #banner b{font-size:46px}#banner span{font-size:16px}
-#toasts{bottom:116px}.toast{font-size:19px;padding:3px 12px}
+.toast{font-size:19px;padding:3px 12px}.toast.long{font-size:17px}
 .toast.x b{color:#fff;margin-left:6px}
 .tabs button{position:relative}#wallet .wsell{margin-left:auto;padding:4px 12px;border-color:#5ad06a;color:#9dff7a}.tabs .new{position:absolute;top:-6px;right:-4px;font-style:normal;font-size:11px;letter-spacing:1px;background:#ff5a3a;color:#fff;padding:0 4px;border:1px solid #000;animation:pulse .8s infinite alternate}
 #reveal{position:absolute;left:50%;top:15%;transform:translateX(-50%);display:none;align-items:center;gap:14px;padding:10px 18px 10px 12px;border:3px solid var(--acc);background:rgba(14,11,8,.94);box-shadow:0 0 0 3px #000,0 0 24px rgba(255,170,60,.35);z-index:4;max-width:min(560px,86vw)}
@@ -205,8 +207,8 @@ body.touch #tgt span{display:none}
 /* touch: every HUD tap target >= 44 real px (the HUD is zoomed .74 / .85) */
 body.touch #depthP,body.touch #quest{min-height:60px;display:grid;align-content:center}
 body.touch #purse{min-height:60px}
-body.touch #xp{padding:30px 0 10px}body.touch #toasts{bottom:158px}
-body.touch #prompt{padding:16px 16px;font-size:22px}
+body.touch #xp{padding:30px 0 8px}body.touch #bstack{bottom:4px;width:min(640px,62vw)}body.touch .toast{font-size:22px}body.touch .toast.long{font-size:20px}
+body.touch #prompt{padding:10px 16px;font-size:22px;min-height:60px;display:flex;align-items:center;justify-content:center;gap:0 8px}
 body.touch .slot{width:64px;height:62px;min-height:0}
 body.touch .lc{width:236px}
 #touch .trow .tb{height:44px!important}
@@ -228,9 +230,57 @@ body.touch .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8
 body.touch .up.uc .mx{min-width:60px}
 body.touch .ov .card .up.tcard .c button{min-height:56px}body.touch .up.tcard{gap:4px}body.touch .up.tcard .t{font-size:20px}
 @media(max-width:700px){h1{font-size:64px}.lc{width:200px}.slot{width:64px;font-size:14px}.fus{display:none}}
+
+/* ---- phone pass: shop header in one grid, scrollable tab strip with hints ---- */
+#shop .card{background:rgba(12,10,8,.97)}
+#shop .top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"t w c" "tb tb tb";gap:0 12px;align-items:center}
+#shop .top>h2{grid-area:t}#shop .top>.wallet{grid-area:w}#shop .top>#bClose{grid-area:c}#shop .top>.tabw{grid-area:tb;min-width:0}
+.tabw{position:relative}.tabw::before,.tabw::after{position:absolute;top:8px;bottom:0;width:26px;display:none;place-items:center;font-size:30px;line-height:1;color:var(--acc);pointer-events:none;text-shadow:0 0 4px #000;z-index:1}
+.tabw::before{content:'\2039';left:-4px}.tabw::after{content:'\203A';right:-4px}
+body.touch .tabw.l::before,body.touch .tabw.r::after{display:grid}
+body.touch .tabs{-webkit-mask-image:none;mask-image:none;padding:8px 2px 0}
+body.touch .tabw.r .tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 52px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 52px),transparent)}
+body.touch .tabw.l .tabs{-webkit-mask-image:linear-gradient(90deg,transparent,#000 52px);mask-image:linear-gradient(90deg,transparent,#000 52px)}
+body.touch .tabw.l.r .tabs{-webkit-mask-image:linear-gradient(90deg,transparent,#000 52px,#000 calc(100% - 52px),transparent);mask-image:linear-gradient(90deg,transparent,#000 52px,#000 calc(100% - 52px),transparent)}
+body.touch #shop .card{padding:6px 12px 8px}
+body.touch #shop .top{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"tb w c";gap:0 8px}
+body.touch #shop .top>h2{display:none}
+body.touch #shop .top .wallet{font-size:17px;gap:0 10px;max-width:400px;line-height:1.15}
+body.touch #shop .tabs{margin:0;padding:8px 2px 0}
+body.touch #shop .tabs button{min-height:56px;padding:0 12px;font-size:20px}
+body.touch #shop #bClose{min-height:56px;padding:0 14px;margin-top:8px}
+body.touch #wallet .wsell{min-height:56px;padding:0 10px}
+#shop #shopBody{position:relative}
+.wk-nav{position:sticky;top:0;z-index:2;background:#0e0b08;padding:2px 0 6px;margin-bottom:4px!important}
+body.touch .wk-nav button{min-height:56px}
+/* touch: every folding summary and (i) chip is a 44px target (cards are zoomed .8 on short screens) */
+body.touch details.sec>summary,body.touch details.inf>summary{min-height:56px}
+@media (min-height:700px){body.touch details.sec>summary,body.touch details.inf>summary{min-height:46px}body.touch #shop .tabs button,body.touch #shop #bClose,body.touch #wallet .wsell,body.touch .wk-nav button{min-height:46px}}
+label.rsv{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}body.touch label.rsv{min-height:56px;padding-right:8px}body.touch .ov .card label.rsv input[type=checkbox]{width:56px;height:56px;flex:none}
+body.touch #hud #boostRow .bz{width:60px;height:60px}body.touch #hud #boostRow .bz img{width:54px;height:54px}
+h4.wk-sub{font-weight:400;font-size:16px;letter-spacing:2px;color:#c9b0ff;margin:10px 0 6px}
+/* run report: compact two-column grid, the body scrolls, the buttons stay put */
+#report .card{display:flex;flex-direction:column;overflow:hidden}#report .card>*{flex:none}
+#report #repBody{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;align-content:start}
+#repBody>span:not(.hd){white-space:nowrap}#repBody b{overflow-wrap:anywhere}#repBody .wide{grid-column:1}#repBody b.wide{grid-column:2/-1;text-align:left}
+body.touch #report .card{width:min(760px,100%)!important;padding:10px 14px}
+body.touch #repTitle{font-size:28px}
+body.touch #repBody{grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr);gap:2px 14px;font-size:18px;margin-top:4px}
+body.touch #repBody .hd{font-size:15px;margin-top:4px}
+body.touch #report .repb{margin-top:8px!important}
+/* boon draft: on a short phone the Reroll button never falls off the card */
+body.touch #boon .card{display:flex;flex-direction:column;overflow:hidden}body.touch #boon .card>*{flex:none}
+body.touch #boonCards{flex:1 1 auto;min-height:0;overflow:auto;margin-top:6px;gap:8px}
+body.touch #boon:has(.bcard:nth-child(4)) .sub{display:none}
+body.touch #boon:has(.bcard:nth-child(4)) .bcard{min-height:0;padding:8px 8px 8px;gap:4px}
+body.touch #boon:has(.bcard:nth-child(4)) #boonCards .bcard .d{line-height:1.15}
+body.touch #bBoonRe{margin-top:8px!important}
+/* the prestige confirm card carries its own buttons at the top */
+.pconfirm .c{margin:0 0 8px}
 </style>
 </head>
 <body>
+<div id="nums"></div>
 <div id="hud" class="off">
   <div class="lc">
   <div class="tl p dd" id="depthP" title="Layer details [I]">
@@ -267,10 +317,7 @@ body.touch .ov .card .up.tcard .c button{min-height:56px}body.touch .up.tcard{ga
   <div id="tgt" style="display:none"></div>
   <div id="tags"></div>
   <div id="banner"><b id="banT"></b><span id="banS"></span></div>
-  <div id="prompt" class="p"></div>
-  <div id="toasts"></div>
   <div id="reveal"><img alt=""><div><div class="rk">UNLOCKED</div><b></b><p></p></div></div>
-  <div id="nums"></div>
   <div class="bl">
     <div class="slot p on" id="slotA">-</div>
     <div class="slot p" id="slotB">-</div>
@@ -280,7 +327,7 @@ body.touch .ov .card .up.tcard .c button{min-height:56px}body.touch .up.tcard{ga
     <div class="abil p" id="abR"></div>
     <div class="fus p" id="cacheT" style="display:none;color:#ffb020;cursor:pointer;pointer-events:auto"></div>
   </div>
-  <div id="xp"><span id="xpT">LV 0</span><div class="bar"><i id="xpFill"></i></div></div>
+  <div id="bstack"><div id="toasts"></div><div id="prompt" class="p" style="display:none"></div><div id="xp"><span id="xpT">LV 0</span><div class="bar"><i id="xpFill"></i></div></div></div>
   <div id="frenzy" style="display:none">FRENZY</div>
   <div class="bc p" id="combo"><span class="k">COMBO</span> <b id="comboN">x0</b></div>
 </div>
@@ -322,7 +369,7 @@ body.touch .ov .card .up.tcard .c button{min-height:56px}body.touch .up.tcard{ga
 <div class="ov" id="report"><div class="card p" style="width:min(560px,100%)">
   <h2 id="repTitle">RUN REPORT</h2>
   <div id="repBody"></div>
-  <div style="display:flex;gap:8px;margin-top:12px"><button class="go" id="bReport" style="flex:1">Dig again</button><button id="bShare">Share run</button></div>
+  <div class="repb" style="display:flex;gap:8px;margin-top:12px"><button class="go" id="bReport" style="flex:1">Dig again</button><button id="bShare">Share run</button></div>
 </div></div>
 <div class="ov" id="pause"><div class="card p" style="text-align:center;width:min(520px,100%)">
   <h2>PAUSED</h2>
@@ -337,8 +384,7 @@ body.touch .ov .card .up.tcard .c button{min-height:56px}body.touch .up.tcard{ga
 </div></div>
 
 <div class="ov" id="shop"><div class="card p">
-  <div class="top"><h2 id="shopTitle">WORKSHOP</h2><div class="wallet" id="wallet"></div><button id="bClose">Close (Tab)</button></div>
-  <div class="tabs" id="tabs"></div>
+  <div class="top"><h2 id="shopTitle">WORKSHOP</h2><div class="wallet" id="wallet"></div><button id="bClose">Close (Tab)</button><div class="tabw" id="tabw"><div class="tabs" id="tabs"></div></div></div>
   <div id="shopBody"></div>
 </div></div>
 
