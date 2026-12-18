@@ -35,7 +35,7 @@ export const SETS = [
     finds: [f('h_shroom', 'Glowcap', 1, 'A night-light that grows.'), f('h_pod', 'Spore Pod', 1, 'Do not sneeze near it.'), f('h_amber', 'Amber Drop', 1, 'A fly that took a very long nap.'),
       f('h_moth', 'Lantern Moth Wing', 2, 'Its eyespots really do glow.'), f('h_ring', 'Mycelium Ring', 2, 'A fairy ring for a very small fairy.'), f('h_heart', 'Fungal Heart', 3, 'It beats, slowly, once a minute.')] },
   { id: 'void', name: 'Void Artefacts', where: 'The Void Seam (61-70)', st: 6, col: '#9a7aff',
-    each: ['+2% fire rate', m => { m.rateMul *= 1.02; }], bonus: ['+15% fire rate, +2 balls in flight', m => { m.rateMul *= 1.15; m.ballsAdd += 2; }],
+    each: ['+2% fire rate', m => { m.rateMul *= 1.02; }], bonus: ['+15% fire rate, +2 magazine', m => { m.rateMul *= 1.15; m.ballsAdd += 2; }],
     finds: [f('v_coin', 'Null Coin', 1, 'Worth exactly nothing, in every currency.'), f('v_key', 'Warped Key', 1, 'Opens doors that are not there.'), f('v_star', 'Black Star', 1, 'Gives off darkness.'),
       f('v_chart', 'Star Chart', 2, 'Of a sky that is underground.'), f('v_eye', 'Void Eye', 2, 'Stares back. Always.'), f('v_cube', 'Tesseract', 3, 'Bigger on the inside. Much bigger.')] },
   { id: 'warden', name: 'Warden Trophies', where: 'Dropped by Wardens', special: 'warden', col: '#ff5a3a',

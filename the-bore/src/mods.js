@@ -2,7 +2,7 @@
 // talents, research, relics, achievements and companions. Everything in the game reads G.m.
 import { applyWorks } from './works.js';
 import {
-  baseDmg, fireInterval, ballSpeed, ballRadius, spreadDeg, bloomDeg, multiChance, critChance, critMul,
+  magCap, baseDmg, fireInterval, ballSpeed, ballRadius, spreadDeg, bloomDeg, multiChance, critChance, critMul,
   carryCap, refineRate, turretInterval, turretDmg, TUN, masteryTotal,
   overdriveMul,
 } from './config.js';
@@ -73,12 +73,14 @@ export function computeMods(S) {
   m.radius = ballRadius(U.size);
   m.spread = spreadDeg(U.acc) * m.spreadMul;
   m.bloom = bloomDeg(U.stab) * m.spreadMul;
-  m.maxBalls = Math.max(1, 5 + U.balls + m.ballsAdd);
+  m.magCap = Math.max(1, magCap(U.balls) + m.ballsAdd);   // the magazine: fire a burst, balls reload one by one
+  m.maxBalls = Math.max(3, 2 * m.magCap);                  // soft cap on balls in flight (echo/split limits key off this)
   m.multi = multiChance(U.multi);
   m.crit = Math.min(100, critChance(U.crit) + m.critAdd);
   m.critMul = critMul(U.critd) + m.critMulAdd;
   m.chargeDmg *= 1 + 0.25 * (U.slug || 0); m.chargeTime *= Math.pow(0.95, U.slug || 0); m.chargePierce += (U.slug >= 10 ? 1 : 0) + (U.slug >= 20 ? 1 : 0);
-  m.bounces = 6 + U.rubber + m.bounceAdd;
+  m.bounces = U.rubber + m.bounceAdd;   // a plain ball fizzles on its first hit; Rubber teaches it to bounce
+  m.burrow += U.drill || 0;
   m.mom = 0.03 * U.mom;
   m.rico = 0.1 * U.rico + m.ricoAdd;
   m.overpen = 0.04 * U.overpen;
@@ -94,11 +96,14 @@ export function computeMods(S) {
   m.turrets = U.turret;
   m.turretInterval = turretInterval(U.trate) / m.turretRateMul;
   m.turretDmg = turretDmg(U.tdmg) * m.turretDmgMul;
+  m.turretSpeed = 1.5 * (1 + 0.25 * (U.tspeed || 0));   // = config turretSpeed
+  m.turretRush = 0.8 * (U.tspeed || 0);                  // = config turretRush
+  m.turretBurst = 1 + (U.tburst || 0);
   m.refine = refineRate(U.refine) * m.refineMul;
   m.yield = 1 + 0.08 * U.yield + m.yieldAdd;
   m.discount = Math.min(0.6, m.discount);
   m.comboWindow = 1.6 * m.comboTime;
-  if (m.loneBall) { m.maxBalls = 1; m.multi = 0; m.extraShots = 0; }
+  if (m.loneBall) { m.magCap = 1; m.maxBalls = 1; m.multi = 0; m.extraShots = 0; }
   if (m.noCrew) { m.drones = 0; m.turrets = 0; m.companions = []; }
   if (m.noRico) m.rico = 0;
   if (m.noTurrets) m.turrets = 0;

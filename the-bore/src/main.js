@@ -215,6 +215,7 @@ function start(hotData) {
       sfx.tick?.(Math.min(24, G.comboN / 5)); G.buzz(12);
     }
   };
+  G.pop = (t, cls = 'gold') => { if (!G.manual && !G.noRender) popText(t, { x: innerWidth / 2, y: innerHeight * 0.62 }, cls, 800); };
   G.contractEvent = (kind, val) => {
     const c = contractEvent(S, kind, val);
     if (c) { G.ui.toast(`CONTRACT DONE: ${c.text}. Claim at the Exchange`); sfx.power(); }
@@ -558,14 +559,13 @@ function start(hotData) {
     if (mem > 0) for (const id in MODS) if (oldMods[id] > 0) S.mods[id] = mem >= 4 ? oldMods[id] : Math.max(1, Math.min(oldMods[id], mem));
     if (mem >= 2) S.slotC = oldC;
     S.recipe = oldRecipe.map((id, i) => id && S.mods[id] > 0 && (i < 2 || S.slotC) ? id : null);
-    if (!S.recipe.some(Boolean)) S.recipe[0] = 'bounce';
     S.credits = seedMoney(S.perks.seed);
     S.pressure = S.resets >= PRESSURE_UNLOCK && !trial ? { ...S.pressureNext } : {};
     S.layer = S.maxLayer = S.startLayer = 1 + 3 * S.perks.express + startAdd;
     S.up.drone = S.perks.crew;
     if (trial) S.trial = { id: trial, start: S.stats.time, goal: S.startLayer - 1 + trialById(trial).goal };
     if (keepAuto >= 1) S.up.drone = Math.max(S.up.drone, oldUp.drone);
-    if (keepAuto >= 2) for (const k of ['turret', 'trate', 'tdmg']) S.up[k] = oldUp[k];
+    if (keepAuto >= 2) for (const k of ['turret', 'trate', 'tdmg', 'tspeed', 'tburst']) S.up[k] = oldUp[k];
     if (keepAuto >= 3) for (const u of UPGRADES) if (u.cat === 'Automation') S.up[u.id] = oldUp[u.id];
     ensureContracts(S);
     closeShop(true); resetWorld(); fade(() => {});
@@ -985,7 +985,7 @@ function start(hotData) {
       const q = G.quest(), st = G.world.stations;
       if (S.carryN > 0) bt = st.refinery;
       else if ((q.v === 'sold' || q.v === 'contracts') && S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap >= 1) bt = st.exchange;
-      else if (['ups', 'mods', 'drones', 'turrets', 'fusions'].includes(q.v)) bt = st.workshop;
+      else if (['ups', 'mods', 'drones', 'turrets', 'fusions', 'reload', 'magazine', 'drill', 'rubber'].includes(q.v)) bt = st.workshop;
       else if (['research', 'researchDone', 'comp1', 'comp3'].includes(q.v)) bt = st.lab;
       else if (S.stats.time < 3600 && !G.shopOpen) bt = st.campCart;
     }

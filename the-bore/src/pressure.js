@@ -6,7 +6,7 @@ export const PRESSURES = [
   P('lean', 'Lean Veins', 2, 0.10, r => `${20 * r}% fewer resource drops`, (m, r) => { m.dropMul *= 1 - 0.2 * r; }),
   P('wrath', 'Wrathful Wardens', 2, 0.15, r => `Wardens regenerate ${r + 1}x as fast`, (m, r) => { m.wardenRegen *= 1 + r; }),
   P('brittle', 'Brittle Combos', 2, 0.08, r => `Combo window ${30 * r}% shorter`, (m, r) => { m.comboTime *= 1 - 0.3 * r; }),
-  P('thin', 'Thin Magazine', 2, 0.12, r => `${2 * r} fewer balls in the air`, (m, r) => { m.ballsAdd -= 2 * r; }),
+  P('thin', 'Thin Magazine', 2, 0.12, r => `${2 * r} smaller magazine`, (m, r) => { m.ballsAdd -= 2 * r; }),
   P('shaky', 'Shaky Hands', 2, 0.08, r => `Spread +${50 * r}%`, (m, r) => { m.spreadMul *= 1 + 0.5 * r; }),
   P('dues', 'Union Dues', 2, 0.10, r => `Workshop upgrades cost ${25 * r}% more`, (m, r) => { m.discount -= 0.25 * r; }),
 ];

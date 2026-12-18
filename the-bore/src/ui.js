@@ -25,6 +25,7 @@ import { boonById, BOONS, BOON_RARITY } from './boons.js';
 import { PRESSURES, PRESSURE_UNLOCK, pressureBonus } from './pressure.js';
 import { JOURNAL } from './journal.js';
 import { isUnlocked, isNew, seen, upgradeOpen } from './unlocks.js';
+import { RELOAD_SWEET } from './player.js';
 import { lootTabs, lootTab, lootAct, lootWallet } from './items.js';
 import { chipsHtml, chipsAct } from './autopilot.js';
 
@@ -150,12 +151,16 @@ export class UI {
     if (!S.trial && G.stalled(240) && sgN >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Progress is slowing. A <span>Depth Reset</span> now pays <span>${fmt(sgN)} Core shards</span>: Workshop [Tab] > Deep Core`;
     const full = S.carryN >= G.m.carry ? `<span>SACK FULL</span>: ${inCamp ? 'unload at the <span>REFINERY [E]</span>' : 'ride the <span>cart [E]</span> back to camp'}<br>` : '';
     const hints = {
-      blocks: S.stats.blocks < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Balls bounce at a perfect mirror angle') : null,
+      blocks: S.stats.blocks < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Your magazine holds one ball: it reloads by itself') : null,
       unloads: S.carryN > 0 ? (inCamp ? 'Unload at the <span>REFINERY [E]</span>: follow the beacon' : 'Ride the <span>cart [E]</span> back to camp to unload') : 'Walk over the glowing drops to <span>collect</span> them',
       sold: S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap >= 1 ? 'Sell refined goods at the <span>EXCHANGE [E]</span>: follow the beacon' : 'The refinery is working. Goods appear in the warehouse (top right)',
       ups: 'Open the <span>WORKSHOP [Tab]</span> and buy upgrades. Accuracy tightens your aim',
+      reload: 'Open the <span>WORKSHOP [Tab] > Launcher</span>: Reload speed brings each ball back faster',
+      magazine: '<span>WORKSHOP [Tab] > Launcher</span>: a bigger Magazine fires balls in a burst',
+      drill: '<span>WORKSHOP [Tab] > Ballistics</span>: a Drill tip chews through soft dirt',
+      rubber: '<span>WORKSHOP [Tab] > Ballistics</span>: a Rubber core lets every ball bounce',
       bank: 'Aim at a <span>side wall</span>: a ball that bounces into a block deals <span>Ricochet</span> damage',
-      mods: '<span>Workshop [Tab] > Ball Lab</span>: unlock a second mod. Mods cost bars from the refinery',
+      mods: '<span>Workshop [Tab] > Ball Lab</span>: unlock mods and load them. Mods cost bars from the refinery',
       research: 'Walk to the <span>RESEARCH LAB [E]</span> at the back left of camp',
       contracts: '<span>EXCHANGE [E] > Contracts</span>: finish one and claim it',
       talents: 'Press <span>[T]</span> to spend talent points',
@@ -197,6 +202,10 @@ export class UI {
       unloads: S.carryN > 0 ? (inCamp ? 'Unload at the <span>REFINERY</span> [E]' : 'Ride the <span>cart</span> back [E]') : 'Collect the glowing drops',
       sold: goods >= 1 ? 'Sell at the <span>EXCHANGE</span> [E]' : 'The refinery is working',
       ups: 'Buy upgrades: <span>WORKSHOP</span> [Tab]',
+      reload: 'Upgrade <span>Reload speed</span> [Tab]',
+      magazine: 'Upgrade the <span>Magazine</span> [Tab]',
+      drill: 'Fit a <span>Drill tip</span> [Tab]',
+      rubber: 'Fit a <span>Rubber core</span> [Tab]',
       bank: 'Bank a shot off a <span>side wall</span>',
       mods: S.mods.chain > 0 && !chainIn ? (T ? 'Tap <span>slot B</span> to load Chain' : 'Press <span>Q</span>: Chain into slot B') : S.ware.bar < MODS.chain.unlock[1] ? (S.carryC.ore > 0 || S.queue.ore > 0 ? 'Refine ore into <span>bars</span> at camp' : 'Mine <span>ore</span>, refine it into bars') : S.credits < MODS.chain.unlock[0] ? `Earn <span>${MODS.chain.unlock[0]} credits</span>` : '<span>Ball Lab</span>: unlock Chain',
       research: 'Visit the <span>RESEARCH LAB</span> [E]',
@@ -314,6 +323,17 @@ export class UI {
     const sz = (ch > 0 ? Math.round(56 - 40 * ch) : Math.max(14, 2 * px + 10)) + 'px';
     if (this.cache.cross !== sz) { this.cache.cross = sz; $('cross').style.width = $('cross').style.height = sz; }
     const cst = ch >= 1 ? 2 : ch > 0 ? 1 : 0; if (this.cache.crossC !== cst) { this.cache.crossC = cst; $('cross').className = ['', 'chg', 'chg full'][cst]; }
+    // magazine readout under the crosshair: one pip per ball, the reloading pip fills up
+    { const P = G.player, cap = G.m.magCap || 1, a = Math.max(0, Math.min(cap, P.ammo ?? cap)), hide = modal || inCamp;
+      const pips = Math.min(cap, 12), full = Math.floor(a), part = a - full;
+      const key = hide ? 'h' : `${cap}|${full}|${Math.round(part * (full < 1 ? 50 : 8))}`;
+      if (this.cache.ammo !== key) { this.cache.ammo = key; const el = $('ammo');
+        if (hide) el.style.display = 'none';
+        else { el.style.display = ''; el.className = full < 1 ? 'dry' : '';
+          let h = ''; for (let i = 0; i < pips; i++) { const f = cap > 12 ? Math.min(1, Math.max(0, a / cap * 12 - i)) : i < full ? 1 : i === full ? part : 0; h += `<i style="--f:${Math.round(f * 100)}%"></i>`; }
+          if (cap > 12) h += `<b>${full}/${cap}</b>`;
+          if (full < 1) h += `<s class="rl"><u style="left:${RELOAD_SWEET[0] * 100}%;width:${(RELOAD_SWEET[1] - RELOAD_SWEET[0]) * 100}%"></u><em style="left:${part * 100}%"></em></s>`;
+          el.innerHTML = h; } } }
     this.set('relics', S.relics ? `RELICS ${S.relics} · ${Object.keys(S.relicN).length} kinds` : '');
     this.show('relicRow', S.relics > 0);
     // XP bar, talent points, research

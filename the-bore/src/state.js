@@ -7,7 +7,6 @@ const KEY = 'the-bore-save-v2';
 export function freshState() {
   const up = {}; for (const u of UPGRADES) up[u.id] = 0;
   const mods = {}; for (const id in MODS) mods[id] = 0;
-  mods.bounce = 1;
   const perks = {}; for (const p of PERKS) perks[p.id] = 0;
   return {
     v: 2,
@@ -19,7 +18,7 @@ export function freshState() {
     market: { scrap: 1, bar: 1, lens: 1, ingot: 1 },// price multipliers
     trend: { scrap: 0, bar: 0, lens: 0, ingot: 0 },
     up, mods, perks,
-    recipe: ['bounce', null, null],
+    recipe: [null, null, null],   // the first ball is plain: no bounce until Rubber
     chips: {}, chipOff: {}, unl: {}, unlNew: {}, supply: { next: 150, ready: false, spot: 0, got: 0 },   // control chips (autopilot.js), progressive unlocks (unlocks.js)
     slotC: false,
     layer: 1,          // current front layer

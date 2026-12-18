@@ -1,4 +1,4 @@
-// Pixel-art skins for the moving 3D entities: collector drones, Bore turrets, the Vault Gremlin,
+// Pixel-art skins for the moving 3D entities: collector drones, Crawler turrets, the Vault Gremlin,
 // the meteor, and the four companions (Sparky, Mole, Magpie, Hauler). Each part is a tiny box
 // (or cylinder / cone / ico) whose faces get their own hand-painted canvas, so the low-poly
 // silhouettes read like PS1-era models: panel lines, rivets, hazard stripes, faces with eyes.
@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { lambert, basic, canvasTex, addGlow } from '../ps1.js';
 import { hueRamp, drawText } from './world.js';
 import { rng, blit } from './px.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // ------------------------------------------------------------------ helpers
 const cache = new Map();
@@ -178,22 +179,12 @@ export function makeDroneModel() {
   return { g, rotors, pod, eye };
 }
 
-// ================================================================== TURRET
-// Bore turret: plated octagonal pedestal with a hazard collar, a slewing ring, a brass armoured
-// head with hatch, vents, side scope and a ribbed barrel with a muzzle brake.
-const tBaseSide = () => { const p = new P(96, 26, 21);
-  p.fill(0, 0, 96, 26, IRON, 2, 0.3);
-  for (let s = 0; s < 8; s++) { const x = s * 12; p.vl(x, 0, 26, IRON[0]).vl(x + 1, 0, 26, IRON[4]); p.rivet(x + 4, 3, IRON).rivet(x + 8, 3, IRON); }
-  p.hl(0, 0, 96, IRON[5]).hl(0, 1, 96, IRON[4]).hl(0, 6, 96, IRON[0]).hl(0, 7, 96, IRON[4]);
-  p.hazard(0, 19, 96, 5, 3).hl(0, 18, 96, IRON[0]).hl(0, 24, 96, DIRON[1]).hl(0, 25, 96, DIRON[0]);
-  // access hatch + warning plate on two segments
-  p.panel(27, 9, 8, 8, IRON, 2); p.p(33, 13, IRON[6]).p(33, 14, IRON[0]);
-  p.r(74, 10, 9, 6, HAZ_A).bevel(74, 10, 9, 6, '#f0c860', '#7a5a10'); p.r(78, 11, 1, 3, HAZ_B).p(78, 14, HAZ_B);
-  p.slots(50, 10, 8, 3, 2, IRON[0], IRON[1]);
-  p.grime(DIRON, 2, 0.12, 8);
-  return p.cv; };
-const tBaseCap = () => { const p = new P(16, 16, 2); p.fill(0, 0, 16, 16, DIRON, 3); for (let a = 0; a < 24; a++) { const t = a / 24 * 6.283; p.p(Math.round(7.5 + Math.cos(t) * 5), Math.round(7.5 + Math.sin(t) * 5), DIRON[a % 2 ? 0 : 5]); } return p.cv; };
-const tRing = () => { const p = new P(48, 6, 5); p.fill(0, 0, 48, 6, BRASS, 1, 0.3); p.hl(0, 0, 48, BRASS[4]).hl(0, 5, 48, BRASS[0]); for (let x = 0; x < 48; x += 4) p.r(x, 2, 2, 2, BRASS[0]).p(x, 2, BRASS[3]); return p.cv; };
+// ================================================================== CRAWLER TURRET
+// Crawler turret: a squat narrow-gauge rail cart on four spoked wheels, with headlamps, a hazard
+// bumper, an ammo hopper full of balls on the back deck and a brass armoured turret head (hatch,
+// vents, ribbed barrel, muzzle brake) on a slewing ring. Every face is a tile in ONE pixel atlas,
+// so a crawler is 4 draw calls: chassis, head (slews), front axle and rear axle (both spin).
+const tRing = () => { const p = new P(32, 5, 5); p.fill(0, 0, 32, 5, BRASS, 1, 0.3); p.hl(0, 0, 32, BRASS[4]).hl(0, 4, 32, BRASS[0]); for (let x = 0; x < 32; x += 4) p.r(x, 2, 2, 1, BRASS[0]).p(x, 1, BRASS[3]); return p.cv; };
 const tHeadSide = (scopeSide) => () => { const p = new P(32, 18, scopeSide ? 7 : 8);
   p.fill(0, 0, 32, 18, BRASS, 3, 0.3);
   // angled front armour line (front = canvas side toward -z)
@@ -219,9 +210,9 @@ const tHeadFront = () => { const p = new P(24, 18, 12);
 const tHeadBack = () => { const p = new P(24, 18, 14);
   p.fill(0, 0, 24, 18, BRASS, 2, 0.3); p.edge(BRASS[5], BRASS[0]);
   p.r(3, 9, 18, 7, DIRON[0]); for (let x = 4; x < 20; x += 2) p.vl(x, 10, 5, DIRON[3]);     // radiator grille
-  p.r(5, 1, 14, 6, DIRON[0]); p.r(6, 2, 12, 4, '#1a0a02');                                    // glow window frame
+  p.r(5, 1, 14, 6, DIRON[0]); p.r(6, 2, 12, 4, AMB[2]); p.hl(6, 3, 12, AMB[3]).hl(7, 3, 10, AMB[4]).hl(8, 3, 3, AMB[5]);   // amber ready window
   p.rivet(1, 1, BRASS).rivet(20, 1, BRASS); return p.cv; };
-const tGlow = () => { const p = new P(10, 4, 1); p.r(0, 0, 10, 4, AMB[2]); p.hl(0, 1, 10, AMB[3]).hl(1, 1, 8, AMB[4]).hl(2, 1, 3, AMB[5]); p.hl(0, 3, 10, AMB[1]); return p.cv; };
+const tHeadBackG = () => { const p = glowP(24, 18); p.r(6, 2, 12, 4, AMB[2]); p.hl(6, 3, 12, AMB[3]).hl(7, 3, 10, AMB[4]).hl(8, 3, 3, AMB[5]); return p.cv; };
 const tBarrel = () => { const p = new P(8, 32, 15);
   p.fill(0, 0, 8, 32, DIRON, 3, 0.3); p.vl(0, 0, 32, DIRON[5]).vl(1, 0, 32, DIRON[4]).vl(7, 0, 32, DIRON[0]);
   for (let y = 4; y < 30; y += 5) p.hl(0, y, 8, DIRON[0]).hl(0, y + 1, 8, DIRON[5]);  // cooling rings
@@ -232,30 +223,146 @@ const tBarrelX = () => { const p = new P(32, 8, 16);
   return p.cv; };
 const tMuzzle = () => { const p = new P(10, 6, 2); p.fill(0, 0, 10, 6, DIRON, 2); p.hl(0, 0, 10, DIRON[5]).hl(0, 5, 10, DIRON[0]); p.r(2, 2, 2, 2, '#050505').r(6, 2, 2, 2, '#050505'); return p.cv; };
 const tBore = () => { const p = new P(10, 10, 3); p.fill(0, 0, 10, 10, DIRON, 2); p.edge(DIRON[5], DIRON[0]); p.r(3, 3, 4, 4, '#050505').p(3, 3, DIRON[1]); p.hl(3, 2, 4, DIRON[0]); return p.cv; };
-const tScope = () => { const p = new P(4, 12, 4); p.fill(0, 0, 4, 12, DIRON, 3); p.vl(0, 0, 12, DIRON[5]); p.hl(0, 2, 4, BRASS[3]).hl(0, 9, 4, BRASS[3]); return p.cv; };
-const tScopeLens = () => { const p = new P(4, 4); p.r(0, 0, 4, 4, DIRON[1]).r(1, 1, 2, 2, '#ff3a1a').p(1, 1, '#ffd0a0'); return p.cv; };
-const tScopeLensG = () => { const p = glowP(4, 4); p.r(1, 1, 2, 2, '#ff3a1a').p(1, 1, '#ffd0a0'); return p.cv; };
+// chassis: gunmetal side plates with a hazard skirt, louvres, rivets and a brass serial plate
+const cSide = () => { const p = new P(48, 14, 31);
+  p.fill(0, 0, 48, 14, IRON, 3, 0.3); p.hl(0, 0, 48, IRON[6]).hl(0, 1, 48, IRON[5]).hl(0, 13, 48, IRON[0]);
+  p.hazard(0, 9, 48, 3, 2).hl(0, 8, 48, IRON[0]).hl(0, 12, 48, DIRON[1]);
+  for (const x of [2, 15, 31, 44]) p.rivet(x, 3, IRON);
+  p.slots(6, 3, 7, 3, 2, IRON[0], IRON[2]);
+  p.r(20, 3, 9, 5, BRASS[1]).bevel(20, 3, 9, 5, BRASS[5], BRASS[0]); p.hl(22, 5, 5, BRASS[0]);
+  p.r(35, 3, 6, 4, DIRON[0]).p(36, 4, '#5fd06a').p(38, 4, AMB[3]);
+  p.grime(DIRON, 2, 0.1, 6); return p.cv; };
+const cTop = () => { const p = new P(24, 36, 32);
+  p.fill(0, 0, 24, 36, IRON, 3, 0.25);
+  p.hazard(0, 0, 24, 3, 2).hl(0, 3, 24, IRON[0]);                   // canvas top = front (-z): hazard lip
+  p.panel(2, 5, 20, 11, IRON, 3); p.panel(2, 18, 20, 15, IRON, 2);  // deck hatches
+  for (let x = 4; x < 21; x += 3) p.p(x, 25, IRON[0]).p(x + 1, 26, IRON[5]);   // tread-plate diamonds
+  for (const [x, y] of [[1, 4], [21, 4], [1, 33], [21, 33]]) p.rivet(x, y, IRON);
+  p.edge(IRON[6], IRON[0]); return p.cv; };
+const cFront = () => { const p = new P(24, 10, 33);
+  p.fill(0, 0, 24, 10, DIRON, 3, 0.25); p.edge(DIRON[5], DIRON[0]);
+  for (const x of [2, 17]) { p.r(x - 1, 2, 7, 6, IRON[1]).r(x, 3, 5, 4, AMB[3]).r(x + 1, 3, 2, 2, AMB[5]).p(x + 4, 6, AMB[2]); }   // headlamps
+  p.slots(9, 2, 6, 3, 2, '#08080a', DIRON[2]);                       // radiator
+  return p.cv; };
+const cFrontG = () => { const p = glowP(24, 10); for (const x of [2, 17]) p.r(x, 3, 5, 4, AMB[3]).r(x + 1, 3, 2, 2, AMB[5]); return p.cv; };
+const cBack = () => { const p = new P(24, 10, 34);
+  p.fill(0, 0, 24, 10, IRON, 2, 0.25); p.edge(IRON[5], IRON[0]);
+  p.hazard(1, 6, 22, 3, 2); p.r(1, 2, 4, 3, '#5a0c08').p(2, 3, '#ff4a2a').r(19, 2, 4, 3, '#5a0c08').p(20, 3, '#ff4a2a');   // tail lamps
+  p.r(9, 1, 6, 4, DIRON[0]).r(10, 2, 4, 2, DIRON[3]);                // tow hook plate
+  return p.cv; };
+const cBackG = () => { const p = glowP(24, 10); p.p(2, 3, '#ff4a2a').p(3, 3, '#a02010').p(20, 3, '#ff4a2a').p(21, 3, '#a02010'); return p.cv; };
+const cTread = () => { const p = new P(32, 6, 35);
+  p.fill(0, 0, 32, 6, DIRON, 2, 0.3); p.hl(0, 0, 32, DIRON[4]).hl(0, 5, 32, DIRON[0]);
+  for (let x = 0; x < 32; x += 4) p.r(x, 1, 2, 4, DIRON[0]).vl(x + 2, 1, 4, DIRON[5]);   // flange lugs: show the roll
+  return p.cv; };
+const cHub = () => { const S = 16, p = new P(S, S, 36), c = 7.5;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const d = Math.hypot(x - c, y - c); if (d > 8) { p.p(x, y, DIRON[0]); continue; }
+    const a = Math.atan2(y - c, x - c), spoke = d > 2 && Math.abs(Math.sin(a * 2)) * d < 1.2;
+    p.p(x, y, d > 6.4 ? (d > 7.3 ? DIRON[0] : DIRON[2]) : d < 2.4 ? BRASS[d < 1.2 ? 6 : 3] : spoke ? IRON[5] : DIRON[1]);
+  }
+  p.r(10, 3, 2, 2, HAZ_A);   // a painted index mark on the rim: you can see it turn
+  return p.cv; };
+const cHopSide = () => { const p = new P(16, 10, 37);
+  p.fill(0, 0, 16, 10, BRASS, 2, 0.3); p.edge(BRASS[5], BRASS[0]); p.hazard(1, 6, 14, 3, 2);
+  p.rivet(1, 1, BRASS).rivet(12, 1, BRASS); return p.cv; };
+const cHopTop = () => { const p = new P(16, 12, 38);
+  p.r(0, 0, 16, 12, BRASS[0]).r(1, 1, 14, 10, '#0a0806');
+  for (const [x, y] of [[2, 2], [7, 2], [12, 2], [4, 6], [9, 6], [2, 9], [12, 8]]) p.r(x, y, 3, 3, IRON[3]).p(x, y, IRON[6]).p(x + 2, y + 2, IRON[1]);   // balls
+  return p.cv; };
+const cDark = () => { const p = new P(8, 8, 39); p.fill(0, 0, 8, 8, DIRON, 2, 0.3); return p.cv; };
+const cBump = () => { const p = new P(24, 4, 40); p.hazard(0, 0, 24, 4, 2); p.hl(0, 0, 24, '#f0c860').hl(0, 3, 24, '#3a2a08'); return p.cv; };
 
-export function makeTurretModel() {
-  const g = new THREE.Group();
-  const bside = lam('t.bs', tBaseSide), bcap = lam('t.bc', tBaseCap);
-  mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.8, 8), [bside, bcap, bcap], 0, 0.4, 0, g);
-  mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.16, 8), lam('t.ring', tRing), 0, 0.86, 0, g);
-  const head = new THREE.Group(); head.position.y = 1.0; g.add(head);
-  const hpx = lam('t.hpx', tHeadSide(true)), hnx = lam('t.hnx', tHeadSide(false)), htop = lam('t.ht', tHeadTop), hbot = lam('t.hb', tBaseCap);
-  const hfront = lam('t.hf', tHeadFront), hback = lam('t.hk', tHeadBack);
-  mesh(BOX(0.6, 0.45, 0.8), six(hpx, hnx, htop, hbot, hback, hfront), 0, 0, 0, head);
-  const bar = lam('t.bar', tBarrel), bore = lam('t.bore', tBore);
-  const barX = lam('t.barx', tBarrelX);   // +/-x faces run u along z, +/-y faces run v along z
-  const barrel = mesh(BOX(0.16, 0.16, 0.8), six(barX, barX, bar, bar, bore, bore), 0, 0, -0.7, head);
-  const muz = lam('t.muz', tMuzzle);
-  mesh(BOX(0.24, 0.24, 0.14), six(muz, muz, muz, muz, bore, bore), 0, 0, -1.08, head);
-  const sc = lam('t.sc', tScope), sl = lam('t.sl', tScopeLens, tScopeLensG, 1.5);
-  mesh(BOX(0.09, 0.09, 0.34), six(sc, sc, sc, sc, sc, sl), 0.35, 0.13, -0.12, head);
-  mesh(BOX(0.06, 0.08, 0.06), lam('t.scm', tScope), 0.33, 0.07, -0.08, head);
-  const glow = mesh(BOX(0.24, 0.08, 0.05), bas('t.glow', tGlow), 0, 0.1, 0.42, head);
-  return { g, head, barrel, glow };
+// One atlas (colour + glow) for every crawler face; returns the material and pixel rects.
+const CRAWL_TILES = {
+  hpx: [tHeadSide(true)], hnx: [tHeadSide(false)], htop: [tHeadTop], hfront: [tHeadFront], hback: [tHeadBack, tHeadBackG],
+  bar: [tBarrel], barx: [tBarrelX], muz: [tMuzzle], bore: [tBore], ring: [tRing],
+  side: [cSide], top: [cTop], front: [cFront, cFrontG], back: [cBack, cBackG], tread: [cTread], hub: [cHub],
+  hside: [cHopSide], htopb: [cHopTop], dark: [cDark], bump: [cBump],
+};
+function crawlerAtlas() {
+  return memo('crawler.atlas', () => {
+    const W = 128, pad = 1, R = {}, cvs = {};
+    let x = 0, y = 0, rowH = 0;
+    for (const k in CRAWL_TILES) {
+      const c = cvs[k] = CRAWL_TILES[k][0]();
+      if (x + c.width > W) { x = 0; y += rowH + pad; rowH = 0; }
+      R[k] = [x, y, c.width, c.height]; x += c.width + pad; rowH = Math.max(rowH, c.height);
+    }
+    let H = 32; while (H < y + rowH) H *= 2;
+    const col = document.createElement('canvas'), glow = document.createElement('canvas');
+    col.width = glow.width = W; col.height = glow.height = H;
+    const cg = col.getContext('2d'), gg = glow.getContext('2d'); gg.fillStyle = '#000'; gg.fillRect(0, 0, W, H);
+    for (const k in CRAWL_TILES) {
+      const [rx, ry] = R[k]; cg.drawImage(cvs[k], rx, ry);
+      if (CRAWL_TILES[k][1]) gg.drawImage(CRAWL_TILES[k][1](), rx, ry);
+    }
+    const sharp = (t) => { t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };   // no mips: tiles must not bleed
+    const mat = lambert({ color: 0xffffff, map: sharp(canvasTex(col, false)) });
+    addGlow(mat, sharp(canvasTex(glow, false)), 1.3);
+    return { mat, R, W, H };
+  });
 }
+// remap one UV vertex range into an atlas rect (canvas pixels; flipY textures: v=1 is the canvas top)
+function uvInto(uv, idx, r, A) {
+  const u = uv.getX(idx), v = uv.getY(idx);
+  uv.setXY(idx, (r[0] + 0.25 + u * (r[2] - 0.5)) / A.W, 1 - (r[1] + 0.25 + (1 - v) * (r[3] - 0.5)) / A.H);
+}
+// box with per-face atlas tiles in BoxGeometry order: +x, -x, +y, -y, +z, -z
+function aBox(A, w, h, d, x, y, z, f) {
+  const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
+  for (let i = 0; i < 24; i++) uvInto(uv, i, A.R[f[i >> 2]], A);
+  geo.translate(x, y, z); return geo;
+}
+// cylinder along y: side tile + cap tile (both caps)
+function aCyl(A, rt, rb, h, seg, side, cap) {
+  const geo = new THREE.CylinderGeometry(rt, rb, h, seg), uv = geo.attributes.uv, ix = geo.index, done = new Set();
+  for (const gr of geo.groups) for (let i = gr.start; i < gr.start + gr.count; i++) {
+    const v = ix.getX(i); if (done.has(v)) continue; done.add(v); uvInto(uv, v, A.R[gr.materialIndex ? cap : side], A);
+  }
+  geo.clearGroups(); return geo;
+}
+const merge = (geos) => { const g = mergeGeometries(geos, false); for (const x of geos) x.dispose(); return g; };
+
+// Built once, shared by every crawler (geometries + material); each crawler is just 4 meshes.
+function crawlerGeos() {
+  return memo('crawler.geos', () => {
+    const A = crawlerAtlas();
+    const S6 = (k) => [k, k, k, k, k, k];
+    const chassis = merge([
+      aBox(A, 0.62, 0.22, 0.98, 0, 0.42, 0, ['side', 'side', 'top', 'dark', 'back', 'front']),
+      aBox(A, 0.74, 0.08, 0.08, 0, 0.34, -0.53, ['dark', 'dark', 'bump', 'dark', 'bump', 'bump']),       // front bumper
+      aBox(A, 0.74, 0.08, 0.08, 0, 0.34, 0.53, ['dark', 'dark', 'bump', 'dark', 'bump', 'bump']),        // rear bumper
+      aBox(A, 0.86, 0.05, 0.34, 0, 0.5, -0.31, ['dark', 'dark', 'side', 'dark', 'dark', 'dark']),        // front mudguards over the wheels
+      aBox(A, 0.86, 0.05, 0.34, 0, 0.5, 0.31, ['dark', 'dark', 'side', 'dark', 'dark', 'dark']),         // rear mudguards
+      aBox(A, 0.36, 0.22, 0.22, 0, 0.64, 0.36, ['hside', 'hside', 'htopb', 'dark', 'hside', 'hside']),   // ammo hopper
+      aBox(A, 0.12, 0.1, 0.1, -0.24, 0.58, -0.4, ['dark', 'dark', 'dark', 'dark', 'dark', 'front']),     // roof lamp housings
+      aBox(A, 0.12, 0.1, 0.1, 0.24, 0.58, -0.4, ['dark', 'dark', 'dark', 'dark', 'dark', 'front']),
+      aCyl(A, 0.22, 0.25, 0.08, 8, 'ring', 'dark').translate(0, 0.57, -0.06),                          // slewing ring
+    ]);
+    const head = merge([
+      aBox(A, 0.46, 0.3, 0.56, 0, 0, 0, ['hpx', 'hnx', 'htop', 'dark', 'hback', 'hfront']),
+      aBox(A, 0.1, 0.1, 0.52, 0, 0.0, -0.52, ['barx', 'barx', 'bar', 'bar', 'bore', 'bore']),
+      aBox(A, 0.16, 0.16, 0.12, 0, 0.0, -0.8, ['muz', 'muz', 'muz', 'muz', 'bore', 'bore']),
+      aBox(A, 0.08, 0.06, 0.2, 0.27, 0.06, 0.02, S6('dark')),                                            // side sight
+    ]);
+    const wheel = (x) => aCyl(A, 0.2, 0.2, 0.1, 10, 'tread', 'hub').rotateZ(Math.PI / 2).translate(x, 0, 0);
+    const axle = merge([wheel(-0.4), wheel(0.4), aBox(A, 0.72, 0.05, 0.05, 0, 0, 0, S6('dark'))]);
+    return { A, chassis, head, axle };
+  });
+}
+
+// Crawler turret: { g (root on the rail), body (bobs), head (slews/aims), wheels [front, rear] }.
+// Local front is -z; wheels sit on rails 0.8 apart, axle height 0.28 (wheel radius 0.2 + rail 0.08).
+export function makeCrawlerModel() {
+  const { A, chassis, head: headGeo, axle } = crawlerGeos();
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  mesh(chassis, A.mat, 0, 0, 0, body);
+  const head = mesh(headGeo, A.mat, 0, 0.76, -0.06, body);
+  const wheels = [mesh(axle, A.mat, 0, 0.28, -0.31, g), mesh(axle, A.mat, 0, 0.28, 0.31, g)];
+  return { g, body, head, wheels, radius: 0.2 };
+}
+export const makeTurretModel = makeCrawlerModel;
 
 // ================================================================== GREMLIN
 // The Vault Gremlin: a grinning green goblin in a red thief's bandana, leather strap and belt,

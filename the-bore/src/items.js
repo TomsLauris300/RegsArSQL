@@ -63,7 +63,7 @@ export const AFFIXES = [
   A('capsule', 'Capsule chance', 10, ['boots', 'charm'], pc('capsuleMul'), { flat: true, pre: 'Sparking' }),
   A('gold', 'Gold vein chance', 0.5, ['charm', 'gloves'], (m, v) => { m.goldChance += v / 100; }, { flat: true, pre: 'Golden' }),
   A('splash', 'Impact splash', 3, ['gloves', 'core'], (m, v) => { m.splashAdd += v / 100; }, { flat: true, pre: 'Shattering' }),
-  A('balls', 'Balls in flight', 1, ['core', 'gloves'], (m, v) => { m.ballsAdd += v; }, { int: true, minR: 2, pre: 'Hydra' }),
+  A('balls', 'Magazine', 1, ['core', 'gloves'], (m, v) => { m.ballsAdd += v; }, { int: true, minR: 2, pre: 'Hydra' }),
   A('rarity', 'Gear rarity', 6, ['charm', 'helm'], pc('rarLuck'), { flat: true, pre: 'Prized' }),
 ];
 export const AFX = Object.fromEntries(AFFIXES.map(a => [a.id, a]));
@@ -81,7 +81,7 @@ export const UNIQUES = [
   U('midas', 'charm', 'Midas Charm', k => `${Math.round(4 * k)}% of blocks drop gold, +${Math.round(25 * k)}% ore value`, (m, k) => { m.goldChance += 0.04 * k; m.valueMul *= 1 + 0.25 * k; }),
   U('hourglass', 'charm', 'Hourglass', k => `Boosts last +${Math.round(50 * k)}%, every block broken adds ${(0.04 * k).toFixed(2)} s to running boosts`, (m, k) => { m.boostTime *= 1 + 0.5 * k; m.hourglass += 0.04 * k; }),
   U('reactor', 'core', 'Chain Reactor', k => `${Math.round(6 * k)}% of broken blocks explode`, (m, k) => { m.explodeChance += 0.06 * k; }),
-  U('singular', 'core', 'Singularity Core', k => `+${Math.round(3 * k)} balls in flight, +${Math.round(30 * k)}% damage`, (m, k) => { m.ballsAdd += Math.round(3 * k); m.dmgMul *= 1 + 0.3 * k; }),
+  U('singular', 'core', 'Singularity Core', k => `+${Math.round(3 * k)} magazine, +${Math.round(30 * k)}% damage`, (m, k) => { m.ballsAdd += Math.round(3 * k); m.dmgMul *= 1 + 0.3 * k; }),
 ];
 export const UNQ = Object.fromEntries(UNIQUES.map(u => [u.id, u]));
 

@@ -8,6 +8,8 @@ export const SLUG_LVL = 8;
 
 const R = 0.35, EYE = 1.6;
 
+export const RELOAD_SWEET = [0.5, 0.7];   // active reload window, as a fraction of the reloading ball
+
 export class Player {
   constructor(G) {
     this.G = G;
@@ -80,6 +82,11 @@ export class Player {
     this.bloom = Math.max(0, this.bloom - dt * 5);
     this.muzzleT -= dt; this.flashM.visible = this.muzzleT > 0; if (this.muzzleT > 0) this.flashM.rotation.z += 1.3;
     this.cool -= dt;
+    // magazine: balls reload one at a time; a full magazine fires as a quick burst
+    { const M = G.m, cap = M.magCap || 1; if (this.ammo == null) this.ammo = cap;
+      if (this.ammo < cap) { this.ammo = Math.min(cap, this.ammo + dt / this.reloadTime()); if (this.ammo >= cap && this.ammoWas < cap && cap > 1) G.sfx.reload?.(); }
+      else this.ammo = Math.min(this.ammo, cap);
+      this.ammoWas = this.ammo; }
     // charge shot: hold right mouse / LT, release to fire a Slug
     const wantCharge = I.alt && !G.menuOpen && G.S.level >= SLUG_LVL && !G.m.loneBall;
     if (wantCharge) {
@@ -89,8 +96,15 @@ export class Player {
     } else if ((this.charge || 0) > 0) { if (this.charge >= 0.15 && !G.menuOpen) this.slug(this.charge); this.charge = 0; }
     else if (I.alt && G.S.level < SLUG_LVL && !G.menuOpen && !this.slugHint) { this.slugHint = true; G.ui.toast(`Charge shot unlocks at level ${SLUG_LVL}`); }
     if (!I.alt) this.slugHint = false;
-    this.orb.scale.setScalar(this.orbBase * (1 + 1.6 * (this.charge || 0)));
+    { const a = this.ammo ?? 1, ld = a >= 1 ? 1 : 0.25 + 0.6 * (a % 1);   // the loaded ball sits on the gun; it shrinks away when the magazine is dry
+      this.orb.scale.setScalar(this.orbBase * ld * (1 + 1.6 * (this.charge || 0))); }
     const auto = G.touch && G.S.settings.autofire && G.aimBlock && this.pos.z < 0.5;   // touch: fire while the crosshair is on a block
+    // active reload: a fresh trigger pull while the magazine is empty, timed inside the sweet spot, snaps the ball in hot
+    if (I.fire && !this.fireWas && !G.menuOpen && this.ammo < 1 && this.pos.z < 0.5) {
+      const p = this.ammo % 1;
+      if (p >= RELOAD_SWEET[0] && p <= RELOAD_SWEET[1]) { this.ammo = Math.floor(this.ammo) + 1; this.hot = 1; this.perfects = (this.perfects || 0) + 1; G.S.stats.perfectReloads = (G.S.stats.perfectReloads || 0) + 1; G.sfx.reload?.(); G.pop?.('PERFECT RELOAD'); G.buzz?.(15); }
+    }
+    this.fireWas = !!I.fire;
     if ((I.fire || auto) && !G.menuOpen && this.cool <= 0 && !(this.charge > 0)) this.fire();
     // firing from camp rarely reaches the wall: tell new players once
     if (I.fire && this.pos.z > 0.5 && !G.menuOpen) { this.campFire = (this.campFire || 0) + dt; if (this.campFire > 2.5 && !G.S.stats.campHint) { G.S.stats.campHint = true; G.ui.toast('The wall is far from camp: ride the CART [E] down the tunnel to dig'); } } else this.campFire = 0;
@@ -125,6 +139,7 @@ export class Player {
     p.x += opts[0][1] * opts[0][0]; p.z += opts[0][2] * opts[0][0];
   }
 
+  reloadTime() { const G = this.G; return G.m.fireInterval * (G.power.rapid > 0 ? 0.45 : 1) * (G.frenzy > 0 ? 0.6 : 1); }
   spreadNow() { const G = this.G; return G.power.laser > 0 ? 0 : G.m.spread + this.bloom; }
 
   // Random direction inside a cone of half-angle ang (radians) around dir, uniform over the cap.
@@ -139,8 +154,8 @@ export class Player {
   fire() {
     const G = this.G, S = G.S; this.orbN = this.orbN || 0;
     const M = G.m; const max = M.maxBalls;
-    if (G.balls.playerCount() >= max) return;
-    this.cool = M.fireInterval * (G.power.rapid > 0 ? 0.45 : 1) * (G.frenzy > 0 ? 0.6 : 1);
+    if (this.ammo < 1 || G.balls.playerCount() >= 120 || (M.loneBall && G.balls.playerCount() >= 1)) { if (!this.dryT || this.dryT < performance.now()) { this.dryT = performance.now() + 400; G.sfx.dry?.(); } return; }
+    this.ammo -= 1; this.cool = 0.11;   // burst gap
     const cam = G.camera;
     cam.getWorldDirection(this.fwd);
     const eye = cam.position;
@@ -157,10 +172,10 @@ export class Player {
     if (base.lengthSq() < 1e-4) base.copy(this.fwd);
     base.normalize();
     for (let i = 0; i < shots; i++) {
-      if (G.balls.playerCount() >= max + (shots > 1 && !M.loneBall ? 2 : 0)) break;
+      if (i > 0 && G.balls.playerCount() >= 120) break;
       const dir = this.cone(base.clone(), spread);
       if (shots > 1) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), (i - (shots - 1) / 2) * 0.07);
-      G.balls.spawn(this.safe, dir, {});
+      const hb = G.balls.spawn(this.safe, dir, this.hot ? { dmgMul: 1.6, color: 0xffd060 } : {}); if (hb && this.hot) { this.hot = 0; G.fx.sparks?.(this.safe, 0xffd060, 6, 4); }
     }
     // Void Orb (Reforge chart): every Nth shot is a heavy orb that eats filler and pierces
     if (M.voidOrb && ++this.orbN % (10 - 2 * M.voidOrb) === 0) G.balls.spawn(this.safe, base.clone(), { orb: true, dmgMul: 3, pierce: 2, color: 0xb070ff });
@@ -173,7 +188,8 @@ export class Player {
   // ---- Slug: a charged heavy shot. Damage grows with the square of the charge; a full charge pierces.
   slug(c) {
     const G = this.G, M = G.m, S = G.S;
-    if (G.balls.playerCount() >= M.maxBalls + 1 || this.cool > 0) return;
+    if (this.ammo < 1 || this.cool > 0) return G.sfx.dry?.();
+    this.ammo -= 1;
     const cam = G.camera; cam.getWorldDirection(this.fwd);
     G.balls.aimPoint(cam.position, this.fwd, this.aim);
     this.mz.set(0, 0.04, -0.9); this.gun.localToWorld(this.mz);
@@ -183,7 +199,7 @@ export class Player {
     const b = G.balls.spawn(this.safe, dir, { dmgMul: (1.5 + 6.5 * c * c) * M.chargeDmg, speedMul: 1.15 + 0.25 * c, pierce: (full ? 2 : 0) + M.chargePierce, slug: 1 + 0.9 * c, color: full ? 0xffffff : null });
     if (b) { b.r *= 1 + 0.9 * c; b.m.scale.setScalar(b.r); b.slug = true; }
     S.stats.shots++; S.stats.slugs = (S.stats.slugs || 0) + 1;
-    this.recoil = 1.5 + 1.5 * c; this.cool = Math.max(this.cool, M.fireInterval); this.muzzleT = 0.08;
+    this.recoil = 1.5 + 1.5 * c; this.cool = Math.max(this.cool, 0.3); this.muzzleT = 0.08;
     G.shake(0.15 + 0.35 * c); G.sfx.slug(c); G.buzz?.(full ? 30 : 12); if (full) G.fovKick(3); if (full) G.fx.screenFlash = Math.max(G.fx.screenFlash, 0.12);
   }
 

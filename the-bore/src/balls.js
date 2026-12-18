@@ -78,7 +78,7 @@ export class Balls {
     b.seek = !!o.seek || (o.mini && !!fus.swarm);
     b.slug = false; b.carom = 0; b.cue = false; b.mass = 0; b.wallHits = 0; b.blockHits = 0; b.bankKills = 0; b.ricoMul = 1; b.speedMul = 1; b.deadeyeAt = -1;
     b.age = 0; b.sq = 0; b.sqAxis = 0; b.ignore.clear();
-    b.burrowMax = b.burrow = o.orb ? 999 : 2 + (m.burrow || 0);
+    b.burrowMax = b.burrow = o.orb ? 999 : (m.burrow || 0);
     b.orb = !!o.orb; if (b.orb) b.r *= 1.8;
     b.pos.copy(origin); b.vel.copy(dir).normalize().multiplyScalar(b.baseSpeed);
     b.col.setHex(o.color || this.colorFor(mods, fus));

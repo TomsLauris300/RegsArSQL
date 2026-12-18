@@ -8,7 +8,7 @@ export function rollContract(S) {
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   r();
   // elite contracts only once elite walls can appear (layer 6+)
-  const kinds = CONTRACT_KINDS.filter(k => k.k !== 'elite' || S.layer >= 6);
+  const kinds = CONTRACT_KINDS.filter(k => (k.k !== 'elite' || S.layer >= 6) && (k.k !== 'bank' || (S.up.rubber || 0) > 0 || (S.mods.bounce || 0) > 0) && (k.k !== 'combo' || (S.up.balls || 0) >= 3));   // no bank-shot or combo jobs before the gun can do them
   const kind = kinds[Math.floor(r() * kinds.length)];
   const n = S.layer;
   const c = kind.make(n, r);

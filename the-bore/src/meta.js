@@ -21,7 +21,7 @@ export const TALENTS = [
   T('gun', 1, 'keen', 'Keen Eye', 5, r => `+${2 * r}% crit chance`, (m, r) => { m.critAdd += 2 * r; }),
   T('gun', 2, 'banker', 'Bank Shot', 5, r => `+${6 * r}% more damage per wall bounce`, (m, r) => { m.ricoAdd += 0.06 * r; }),
   T('gun', 2, 'brutal', 'Brutality', 5, r => `+${(0.2 * r).toFixed(1)}x crit damage`, (m, r) => { m.critMulAdd += 0.2 * r; }),
-  T('gun', 3, 'mag', 'Extended Mag', 5, r => `+${r} balls in flight`, (m, r) => { m.ballsAdd += r; }),
+  T('gun', 3, 'mag', 'Extended Mag', 5, r => `+${r} magazine size`, (m, r) => { m.ballsAdd += r; }),
   T('gun', 4, 'deadeye', 'DEADEYE', 1, () => 'The first block hit after a wall bounce always crits', (m) => { m.deadeye = true; }),
 
   T('demo', 0, 'powder', 'Black Powder', 5, r => `+${8 * r}% blast radius`, (m, r) => { m.blastRadMul *= 1 + 0.08 * r; }),

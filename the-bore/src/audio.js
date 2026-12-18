@@ -42,6 +42,8 @@ function noise(dur, vol, freq, q = 1, type = 'lowpass', sweepTo = null) {
 let lastHit = 0, lastBounce = 0;
 export const sfx = {
   shoot() { tone('square', 520, 180, 0.09, 0.08); noise(0.05, 0.06, 2500, 1, 'highpass'); },
+  dry() { tone('square', 900, 700, 0.025, 0.03); },                                                  // empty magazine: a dry click
+  reload() { noise(0.03, 0.05, 3000, 1, 'highpass'); tone('square', 300, 420, 0.05, 0.04); },        // magazine full: a clack
   hit(combo = 0, quiet) { if (!ctx) return; const now = ctx.currentTime; if (now - lastHit < 0.025) return; lastHit = now; const v = quiet ? 0.4 : 1; const p = 300 * Math.pow(1.04, Math.min(combo, 40)); tone('square', p, p * 0.6, 0.05, 0.05 * v); noise(0.04, 0.08 * v, 1800, 2, 'bandpass'); },
   // wall bounce: a clean "tok" that climbs a step with every bounce of the same ball
   bounce(n = 1, quiet) { if (!ctx) return; const now = ctx.currentTime; if (now - lastBounce < 0.02) return; lastBounce = now; const p = 200 * Math.pow(1.0595, Math.min(n, 24) * 2); tone('triangle', p, p * 0.7, 0.06, quiet ? 0.025 : 0.06); },

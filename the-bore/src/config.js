@@ -141,7 +141,7 @@ export const GOOD_NAME = { scrap: 'Scrap', bar: 'Iron bars', lens: 'Lenses', ing
 // ---------------------------------------------------------------- ball mods
 // Level 0 = locked. unlock: [credits, bars, lenses]
 export const MODS = {
-  bounce: { name: 'Rubber',  color: 0xffe08a, desc: l => `+${2 * l} bounces, +${5 * l}% speed per wall bounce`, unlock: [0, 0, 0] },
+  bounce: { name: 'Rubber',  color: 0xffe08a, desc: l => `+${2 * l} bounces per ball, +${5 * l}% speed per wall bounce`, unlock: [40, 1, 0] },
   chain:  { name: 'Chain',   color: 0xbfefff, desc: l => `Lightning jumps to ${Math.min(1 + l, 6)} blocks for ${30 + 6 * l}% damage`, unlock: [60, 2, 0] },
   blast:  { name: 'Blast',   color: 0xff7a1a, desc: l => `Explodes on hit: ${(0.9 + 0.25 * l).toFixed(2)} m, ${40 + 10 * l}% damage`, unlock: [260, 14, 0] },
   pierce: { name: 'Pierce',  color: 0xe8e8ff, desc: l => `Passes through ${l} block${l > 1 ? 's' : ''}, ignores armor`, unlock: [420, 10, 4] },
@@ -200,18 +200,19 @@ export function fusionsOf(recipe, mods, lvl = FUSION_LVL) {
 // cost = base * growth^level (credits). x2 milestones every 10 levels on damage.
 export const UPGRADES = [
   { id: 'dmg',    cat: 'Launcher', name: 'Ball damage',     base: 20,  growth: 1.42, max: 60, desc: l => `${fmtN(baseDmg(l))} per hit${l >= 10 ? ` (x${Math.pow(2, Math.floor(l / 10))} milestone)` : ''}` },
-  { id: 'rate',   cat: 'Launcher', name: 'Fire rate',       base: 30,  growth: 1.55, max: 25, desc: l => `${(1 / fireInterval(l)).toFixed(1)} shots per second` },
+  { id: 'rate',   cat: 'Launcher', name: 'Reload speed',    base: 15,  growth: 1.5,  max: 25, desc: l => `One ball reloads every ${fireInterval(l).toFixed(2)} s` },
   { id: 'speed',  cat: 'Launcher', name: 'Muzzle velocity', base: 35,  growth: 1.5,  max: 20, desc: l => `${ballSpeed(l).toFixed(0)} m/s` },
   { id: 'acc',    cat: 'Launcher', name: 'Accuracy',        base: 25,  growth: 1.5,  max: 20, desc: l => `${spreadDeg(l).toFixed(2)} deg spread cone` },
   { id: 'stab',   cat: 'Launcher', name: 'Stabilizer',      base: 45,  growth: 1.55, max: 15, desc: l => `Spread bloom ${bloomDeg(l).toFixed(2)} deg per shot` },
-  { id: 'balls',  cat: 'Launcher', name: 'Ball magazine',   base: 60,  growth: 1.7,  max: 25, desc: l => `${5 + l} balls in flight` },
+  { id: 'balls',  cat: 'Launcher', name: 'Magazine',        base: 30,  growth: 1.62, max: 25, desc: l => `Holds ${magCap(l)} ball${magCap(l) === 1 ? '' : 's'}: fire them in a burst, they reload one by one` },
   { id: 'multi',  cat: 'Launcher', name: 'Multishot',       base: 150, growth: 1.75, max: 20, desc: l => `${multiChance(l)}% chance to fire an extra ball` },
   { id: 'crit',   cat: 'Launcher', name: 'Crit chance',     base: 80,  growth: 1.6,  max: 20, desc: l => `${critChance(l)}% chance to crit` },
   { id: 'critd',  cat: 'Launcher', name: 'Crit damage',     base: 120, growth: 1.65, max: 20, desc: l => `Crits deal x${critMul(l).toFixed(1)}` },
   { id: 'slug',   cat: 'Launcher', name: 'Slug chamber',    base: 300, growth: 1.7,  max: 20, desc: l => `Charge shot (hold right mouse): x${(1 + 0.25 * l).toFixed(2)} damage, ${(1.1 * Math.pow(0.95, l)).toFixed(2)} s to full${l >= 10 ? ', +1 pierce' : ''}${l >= 20 ? ', +2 pierce' : ''}` },
   { id: 'overdrive', cat: 'Launcher', name: 'Overdrive', base: 50000, growth: 1.25, max: 1000, req: S => S.deepest >= 25 || S.resets > 0, desc: l => `x${fmtBig(overdriveMul(l))} damage (+6% per level, x2 every 25 levels; next x2 at ${(Math.floor(l / 25) + 1) * 25})` },
   { id: 'size',   cat: 'Ballistics', name: 'Ball caliber',  base: 90,  growth: 1.8,  max: 10, desc: l => `${(ballRadius(l) * 200).toFixed(0)} cm balls` },
-  { id: 'rubber', cat: 'Ballistics', name: 'Rubber core',   base: 40,  growth: 1.55, max: 20, desc: l => `${6 + l} base bounces before a ball fizzles` },
+  { id: 'rubber', cat: 'Ballistics', name: 'Rubber core',   base: 60,  growth: 1.5,  max: 20, desc: l => l ? `Balls bounce ${l} time${l === 1 ? '' : 's'} before they fizzle` : 'Balls fizzle on their first hit. Rubber lets them bounce' },
+  { id: 'drill',  cat: 'Ballistics', name: 'Drill tip',     base: 45,  growth: 1.9,  max: 6,  desc: l => l ? `Balls chew straight through ${l} soft filler block${l === 1 ? '' : 's'}` : 'Balls stop at the first block, even soft dirt' },
   { id: 'mom',    cat: 'Ballistics', name: 'Momentum',      base: 100, growth: 1.7,  max: 15, desc: l => `+${(3 * l)}% speed per bounce (max x2.5)` },
   { id: 'rico',   cat: 'Ballistics', name: 'Ricochet',      base: 70,  growth: 1.6,  max: 20, desc: l => `+${10 * l}% damage per wall bounce (adds up)` },
   { id: 'overpen',cat: 'Ballistics', name: 'Overpenetration', base: 200, growth: 1.75, max: 15, desc: l => `${4 * l}% chance to keep flying after a kill` },
@@ -223,9 +224,11 @@ export const UPGRADES = [
   { id: 'power',  cat: 'Suit',     name: 'Power cell',      base: 150, growth: 1.7,  max: 10, desc: l => `Power-ups last ${(10 * (1 + 0.15 * l)).toFixed(1)} s` },
   { id: 'drone',  cat: 'Automation', name: 'Collector drone', base: 400, growth: 2.4, max: 8,  desc: l => `${l} drone${l === 1 ? '' : 's'} haul drops to the refinery` },
   { id: 'dspeed', cat: 'Automation', name: 'Drone thrusters', base: 250, growth: 1.8, max: 15, desc: l => `${(7 * (1 + 0.15 * l)).toFixed(1)} m/s, carry ${10 + 4 * l}` },
-  { id: 'turret', cat: 'Automation', name: 'Bore turret',     base: 900, growth: 2.6, max: 6,  desc: l => `${l} turret${l === 1 ? '' : 's'} fire your recipe at the front` },
-  { id: 'trate',  cat: 'Automation', name: 'Turret feeders',  base: 500, growth: 1.8, max: 20, desc: l => `Turret fires every ${turretInterval(l).toFixed(2)} s` },
-  { id: 'tdmg',   cat: 'Automation', name: 'Turret barrels',  base: 600, growth: 1.75, max: 20, desc: l => `Turret balls deal ${Math.round(turretDmg(l) * 100)}% of yours` },
+  { id: 'turret', cat: 'Automation', name: 'Crawler turret',  base: 900, growth: 2.6, max: 6,  desc: l => l ? `${l} wheeled crawler${l === 1 ? '' : 's'} on the side rails plink the front with your recipe, then roll deeper as each layer falls` : 'A slow wheeled turret on rails: shoots the front by itself and drives deeper every layer' },
+  { id: 'trate',  cat: 'Automation', name: 'Crawler feeders', base: 500, growth: 1.8, max: 20, desc: l => `Crawlers fire every ${turretInterval(l).toFixed(2)} s` },
+  { id: 'tdmg',   cat: 'Automation', name: 'Crawler barrels', base: 600, growth: 1.75, max: 20, desc: l => `Crawler balls deal ${Math.round(turretDmg(l) * 100)}% of yours` },
+  { id: 'tspeed', cat: 'Automation', name: 'Crawler treads',  base: 800, growth: 1.9, max: 10, desc: l => `Crawlers drive ${turretSpeed(l).toFixed(1)} m/s${l ? ` and fire 2x for ${turretRush(l).toFixed(1)} s after parking` : ''}` },
+  { id: 'tburst', cat: 'Automation', name: 'Crawler drum',    base: 4000, growth: 4.5, max: 4, desc: l => `${1 + l} ball${l ? 's' : ''} per crawler volley` },
   { id: 'refine', cat: 'Automation', name: 'Refinery coils',  base: 60,  growth: 1.6, max: 30, desc: l => `${refineRate(l).toFixed(1)} items refined per second` },
   { id: 'yield',  cat: 'Automation', name: 'Smelter yield',   base: 300, growth: 1.9, max: 10, desc: l => `${Math.round(100 + 8 * l)}% refined output` },
   { id: 'autosell', cat: 'Automation', name: 'Broker contract', base: 1500, growth: 4, max: 3, desc: l => ['Hire a broker to sell automatically', 'Broker sells everything every 4 s', 'Broker waits for prices at 1.0x or better', 'Broker waits for 1.2x or better'][l] },
@@ -245,7 +248,8 @@ export function fmtBig(n, small = 0) {
 }
 function fmtN(n) { return fmtBig(n, 1); }
 export function baseDmg(l) { return 4 * (1 + 0.35 * l) * Math.pow(2, Math.floor(l / 10)); }
-export function fireInterval(l) { return 0.34 * Math.pow(0.91, l); }
+export function fireInterval(l) { return 1.5 * Math.pow(0.885, l); }   // seconds to reload one ball
+export function magCap(l) { return 1 + l + Math.floor(l / 5); }          // magazine size: 1 ball at the start
 export function ballSpeed(l) { return 24 * (1 + 0.07 * l); }
 export function spreadDeg(l) { return 4.5 * Math.pow(0.82, l); }
 export function bloomDeg(l) { return 0.9 * Math.pow(0.84, l); }
@@ -253,10 +257,13 @@ export function multiChance(l) { return 5 * l; }
 export function critChance(l) { return 5 + 3 * l; }
 export function critMul(l) { return 2.5 + 0.25 * l; }
 export function ballRadius(l) { return 0.15 * (1 + 0.08 * l); }
-export function carryCap(l) { return 70 + 15 * l; }
+export function carryCap(l) { return Math.round(16 + 10 * l + 0.4 * l * l); }
 export function refineRate(l) { return 1 + 0.6 * l; }
-export function turretInterval(l) { return 1.4 * Math.pow(0.88, l); }
-export function turretDmg(l) { return 0.5 + 0.1 * l; }
+// Crawler turrets: slow at first (one ball every 3 s), feeders make them a real second gun
+export function turretInterval(l) { return 3 * Math.pow(0.88, l); }
+export function turretDmg(l) { return 0.6 + 0.12 * l; }
+export function turretSpeed(l) { return 1.5 * (1 + 0.25 * (l || 0)); }   // m/s along the side rails
+export function turretRush(l) { return 0.8 * (l || 0); }                 // seconds of double fire after parking
 export function upgradeCost(u, lvl, disc = 0) { return Math.round(u.base * Math.pow(u.growth, lvl) * (1 - disc)); }
 
 // ---------------------------------------------------------------- prestige: Depth Reset -> Core shards
@@ -278,7 +285,7 @@ export const PERKS = [
   { id: 'luck',    name: 'Lucky strata',   base: 2, growth: 1.7, max: 15, desc: l => `+${6 * l}% rare block chance` },
   { id: 'crew',    name: 'Veteran crew',   base: 6, growth: 2.5, max: 3,  desc: l => `Start runs with ${l} drone${l === 1 ? '' : 's'}` },
   // mechanics, not multipliers: how the bore eats the rock
-  { id: 'tunnel',  name: 'Tunneler',       base: 2, growth: 1.8, max: 6,  desc: l => `Balls chew through ${2 + l} filler blocks per bounce (from 2)` },
+  { id: 'tunnel',  name: 'Tunneler',       base: 2, growth: 1.8, max: 6,  desc: l => `Balls chew through +${l} more filler block${l === 1 ? '' : 's'} per bounce` },
   { id: 'veinsight', name: 'Vein Sight',   base: 3, growth: 2.0, max: 5,  desc: l => `Veins run ${6 * l}% thicker: more ore, crystal and gold, less filler` },
   { id: 'seams',   name: 'Seam Charges',   base: 3, growth: 1.9, max: 5,  desc: l => `${2 * l}% of broken filler sets off a small blast` },
 ];
