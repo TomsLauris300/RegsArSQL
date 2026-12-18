@@ -13,9 +13,9 @@ export function sell(G, k, minMul = 0, auto = false) {
   const hold = (!k || auto) && S.keepReserve !== false && G.works ? G.works.reserve() : null;
   for (const g of k ? [k] : GOODS) {
     const n = Math.floor(S.ware[g] - (hold ? hold[g] || 0 : 0)); if (n <= 0 || S.market[g] < minMul) continue;
-    total += n * priceOf(G, g); S.ware[g] -= n;
-    const value = n * PRICES[g];
-    S.market[g] = Math.max(0.5, S.market[g] - Math.min(0.25, value / (2000 * Math.pow(1.1, S.maxLayer))));
+    // the price slides while the batch sells: it pays the average of the slide, so dumping a hoard costs something
+    const value = n * PRICES[g], m0 = S.market[g], m1 = Math.max(0.5, m0 - Math.min(0.25, value / (2000 * Math.pow(1.1, S.maxLayer))));
+    total += n * priceOf(G, g) * ((m0 + m1) / 2) / m0; S.ware[g] -= n; S.market[g] = m1;
   }
   total = Math.floor(total);
   if (total > 0) { S.credits += total; S.stats.earned += total; S.stats.sold = (S.stats.sold || 0) + 1; G.earned(total, auto); }

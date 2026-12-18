@@ -16,15 +16,15 @@ const V = S => valueScale(Math.max(1, S.maxLayer || 1));
 export const RES = {
   soil:      { name: 'Soil',        kind: 'by',   price: 0.5,  desc: 'Tailings from dirt, gravel and loose rock. Composts into fertiliser' },
   compost:   { name: 'Compost',     kind: 'by',   price: 4,    desc: 'Fertiliser: a fed bed grows twice as fast' },
-  fossil:    { name: 'Fossil',      kind: 'rare', price: 120,  desc: 'Old bones in loose rock and stone. Rations, and companion Awakening' },
+  fossil:    { name: 'Fossil',      kind: 'rare', price: 70,   desc: 'Old bones in loose rock and stone. Rations, and companion Awakening' },
   geode:     { name: 'Geode',       kind: 'rare', price: 60,   desc: 'From crystal veins. Crack one in the Fabricator for lenses and maybe a void pearl' },
   stariron:  { name: 'Star iron',   kind: 'rare', price: 200,  desc: 'Meteoric iron in gold and ember seams. Forges drill bits' },
   amber:     { name: 'Amber',       kind: 'rare', price: 150,  desc: 'Fossil resin from magma pockets. Catalyst ingredient' },
   voidpearl: { name: 'Void pearl',  kind: 'rare', price: 600,  desc: 'Deep-rock pearl from void, well and rift blocks. Top-tier upgrades and Awakening' },
-  rootseed:  { name: 'Root seed',   kind: 'seed', price: 15,   desc: 'Grows Rootmoss. Found in dirt', crop: 'rootmoss' },
-  sporeseed: { name: 'Spore seed',  kind: 'seed', price: 25,   desc: 'Grows Glowcaps. Found in spore pods (and, rarely, gravel)', crop: 'glowcap' },
-  emberseed: { name: 'Ember seed',  kind: 'seed', price: 40,   desc: 'Grows Firepetals. Found in magma and ember ore', crop: 'firepetal' },
-  glowseed:  { name: 'Glow seed',   kind: 'seed', price: 60,   desc: 'Grows Fernglass. Found in crystal, mirror and prism blocks', crop: 'fernglass' },
+  rootseed:  { name: 'Root seed',   kind: 'seed', price: 5,    desc: 'Grows Rootmoss. Found in dirt', crop: 'rootmoss' },
+  sporeseed: { name: 'Spore seed',  kind: 'seed', price: 8,    desc: 'Grows Glowcaps. Found in spore pods (and, rarely, gravel)', crop: 'glowcap' },
+  emberseed: { name: 'Ember seed',  kind: 'seed', price: 12,   desc: 'Grows Firepetals. Found in magma and ember ore', crop: 'firepetal' },
+  glowseed:  { name: 'Glow seed',   kind: 'seed', price: 20,   desc: 'Grows Fernglass. Found in crystal, mirror and prism blocks', crop: 'fernglass' },
   rootmoss:  { name: 'Rootmoss',    kind: 'crop', price: 6,    desc: 'Hardy cave moss. Rations for companions' },
   glowcap:   { name: 'Glowcap',     kind: 'crop', price: 10,   desc: 'Luminous mushroom. Fuel cells and rations' },
   firepetal: { name: 'Firepetal',   kind: 'crop', price: 30,   desc: 'Burning flower. Smelting flux' },
@@ -32,7 +32,7 @@ export const RES = {
   plate:     { name: 'Alloy plate', kind: 'part', price: 50,   desc: 'Riveted alloy. The backbone of every Works upgrade' },
   coil:      { name: 'Focus coil',  kind: 'part', price: 150,  desc: 'Lens-wound coil. Machines and logistics' },
   drillbit:  { name: 'Drill bit',   kind: 'part', price: 500,  desc: 'Star-iron bit. The Star Drill and heavy machines' },
-  catalyst:  { name: 'Catalyst',    kind: 'part', price: 1500, desc: 'Awakens a companion past its level cap' },
+  catalyst:  { name: 'Catalyst',    kind: 'part', price: 700,  desc: 'Awakens a companion past its level cap' },
   ration:    { name: 'Ration',      kind: 'use',  price: 60,   desc: 'Feed the crew: companions work 2 levels higher for 5 min' },
   fuelcell:  { name: 'Fuel cell',   kind: 'use',  price: 120,  desc: 'Overdrive: refinery x3 and drones x1.5 speed for 2 min' },
   flux:      { name: 'Flux',        kind: 'use',  price: 80,   desc: 'Smelting flux: +50% refined output for 90 s' },
@@ -79,13 +79,13 @@ export const PLOTS_BASE = 2, PLOTS_MAX = 8;
 // in: works items; w: refined goods (bar's worth at this depth); t: seconds at speed 1
 export const RECIPES = {
   compost:  { name: 'Compost',        out: ['compost', 1],  in: { soil: 6 },                     t: 8 },
-  plate:    { name: 'Alloy plate',    out: ['plate', 1],    w: { bar: 4, scrap: 6 },             t: 20 },
+  plate:    { name: 'Alloy plate',    out: ['plate', 1],    w: { bar: 4, scrap: 6 },             t: 12 },
   coil:     { name: 'Focus coil',     out: ['coil', 1],     w: { lens: 3, ingot: 1 },            t: 30 },
   crack:    { name: 'Crack a geode',  out: ['lens', 0],     in: { geode: 1 },                    t: 8, crack: true },
   ration:   { name: 'Ration',         out: ['ration', 1],   in: { rootmoss: 4, glowcap: 1 },     t: 20 },
   fuelcell: { name: 'Fuel cell',      out: ['fuelcell', 1], in: { glowcap: 3, plate: 1 },        t: 30 },
   flux:     { name: 'Flux',           out: ['flux', 1],     in: { firepetal: 2, soil: 4 },       t: 25 },
-  drillbit: { name: 'Drill bit',      out: ['drillbit', 1], in: { plate: 2, stariron: 1 },       t: 60 },
+  drillbit: { name: 'Drill bit',      out: ['drillbit', 1], in: { plate: 1, stariron: 2 },       t: 60 },
   catalyst: { name: 'Catalyst',       out: ['catalyst', 1], in: { fernglass: 2, amber: 1, coil: 1 }, t: 90 },
 };
 export const RECIPE_IDS = Object.keys(RECIPES);
@@ -95,13 +95,13 @@ export const RECIPE_IDS = Object.keys(RECIPES);
 const C = (cr, items) => ({ cr, items });
 export const WUP = [
   // the garden
-  { id: 'beds',     cat: 'Garden',     name: 'Garden beds',      max: 6,  desc: l => `${PLOTS_BASE + l} beds`, cost: l => C(400 * Math.pow(2.2, l), { plate: 2 + 2 * l, compost: 2 + 2 * l }) },
+  { id: 'beds',     cat: 'Garden',     name: 'Garden beds',      max: 6,  desc: l => `${PLOTS_BASE + l} beds`, cost: l => C(250 * Math.pow(2.2, l), { plate: 2 + 2 * l, compost: 2 + 2 * l }) },
   { id: 'lamps',    cat: 'Garden',     name: 'Grow lamps',       max: 8,  desc: l => `Crops grow ${Math.round(25 * l)}% faster`, cost: l => C(800 * Math.pow(2, l), { coil: 1 + l, fernglass: l > 0 ? l : 0 }) },
   { id: 'irrig',    cat: 'Garden',     name: 'Drip irrigation',  max: 5,  desc: l => `+${l} crop${l === 1 ? '' : 's'} per harvest`, cost: l => C(600 * Math.pow(2.3, l), { plate: 3 + 2 * l, rootmoss: 6 + 6 * l }) },
   // the machines
-  { id: 'gears',    cat: 'Fabricator', name: 'Fabricator gears', max: 8,  desc: l => `Fabricator works ${Math.round(30 * l)}% faster`, cost: l => C(500 * Math.pow(2.1, l), { plate: 2 + 2 * l, coil: l }) },
-  { id: 'lines',    cat: 'Fabricator', name: 'Assembly lines',   max: 2,  desc: l => `${1 + l} job${l ? 's' : ''} at once, queue of ${8 + 6 * l}`, cost: l => C(5000 * Math.pow(6, l), { plate: 10 + 10 * l, coil: 4 + 4 * l, drillbit: 1 + l }) },
-  { id: 'scanner',  cat: 'Fabricator', name: 'Seam scanner',     max: 6,  desc: l => `Rare finds and seeds ${Math.round(35 * l)}% more often`, cost: l => C(1200 * Math.pow(2.4, l), { coil: 1 + l, geode: 1 + l, voidpearl: l >= 4 ? l - 3 : 0 }) },
+  { id: 'gears',    cat: 'Fabricator', name: 'Fabricator gears', max: 8,  desc: l => `Fabricator works ${Math.round(30 * l)}% faster`, cost: l => C(300 * Math.pow(2.1, l), { plate: 2 + 2 * l, coil: l }) },
+  { id: 'lines',    cat: 'Fabricator', name: 'Assembly lines',   max: 2,  desc: l => `${1 + l} job${l ? 's' : ''} at once, queue of ${8 + 6 * l}`, cost: l => C(5000 * Math.pow(6, l), { plate: 10 + 10 * l, coil: 4 + 4 * l, drillbit: l }) },
+  { id: 'scanner',  cat: 'Fabricator', name: 'Seam scanner',     max: 6,  desc: l => `Rare finds and seeds ${Math.round(50 * l)}% more often`, cost: l => C(1200 * Math.pow(2.4, l), { coil: 1 + l, geode: 1 + l, voidpearl: l >= 5 ? 1 : 0 }) },
   { id: 'refcoil',  cat: 'Fabricator', name: 'Refinery coils II', max: 6, desc: l => `Refinery x${(1 + 0.3 * l).toFixed(1)} speed`, cost: l => C(900 * Math.pow(2.3, l), { coil: 1 + l, plate: 2 + l }) },
   { id: 'stardrill', cat: 'Fabricator', name: 'Star drill',      max: 10, desc: l => `x${Math.pow(1.15, l).toFixed(2)} damage${l >= 3 ? ', +1 filler burrow' : ''}`, cost: l => C(2000 * Math.pow(2.5, l), { drillbit: 1 + Math.floor(l / 2), voidpearl: l >= 6 ? 1 : 0 }) },
   { id: 'hopper',   cat: 'Fabricator', name: 'Plated sack',      max: 5,  desc: l => `+${10 * l}% sack space`, cost: l => C(700 * Math.pow(2.2, l), { plate: 3 + 3 * l }) },
@@ -140,9 +140,11 @@ export function applyWorks(S, m) {
   if (u.stardrill) { m.dmgMul *= Math.pow(1.15, u.stardrill); if (u.stardrill >= 3) m.burrow = (m.burrow || 0) + 1; }
   if (u.hopper) m.carryMul *= 1 + 0.1 * u.hopper;
   if (u.refcoil) m.refineMul *= 1 + 0.3 * u.refcoil;
-  m.findMul = 1 + 0.35 * (u.scanner || 0);
+  m.findMul = 1 + 0.5 * (u.scanner || 0);
 }
 
+// what a Core Breach leaves standing: the beds and every Logistics machine
+export function breachKeep(up) { const o = {}; for (const u of WUP) if ((u.id === 'beds' || u.cat === 'Logistics') && up[u.id]) o[u.id] = up[u.id]; return o; }
 export const wupCost = (S, u, l) => { const c = u.cost(l); return { cr: Math.round(c.cr * Math.pow(V(S), 0.6)), items: c.items }; };
 
 // ---------------------------------------------------------------- the running Works
@@ -163,7 +165,7 @@ export class Works {
   onBreak(b, p, o = {}) {
     const G = this.G, S = G.S, W = this.W, list = FINDS[b.type]; if (!list) return;
     if (b.type === 'dirt') W.dirtN = (W.dirtN || 0) + 1;
-    const luck = (G.m.findMul || 1) * (G.m.rareMul || 1) * (o.collapse ? 0.6 : 1);
+    const luck = (G.m.findMul || 1) * (o.collapse ? 0.6 : 1);   // rare-block luck already adds more of the blocks that hold finds
     for (const [id, ch] of list) {
       const kind = RES[id].kind;
       let c = kind === 'by' ? ch : ch * luck;
@@ -202,13 +204,15 @@ export class Works {
     if (auto || W.up.harvester) this.plant(i, crop);   // replant the same crop
     return n;
   }
+  // auto-planting grows the crop you hold least of, so every recipe gets its crop
+  leastCrop() { return CROP_IDS.filter(k => this.n(CROPS[k].seed) >= 1).sort((a, b) => this.n(a) - this.n(b))[0]; }
   harvestAll() { let n = 0; for (let i = 0; i < this.W.plots.length; i++) n += this.harvest(i) || 0; return n; }
   // plant every empty bed with the best seed in stock (or the given crop)
   plantAll(crop) {
     let n = 0;
     for (let i = 0; i < this.W.plots.length; i++) {
       if (this.W.plots[i].crop) continue;
-      const pick = crop || [...CROP_IDS].reverse().find(k => this.n(CROPS[k].seed) >= 1);
+      const pick = crop || this.leastCrop();
       if (pick && this.plant(i, pick)) n++;
     }
     return n;
@@ -282,9 +286,9 @@ export class Works {
   price(id) { const S = this.G.S; return RES[id].price * V(S) * (this.G.m.valueMul || 1) * ((S.works.mk && S.works.mk[id]) || 1); }
   sell(id, n, auto = false) {
     const G = this.G, S = G.S; n = Math.min(Math.floor(this.n(id)), n == null ? Infinity : n); if (n <= 0) return 0;
-    const got = Math.floor(n * this.price(id)); this.add(id, -n);
-    // dumping a lot dents the price; it recovers over a few minutes
-    const mk = S.works.mk || (S.works.mk = {}); mk[id] = Math.max(0.5, (mk[id] || 1) - Math.min(0.3, n * RES[id].price / (400 + 40 * RES[id].price)));
+    // dumping a lot dents the price as you sell (the batch pays the average of the slide); it recovers over a few minutes
+    const mk = S.works.mk || (S.works.mk = {}), m0 = mk[id] || 1, m1 = Math.max(0.35, m0 - n * RES[id].price / (400 + 40 * RES[id].price));
+    const got = Math.floor(n * this.price(id) * ((m0 + m1) / 2) / m0); this.add(id, -n); mk[id] = m1;
     if (got > 0) { S.credits += got; S.stats.earned += got; if (!this.away) G.earned?.(got, auto); }   // away sales never feed the night-shift rate
     return got;
   }
@@ -354,7 +358,7 @@ export class Works {
     // remember what each bed grew, so the harvest drone replants it
     W.lastCrop = W.lastCrop || []; for (let i = 0; i < W.plots.length; i++) if (W.plots[i].crop) W.lastCrop[i] = W.plots[i].crop;
     if (W.up.composter && this.n('soil') >= 6 + (W.keep.soil || 0) && this.n('compost') < 20 && W.fab.lines.length < this.queueMax() && !W.fab.lines.some(l => l.r === 'compost')) this.craft('compost');
-    if (W.up.harvester) for (let i = 0; i < W.plots.length; i++) if (!W.plots[i].crop) { const pick = W.lastCrop[i] || [...CROP_IDS].reverse().find(k => this.n(CROPS[k].seed) >= 1); if (pick && this.n(CROPS[pick].seed) >= 1) this.plant(i, pick); }
+    if (W.up.harvester) for (let i = 0; i < W.plots.length; i++) if (!W.plots[i].crop) { const pick = W.lastCrop[i] || this.leastCrop(); if (pick && this.n(CROPS[pick].seed) >= 1) this.plant(i, pick); }
     if (W.up.loader) {
       for (const rid of RECIPE_IDS) {
         if (W.fab.lines.length >= this.queueMax()) break;

@@ -18,8 +18,8 @@ export const KEEPS = {
     wipe: ['credits, goods and Workshop upgrades', 'talents and Warden boons', 'mods (Mod memory keeps some)', 'depth: back to the top'] },
   2: { keep: ['Void Essence and the Reforge chart', 'Ember Forge and Legacy', 'research, companions, relics, gear', 'milestones, orders, caches, trails', 'the Works: garden, stores, machines'],
     wipe: ['everything a Depth Reset wipes', 'Core shards and Deep Core perks'] },
-  3: { keep: ['Embers and the Ember Forge', 'Legacy Marks and the Monument', 'research, companions, relics, gear', 'milestones, orders, caches, trails', 'Works garden beds, stores and seeds'],
-    wipe: ['everything an Ascension wipes', 'Void Essence and the Reforge chart (a quarter stays; Rekindle keeps more)', 'Works machines (upgrades)'] },
+  3: { keep: ['Embers and the Ember Forge', 'Legacy Marks and the Monument', 'research, companions, relics, gear', 'milestones, orders, caches, trails', 'Works beds, Logistics, stores and seeds'],
+    wipe: ['everything an Ascension wipes', 'Void Essence and the Reforge chart (a quarter stays; Rekindle keeps more)', 'Works machines (not Logistics)'] },
 };
 
 // ---------------------------------------------------------------- tier 3: Core Breach

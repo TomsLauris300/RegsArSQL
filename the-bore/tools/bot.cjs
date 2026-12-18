@@ -133,7 +133,7 @@ function installBot(strategy) {
     // the Works: harvest and replant, craft parts to stock targets, build upgrades, feed and fuel
     const WK = window.__boreWorks;
     if (G.works && WK && G.works.unlocked()) {
-      const w = G.works, W = S.works, tg = { compost: 6, plate: 10, coil: 4, ration: 3, fuelcell: 2, flux: 2, drillbit: 2, catalyst: 2 };
+      const w = G.works, W = S.works, tg = { compost: 10, plate: 14, coil: 6, ration: 3, fuelcell: 2, flux: 2, drillbit: 5, catalyst: 6 };
       w.harvestAll(); w.plantAll();
       Object.assign(W.fab.target, tg);
       if (!W.up.loader) for (const r of Object.keys(tg)) for (let q = 0; q < 4 && w.n(r) + W.fab.lines.filter(l => l.r === r).length < tg[r]; q++) if (!w.craft(r)) break;
