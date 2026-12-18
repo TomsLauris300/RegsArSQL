@@ -622,7 +622,7 @@ function start(hotData) {
     const breach = { ...S.breach, n: S.breach.n + 1, embers: S.breach.embers + gain, essAt: S.stats.essenceEarned || 0, ascAt: S.asc.n };
     const asc = { n: S.asc.n, essence: 0, up: ascUp, shardsAt: S.stats.shardsEarned || 0, resetsAt: S.resets };
     const keep = {
-      asc, breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: { ...S.works, up: { beds: S.works.up.beds || 0 } },   // a Breach melts the Works machines; beds, stores and seeds stay
+      asc, breach, legacy: S.legacy, auto: S.auto, forge: S.forge, works: { ...S.works, up: WK.breachKeep(S.works.up) },   // a Breach melts the Works machines; beds, Logistics, stores and seeds stay
       relics: S.relics, relicN: S.relicN, fusionsSeen: S.fusionsSeen, deepest: S.deepest, stats: S.stats, muted: S.muted, musicOff: S.musicOff, settings: S.settings, trail: S.trail, trailsSeen: S.trailsSeen, caches: S.caches, pass: S.pass, presets: S.presets,
       tutorial: Math.max(5, S.tutorial), market: S.market, contractSeed: S.contractSeed, research: S.research, comp: S.comp, chips: S.chips, chipOff: S.chipOff, supply: S.supply, unl: S.unl, unlNew: S.unlNew,
       ach: S.ach, foreman: S.foreman, quest: S.quest, resets: S.resets, records: S.records, daily: S.daily, trialsDone: S.trialsDone, journal: S.journal, wardensEver: S.wardensEver, pressureNext: S.pressureNext, loot: S.loot, flags: S.flags,
