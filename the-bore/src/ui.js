@@ -447,7 +447,7 @@ export class UI {
     for (const el of [...body.children]) {
       if (el.matches('h2,h3.sech')) {
         const key = this.tab + ':' + el.textContent.replace(/[^A-Za-z' ]+/g, ' ').trim().slice(0, 28);
-        cur = document.createElement('details'); cur.className = 'sec'; cur.dataset.sec = key; cur.open = !!this.secOpen[key];
+        cur = document.createElement('details'); cur.className = 'sec'; cur.dataset.sec = key; cur.open = key in this.secOpen ? !!this.secOpen[key] : !body.querySelector('details.sec');   // the first section starts open
         const sm = document.createElement('summary'); el.replaceWith(cur); el.removeAttribute('style'); sm.appendChild(el); cur.appendChild(sm);
         continue;
       }

@@ -80,7 +80,7 @@ function stores(G, ui) {
     h += `<h3 class="sech">${KIND_NAME[kind]}</h3><div class="grid">` + ids.map(id => {
       const n = w.n(id), p = w.price(id), mk = (W.mk && W.mk[id]) || 1;
       const use = RES[id].kind === 'use' ? `<button class="go" data-act="wuse" data-id="${id}" ${n >= 1 ? '' : 'disabled'}>Use</button>` : '';
-      const rule = W.up.brokers ? `<div class="c"><label class="wk-tog"><input type="checkbox" data-act="wsellrule" data-id="${id}" ${W.sell[id] ? 'checked' : ''}> Broker sells above</label><button data-act="wkeep" data-id="${id}:-">-</button><b class="wk-n">${fmt(W.keep[id] || 0)}</b><button data-act="wkeep" data-id="${id}:+">+</button></div>` : '';
+      const rule = W.up.brokers ? `<div class="c wk-rule"><label class="wk-tog"><input type="checkbox" data-act="wsellrule" data-id="${id}" ${W.sell[id] ? 'checked' : ''}> Auto-sell above</label><button data-act="wkeep" data-id="${id}:-">-</button><b class="wk-n">${fmt(W.keep[id] || 0)}</b><button data-act="wkeep" data-id="${id}:+">+</button></div>` : '';
       return `<div class="up"><div class="t"><span>${I(id)}${RES[id].name}</span><span class="small"><b>${fmt(n)}</b></span></div><div class="d">${RES[id].desc}<br>${I('cr')}${fmt(p)} each${mk < 0.98 ? ` <span class="no">(dented ${Math.round(mk * 100)}%)</span>` : ''}</div>`
         + `<div class="c">${use}<button data-act="wsell" data-id="${id}:1" ${n >= 1 ? '' : 'disabled'}>Sell 1</button><button data-act="wsell" data-id="${id}:all" ${n >= 1 ? '' : 'disabled'}>Sell all ${n >= 1 ? fmt(Math.floor(n * p)) : ''}</button></div>${rule}</div>`;
     }).join('') + '</div>';
@@ -158,7 +158,8 @@ export const WORKS_CSS = `
 .wk-lines{display:flex;flex-direction:column;gap:4px;margin:0 0 8px}.wk-line{display:flex;align-items:center;gap:8px;font-size:13px}.wk-line .wk-bar{flex:1}
 .wk-timers{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px;font-size:12px}.wk-t{display:inline-flex;align-items:center;gap:4px;color:#ffd36a}
 .up .d span.ok,.up .c span.ok{color:#cfe8b0}.up .d span.no,.up .c span.no{color:#ff8a6a}
-.wk-n{display:inline-block;min-width:28px;text-align:center}.wk-tog{display:inline-flex;align-items:center;gap:4px;font-size:12px;min-height:44px}
+.wk-n{display:inline-block;min-width:28px;text-align:center}
+.wk-rule{display:flex!important;align-items:center;gap:6px;flex-wrap:nowrap}.wk-rule button{min-width:44px;min-height:44px;padding:0;flex:0 0 44px}.wk-tog{display:inline-flex;align-items:center;gap:4px;font-size:12px;min-height:44px}
 .wk-dot{display:inline-block;border-radius:50%;background:#6a5a40;vertical-align:middle}
 .up .d img.ico,.up .c img.ico,.up .t img.ico,.wk-chip img.ico,.wk-line img.ico{vertical-align:middle;margin-right:3px}
 `;
