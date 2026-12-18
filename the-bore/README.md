@@ -152,7 +152,7 @@ These systems all write into one modifier table, `computeMods()` in `src/mods.js
 - Each strategy has its own buying policy. The bots aim, collect drops, walk home, sell, take contracts, spend talents and research, and reset when progress stalls.
 - `--chaos` adds 60 s of random keys and clicks.
 - Milestone times and any page errors go to `reports/bots.json` (or `BOT_OUT`). `node tools/pacing.cjs` summarises the time to each prestige tier.
-- Other tools: `tools/collide-test.mjs` (collision fuzz) and `tools/oldsave-test.cjs` (a pre-mine save must load).
+- Other tools: `tools/collide-test.mjs` (collision fuzz), `tools/oldsave-test.cjs` (a pre-mine save must load) and `tools/smoke.cjs` (plays the rendered game on phone and desktop viewports: ride, fire, unload, every shop tab, the Works, the stations, a prestige; fails on any page error, since the bots run without rendering).
 
 What the bots found:
 - A soft-lock at the first boss: balls broke layers behind the front layer.
