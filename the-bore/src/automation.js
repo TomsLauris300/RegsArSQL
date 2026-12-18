@@ -9,8 +9,10 @@ export function priceOf(G, k) { return PRICES[k] * G.S.market[k] * G.m.valueMul;
 // Sell one good (or all goods when k is null). Selling a lot at once dents the market price.
 export function sell(G, k, minMul = 0, auto = false) {
   const S = G.S; let total = 0;
+  // bulk and broker sales hold back what the Fabricator needs for its next few parts
+  const hold = (!k || auto) && S.keepReserve !== false && G.works ? G.works.reserve() : null;
   for (const g of k ? [k] : GOODS) {
-    const n = Math.floor(S.ware[g]); if (n <= 0 || S.market[g] < minMul) continue;
+    const n = Math.floor(S.ware[g] - (hold ? hold[g] || 0 : 0)); if (n <= 0 || S.market[g] < minMul) continue;
     total += n * priceOf(G, g); S.ware[g] -= n;
     const value = n * PRICES[g];
     S.market[g] = Math.max(0.5, S.market[g] - Math.min(0.25, value / (2000 * Math.pow(1.1, S.maxLayer))));

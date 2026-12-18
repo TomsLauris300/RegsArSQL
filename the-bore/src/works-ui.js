@@ -58,15 +58,15 @@ function inputs(G, rid) {
 function fabricator(G, ui) {
   const S = G.S, w = G.works, W = S.works, sp = w.speed();
   let h = `<h3 class="sech">Fabricator</h3><p class="small">Turns refined goods, crops and finds into parts. Parts buy Works upgrades; rations, fuel cells and flux are used up for boosts. Recipes that eat bars, lenses or ingots take their worth at this depth.</p>`;
-  h += `<div class="wk-row"><span>Lines ${W.fab.lines.length}/${w.linesMax()} · speed x${sp.toFixed(1)}${W.up.loader ? ' · autoloader ON: set stock targets' : ''}</span></div>`;
-  if (W.fab.lines.length) h += '<div class="wk-lines">' + W.fab.lines.map(L => `<div class="wk-line">${I(RECIPES[L.r].out[1] ? RECIPES[L.r].out[0] : 'geode')}<b>${RECIPES[L.r].name}</b>${bar(L.t / L.need, '#ffb347')}<small>${T((L.need - L.t) / sp)}</small></div>`).join('') + '</div>';
+  h += `<div class="wk-row"><span>${w.linesMax()} line${w.linesMax() > 1 ? 's' : ''} · queue ${W.fab.lines.length}/${w.queueMax()} · speed x${sp.toFixed(1)}${W.up.loader ? ' · autoloader ON: set stock targets' : ''}</span></div>`;
+  if (W.fab.lines.length) h += '<div class="wk-lines">' + W.fab.lines.slice(0, 6).map(L => `<div class="wk-line">${I(RECIPES[L.r].out[1] ? RECIPES[L.r].out[0] : 'geode')}<b>${RECIPES[L.r].name}</b>${bar(L.t / L.need, '#ffb347')}<small>${T((L.need - L.t) / sp)}</small></div>`).join('') + '</div>';
   h += '<div class="grid">' + RECIPE_IDS.map(rid => {
-    const r = RECIPES[rid], out = r.out[1] ? r.out[0] : null, can = w.canCraft(rid) && W.fab.lines.length < w.linesMax();
+    const r = RECIPES[rid], out = r.out[1] ? r.out[0] : null, can = w.canCraft(rid) && W.fab.lines.length < w.queueMax();
     const tgt = W.fab.target[rid] || 0;
     const auto = W.up.loader ? `<div class="c"><span class="small">Keep</span><button data-act="wtgt" data-id="${rid}:-">-</button><b class="wk-n">${tgt}</b><button data-act="wtgt" data-id="${rid}:+">+</button></div>` : '';
     return `<div class="up"><div class="t"><span>${I(out || 'geode')}${r.name}</span><span class="small">${out ? `have ${fmt(w.n(out))} · ` : ''}${T(r.t / sp)}</span></div>`
       + `<div class="d">${out ? RES[out].desc : 'Lenses worth 4 bars of crystal, sometimes a void pearl or a glow seed'}<br>${inputs(G, rid)}</div>`
-      + `<div class="c"><button class="go" data-act="wcraft" data-id="${rid}" ${can ? '' : 'disabled'}>Craft</button><button data-act="wcraft5" data-id="${rid}" ${can && w.linesMax() > 1 ? '' : 'disabled'}>Fill lines</button></div>${auto}</div>`;
+      + `<div class="c"><button class="go" data-act="wcraft" data-id="${rid}" ${can ? '' : 'disabled'}>Craft</button><button data-act="wcraft5" data-id="${rid}" ${can ? '' : 'disabled'}>x5</button></div>${auto}</div>`;
   }).join('') + '</div>';
   return h;
 }
@@ -128,7 +128,7 @@ export function worksAct(G, ui, a, id) {
     case 'wharv': { const n = w.harvest(+id); if (n) G.sfx.cash?.(); return ok(!!n); }
     case 'wharvall': { const n = w.harvestAll(); if (n) G.sfx.cash?.(); return ok(n > 0); }
     case 'wcraft': return ok(w.craft(id));
-    case 'wcraft5': { let n = 0; while (w.craft(id)) n++; return ok(n > 0); }
+    case 'wcraft5': { let n = 0; while (n < 5 && w.craft(id)) n++; return ok(n > 0); }
     case 'wtgt': { const [r, s] = id.split(':'); W.fab.target[r] = Math.max(0, (W.fab.target[r] || 0) + (s === '+' ? (W.fab.target[r] >= 10 ? 5 : 1) : -((W.fab.target[r] || 0) > 10 ? 5 : 1))); return ok(true); }
     case 'wsell': { const [r, n] = id.split(':'); const got = w.sell(r, n === 'all' ? null : 1); if (got) G.sfx.cash?.(); return ok(got > 0); }
     case 'wuse': return ok(w.use(id));

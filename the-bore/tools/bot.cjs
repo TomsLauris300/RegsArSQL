@@ -136,7 +136,7 @@ function installBot(strategy) {
       const w = G.works, W = S.works, tg = { compost: 6, plate: 10, coil: 4, ration: 3, fuelcell: 2, flux: 2, drillbit: 2, catalyst: 2 };
       w.harvestAll(); w.plantAll();
       Object.assign(W.fab.target, tg);
-      if (!W.up.loader) for (const r of Object.keys(tg)) if (w.n(r) < tg[r]) w.craft(r);
+      if (!W.up.loader) for (const r of Object.keys(tg)) for (let q = 0; q < 4 && w.n(r) + W.fab.lines.filter(l => l.r === r).length < tg[r]; q++) if (!w.craft(r)) break;
       if (w.n('geode') > 0) w.craft('crack');
       for (let k = 0; k < 12; k++) { const o = WK.WUP.filter(u => w.wupAfford(u.id)); if (!o.length) break; w.upgrade(o[0].id); B.buys['W:' + o[0].id] = Math.round(B.t); }
       if (W.fed <= 0 && G.comps.list.length) w.use('ration');
@@ -151,6 +151,7 @@ function installBot(strategy) {
   function sellAndContracts() {
     // keep bars/lenses needed for the next research + mods, sell the rest
     const keep = { bar: 120, lens: 40, ingot: 10 };
+    const rv = G.works && G.works.reserve && G.works.reserve(); if (rv) for (const g in rv) keep[g] = (keep[g] || 0) + rv[g];
     for (const g of ['scrap', 'bar', 'lens', 'ingot']) {
       const extra = Math.floor(S.ware[g] - (keep[g] || 0));
       if (extra > 0 && (S.market[g] > 0.85 || extra > 200)) { const save = S.ware[g]; S.ware[g] = extra; window.__boreAuto.sell(G, g); S.ware[g] += save - extra; }

@@ -593,7 +593,7 @@ export class UI {
       const arrow = tr > 0.01 ? 'rising' : tr < -0.01 ? 'falling' : 'steady';
       return `<div class="up"><div class="t"><span>${GOOD_NAME[g]}</span><span class="${tr > 0.01 ? 'up1' : tr < -0.01 ? 'dn1' : 'st1'}">${arrow} x${m.toFixed(2)}</span></div><div class="d">${fmt(n)} in stock · ${p.toFixed(1)} cr each<br>Worth ${fmt(n * p)} cr now</div><div class="c"><button data-act="sell" data-id="${g}" ${n > 0 ? '' : 'disabled'}>Sell all</button></div></div>`;
     }).join('') + '</div>';
-    html += `<div class="c" style="margin-top:12px"><button class="go" data-act="sellall">Sell everything</button> <label class="small"><input type="checkbox" data-act="reserve" ${S.keepReserve !== false ? 'checked' : ''}> keep 20 bars and 10 lenses for crafting</label></div>`;
+    html += `<div class="c" style="margin-top:12px"><button class="go" data-act="sellall">Sell everything</button> <label class="small"><input type="checkbox" data-act="reserve" ${S.keepReserve !== false ? 'checked' : ''}> keep a crafting reserve (bars, lenses${this.G.works.unlocked() ? ", plus the Fabricator's next parts" : ""})</label></div>`;
     return html;
   }
 

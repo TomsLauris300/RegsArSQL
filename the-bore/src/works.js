@@ -99,7 +99,7 @@ export const WUP = [
   { id: 'irrig',    cat: 'Garden',     name: 'Drip irrigation',  max: 5,  desc: l => `+${l} crop${l === 1 ? '' : 's'} per harvest`, cost: l => C(600 * Math.pow(2.3, l), { plate: 3 + 2 * l, rootmoss: 6 + 6 * l }) },
   // the machines
   { id: 'gears',    cat: 'Fabricator', name: 'Fabricator gears', max: 8,  desc: l => `Fabricator works ${Math.round(30 * l)}% faster`, cost: l => C(500 * Math.pow(2.1, l), { plate: 2 + 2 * l, coil: l }) },
-  { id: 'lines',    cat: 'Fabricator', name: 'Assembly lines',   max: 2,  desc: l => `${1 + l} recipe${l ? 's' : ''} at once`, cost: l => C(5000 * Math.pow(6, l), { plate: 10 + 10 * l, coil: 4 + 4 * l, drillbit: 1 + l }) },
+  { id: 'lines',    cat: 'Fabricator', name: 'Assembly lines',   max: 2,  desc: l => `${1 + l} job${l ? 's' : ''} at once, queue of ${8 + 6 * l}`, cost: l => C(5000 * Math.pow(6, l), { plate: 10 + 10 * l, coil: 4 + 4 * l, drillbit: 1 + l }) },
   { id: 'scanner',  cat: 'Fabricator', name: 'Seam scanner',     max: 6,  desc: l => `Rare finds and seeds ${Math.round(35 * l)}% more often`, cost: l => C(1200 * Math.pow(2.4, l), { coil: 1 + l, geode: 1 + l, voidpearl: l >= 4 ? l - 3 : 0 }) },
   { id: 'refcoil',  cat: 'Fabricator', name: 'Refinery coils II', max: 6, desc: l => `Refinery x${(1 + 0.3 * l).toFixed(1)} speed`, cost: l => C(900 * Math.pow(2.3, l), { coil: 1 + l, plate: 2 + l }) },
   { id: 'stardrill', cat: 'Fabricator', name: 'Star drill',      max: 10, desc: l => `x${Math.pow(1.15, l).toFixed(2)} damage${l >= 3 ? ', +1 filler burrow' : ''}`, cost: l => C(2000 * Math.pow(2.5, l), { drillbit: 1 + Math.floor(l / 2), voidpearl: l >= 6 ? 1 : 0 }) },
@@ -216,6 +216,7 @@ export class Works {
   // ------------------------------------------------------------ fabricator
   speed() { return 1 + 0.3 * (this.W.up.gears || 0); }
   linesMax() { return 1 + (this.W.up.lines || 0); }
+  queueMax() { return 8 + 6 * (this.W.up.lines || 0); }   // jobs waiting; the first linesMax() run at once
   canCraft(rid) {
     const S = this.G.S, r = RECIPES[rid], v = V(S);
     for (const k in r.in || {}) if (this.n(k) < r.in[k]) return false;
@@ -230,7 +231,7 @@ export class Works {
   }
   craft(rid) {
     const S = this.G.S, W = this.W, r = RECIPES[rid];
-    if (!r || W.fab.lines.length >= this.linesMax() || !this.canCraft(rid)) return false;
+    if (!r || W.fab.lines.length >= this.queueMax() || !this.canCraft(rid)) return false;
     const v = V(S);
     for (const k in r.in || {}) this.add(k, -r.in[k]);
     for (const k in r.w || {}) S.ware[k] -= r.w[k] * v;
@@ -245,6 +246,12 @@ export class Works {
     } else this.add(r.out[0], r.out[1]);
     S.stats.crafted = (S.stats.crafted || 0) + 1;
     this.events.push({ k: 'craft', r: rid });
+  }
+
+  // refined goods the bulk sellers leave alone: enough for 3 plates and 2 coils at this depth
+  reserve() {
+    if (!this.unlocked()) return null;
+    const v = V(this.G.S); return { bar: 12 * v, scrap: 18 * v, lens: 6 * v, ingot: 2 * v };
   }
 
   // ------------------------------------------------------------ consumables
@@ -310,7 +317,8 @@ export class Works {
     }
     // fabricator lines
     const sp = this.speed();
-    for (let i = W.fab.lines.length - 1; i >= 0; i--) { const L = W.fab.lines[i]; L.t += dt * sp; if (L.t >= L.need) { W.fab.lines.splice(i, 1); this.finish(L.r); } }
+    const run = Math.min(W.fab.lines.length, this.linesMax());
+    for (let i = run - 1; i >= 0; i--) { const L = W.fab.lines[i]; L.t += dt * sp; if (L.t >= L.need) { W.fab.lines.splice(i, 1); this.finish(L.r); } }
     this.busy = W.fab.lines.length > 0;
     // timers
     if (W.fed > 0) W.fed = Math.max(0, W.fed - dt);
@@ -328,11 +336,11 @@ export class Works {
     const S = this.G.S, W = this.W;
     // remember what each bed grew, so the harvest drone replants it
     W.lastCrop = W.lastCrop || []; for (let i = 0; i < W.plots.length; i++) if (W.plots[i].crop) W.lastCrop[i] = W.plots[i].crop;
-    if (W.up.composter && this.n('soil') >= 6 + (W.keep.soil || 0) && this.n('compost') < 20 && W.fab.lines.length < this.linesMax() && !W.fab.lines.some(l => l.r === 'compost')) this.craft('compost');
+    if (W.up.composter && this.n('soil') >= 6 + (W.keep.soil || 0) && this.n('compost') < 20 && W.fab.lines.length < this.queueMax() && !W.fab.lines.some(l => l.r === 'compost')) this.craft('compost');
     if (W.up.harvester) for (let i = 0; i < W.plots.length; i++) if (!W.plots[i].crop) { const pick = W.lastCrop[i] || [...CROP_IDS].reverse().find(k => this.n(CROPS[k].seed) >= 1); if (pick && this.n(CROPS[pick].seed) >= 1) this.plant(i, pick); }
     if (W.up.loader) {
       for (const rid of RECIPE_IDS) {
-        if (W.fab.lines.length >= this.linesMax()) break;
+        if (W.fab.lines.length >= this.queueMax()) break;
         const want = W.fab.target[rid] || 0; if (want <= 0) continue;
         const have = RECIPES[rid].crack ? (this.n('geode') > 0 ? -1 : 1e9) : this.n(RECIPES[rid].out[0]);
         const queued = W.fab.lines.filter(l => l.r === rid).length;
