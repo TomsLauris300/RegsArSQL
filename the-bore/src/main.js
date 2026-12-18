@@ -1,7 +1,7 @@
 // The Bore: boot, game context, input, stations, cart rides, power-ups, combo, prestige and the main loop.
 import { TRAILS } from './cosmetics.js';
 import { isTouch, initTouch, goFullscreen } from './touch.js';
-import { expById, expLoot, lootText } from './expeditions.js';
+import { expById, expLoot, lootText, EXPEDITIONS } from './expeditions.js';
 import { SLUG_LVL } from './player.js';
 import { PASS_TIERS, PASS_XP, PASS_GAIN, passReward, rollPass } from './pass.js';
 import { ico } from './art/ui-icons.js';
@@ -37,6 +37,7 @@ import { JOURNAL } from './journal.js';
 import { BOONS, BOON_RARITY, boonById, rollBoons } from './boons.js';
 import { rollDaily, dailyProgress, dailyReward, dailyMod } from './daily.js';
 import { QUESTS, questAt, questValue, questProgress, rewardText } from './quests.js';
+import { researchAvailable } from './meta.js';
 import { xpNeed, TALENTS, RESEARCH, ACHIEVEMENTS, rollRelic, relicLevel, RARITY, COMPANIONS } from './meta.js';
 import { UPGRADES, upgradeCost } from './config.js';
 import * as CFG from './config.js';
@@ -494,6 +495,15 @@ function start(hotData) {
     try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
   }
   function closeCache() { if (!cacheOpen || cacheSpin) return; cacheOpen = false; $('cache').classList.remove('on'); G.paused = false; lock(); }
+  // Works cache cracker: open everything in one go while no menu is up
+  G.autoCrack = () => { if (!cacheCount(S) || cacheOpen || cacheSpin || boonOpen || G.shopOpen || G.paused || !G.started && !G.manual) return; openAllCaches(); };
+  // Works lab scheduler: the cheapest open project, if affordable
+  G.startResearch = () => {
+    const av = RESEARCH.filter(r => researchAvailable(S, r)).sort((a, b) => a.cost[0] - b.cost[0]);
+    const r = av[0]; if (!r || !G.ui.canPay4(r.cost)) return false;
+    G.ui.pay4(r.cost); S.research.cur = r.id; S.research.prog = 0; G.ui.toast(`Lab scheduler started: ${r.name}`); return true;
+  };
+  G.EXPEDITIONS = EXPEDITIONS;
   G.cacheOpen = () => cacheOpen; G.openCache = openCache; G.openAllCaches = openAllCaches;
   $('bCacheGo').addEventListener('click', () => nextCache(S) ? spinCache() : closeCache());
   $('bCacheAll').addEventListener('click', openAllCaches);

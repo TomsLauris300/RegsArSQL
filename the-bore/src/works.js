@@ -110,6 +110,10 @@ export const WUP = [
   { id: 'loader',   cat: 'Logistics', name: 'Fabricator autoloader', max: 1, desc: l => l ? 'Keeps every recipe stocked to the target you set' : 'Crafts by itself to stock targets', cost: () => C(4000, { plate: 6, coil: 4 }) },
   { id: 'brokers',  cat: 'Logistics', name: 'Works brokers',    max: 1,  desc: l => l ? 'Sells any works item above its keep amount, every 10 s' : 'Sell rules for every works item', cost: () => C(5000, { coil: 3, plate: 4 }) },
   { id: 'feeder',   cat: 'Logistics', name: 'Crew feeder',      max: 1,  desc: l => l ? 'Feeds a ration whenever the crew gets hungry' : 'Keeps the crew fed from your rations', cost: () => C(3500, { plate: 4, ration: 4 }) },
+  { id: 'dispatch', cat: 'Logistics', name: 'Dispatch board',   max: 1,  desc: l => l ? 'Companions left at home go on the longest expedition by themselves' : 'Idle companions go on expeditions by themselves', cost: () => C(4500, { plate: 5, coil: 2, ration: 2 }) },
+  { id: 'clerk',    cat: 'Logistics', name: 'Contract clerk',   max: 1,  desc: l => l ? 'Claims finished contracts and fills deliveries from surplus goods' : 'Claims contracts for you', cost: () => C(4000, { coil: 3, plate: 3 }) },
+  { id: 'cracker',  cat: 'Logistics', name: 'Cache cracker',    max: 1,  desc: l => l ? 'Opens Warden and expedition caches every 30 s while you dig' : 'Opens caches by itself', cost: () => C(7000, { plate: 6, drillbit: 1 }) },
+  { id: 'scheduler', cat: 'Logistics', name: 'Lab scheduler',   max: 1,  desc: l => l ? 'Starts the cheapest open research whenever the lab is idle' : 'Keeps the Research Lab busy', cost: () => C(6000, { coil: 4, fossil: 2 }) },
   { id: 'stoker',   cat: 'Logistics', name: 'Furnace stoker',   max: 1,  desc: l => l ? 'Burns fuel cells and flux while the refinery has a queue' : 'Burns fuel and flux when the refinery is busy', cost: () => C(6000, { plate: 6, coil: 2, fuelcell: 2 }) },
 ];
 export const WUP_BY = Object.fromEntries(WUP.map(u => [u.id, u]));
@@ -316,6 +320,9 @@ export class Works {
     // logistics, a few times a second
     this.autoT -= dt; if (this.autoT <= 0) { this.autoT = 0.5; this.logistics(); }
     this.sellT -= dt; if (W.up.brokers && this.sellT <= 0) { this.sellT = 10; this.brokers(); }
+    this.campT = (this.campT || 0) - dt; if (this.campT <= 0) { this.campT = 5; this.camp(); }
+    this.crackT = (this.crackT || 0) - dt;
+    if (W.up.cracker && this.crackT <= 0) { this.crackT = 30; this.G.autoCrack?.(); }
   }
   logistics() {
     const S = this.G.S, W = this.W;
@@ -337,6 +344,16 @@ export class Works {
       if (W.over <= 2 && this.n('fuelcell') >= 1 && (W.keep.fuelcell || 0) < this.n('fuelcell')) this.use('fuelcell');
       if (W.fluxT <= 2 && this.n('flux') >= 1 && (W.keep.flux || 0) < this.n('flux')) this.use('flux');
     }
+  }
+  // camp-wide logistics that reach into the other systems
+  camp() {
+    const G = this.G, S = G.S, W = this.W;
+    if (W.up.dispatch && G.sendExpedition && S.comp && G.EXPEDITIONS) {
+      const longest = G.EXPEDITIONS[G.EXPEDITIONS.length - 1];
+      for (const id in S.comp.lv) if (S.comp.lv[id] > 0 && !S.comp.active.includes(id) && !(S.comp.exp || {})[id]) { G.sendExpedition(id, longest.id); break; }
+    }
+    if (W.up.clerk && G.claimContract) S.contracts.forEach((c, i) => { if (c.claimed) return; if (c.done || (c.k === 'deliver' && S.ware[c.t] >= c.need * 2)) G.claimContract(i); });
+    if (W.up.scheduler && !S.research.cur && G.startResearch) G.startResearch();
   }
   brokers() {
     const W = this.W;
