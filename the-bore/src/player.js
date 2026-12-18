@@ -1,8 +1,8 @@
 // First-person controller, launcher viewmodel, firing and station interaction.
 import * as THREE from 'three';
 import { TUN, ARENA } from './config.js';
-import { lambert, basic, canvasTex } from './ps1.js';
-import { metalTile, plankTile } from './art/world.js';
+import { basic, canvasTex } from './ps1.js';
+import { launcherTiers, buildLauncher, setPips, launcherName } from './art/launcher.js';
 import { ballCanvas } from './art/props.js';
 export const SLUG_LVL = 8;
 
@@ -20,23 +20,53 @@ export class Player {
     // launcher viewmodel
     const gun = this.gun = new THREE.Group(); cam.add(gun);
     gun.position.set(0.32, -0.28, -0.62); gun.scale.setScalar(0.37);   // compact viewmodel: the wall is the subject
-    // riveted gunmetal, a worn wooden grip and brass fittings, all pixel-art textured
-    const tx = c => { const t = canvasTex(c, false); return t; };
-    const dark = lambert({ map: tx(metalTile(0x4a4a46)) }), wood = lambert({ map: tx(plankTile(0x5a3a22)), color: 0xb8b0b0 }), brass = lambert({ map: tx(metalTile(0x9a7a36)), color: 0xa09a98 });   // muted: the wall, not the gun, is the subject
-    const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; gun.add(o); return o; };
-    add(new THREE.BoxGeometry(0.22, 0.2, 0.7), dark, 0, 0, 0);
-    add(new THREE.BoxGeometry(0.13, 0.13, 0.55), brass, 0, 0.04, -0.55);
-    add(new THREE.BoxGeometry(0.17, 0.17, 0.06), dark, 0, 0.04, -0.82);
-    add(new THREE.BoxGeometry(0.14, 0.28, 0.16), wood, 0, -0.2, 0.18, 0.35);
-    add(new THREE.BoxGeometry(0.26, 0.05, 0.3), brass, 0, 0.11, -0.05);
+    // the launcher grows with the Launcher upgrades (src/art/launcher.js): body, drum and spin meshes, rebuilt on a tier change
+    this.muzzleZ = -0.9; this.drumStep = 0; this.drumA = 0; this.spinV = 0;
+    this.buildGun();
     { const sm = new THREE.SpriteMaterial({ map: canvasTex(ballCanvas(), false), color: 0xffe08a, alphaTest: 0.5 });
       this.orb = new THREE.Sprite(sm); this.orb.position.set(0, 0.2, -0.05); gun.add(this.orb); this.orbBase = 0.22; this.orb.scale.setScalar(0.22); }
-    this.lamp = add(new THREE.BoxGeometry(0.05, 0.1, 0.4), basic({ color: 0xffb347 }), 0.12, 0, -0.1);
     // helmet flashlight
     this.flash = new THREE.SpotLight(0xffe0b0, 22, 26, 0.5, 0.55, 1.3);
     this.flash.position.set(0.1, 0.1, 0); cam.add(this.flash); cam.add(this.flash.target); this.flash.target.position.set(0, 0, -6);
     this.fwd = new THREE.Vector3(); this.tmp = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.mz = new THREE.Vector3(); this.safe = new THREE.Vector3();
-    this.flashM = add(new THREE.BoxGeometry(0.3, 0.3, 0.05), basic({ color: 0xfff0c0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.04, -0.92); this.flashM.visible = false;
+    this.flashM = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.05), basic({ color: 0xfff0c0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); gun.add(this.flashM);
+    this.flashM.position.set(0, 0.04, this.muzzleZ - 0.02); this.flashM.visible = false;
+  }
+
+  // ---- launcher viewmodel: rebuilt only when a visual tier (derived from upgrade levels) changes
+  buildGun() {
+    const G = this.G, t = launcherTiers(G.S.up);
+    if (this.mk && t.mk > this.mk) { G.pop?.(launcherName(t.mk)); G.sfx.reload?.(); }
+    this.mk = t.mk; this.gunSig = t.sig; this.gunM = G.m;
+    for (const k of ['gBody', 'gDrum', 'gSpin']) if (this[k]) { this.gun.remove(this[k]); this[k].geometry.dispose(); this[k] = null; }
+    const L = buildLauncher(t);
+    this.gBody = L.body; this.gDrum = L.drum; this.gSpin = L.spin; this.pips = L.pips; this.chambers = L.chambers; this.muzzleZ = L.muzzleZ;
+    for (const o of [L.body, L.drum, L.spin]) if (o) this.gun.add(o);
+    if (this.flashM) this.flashM.position.z = this.muzzleZ - 0.02;
+    this.litWas = -1;
+  }
+  gunTick(dt) {
+    const G = this.G;
+    if (this.gunM !== G.m) {   // upgrades bought, a save loaded or a reset: G.m is replaced, so only then re-derive the tiers
+      this.gunM = G.m; const t = launcherTiers(G.S.up);
+      if (t.sig !== this.gunSig) { if (G.noRender) { this.mk = t.mk; this.gunSig = null; } else this.buildGun(); }
+    }
+    if (G.noRender) return;
+    if (this.gunSig === null) this.buildGun();
+    const n = this.chambers;
+    if (this.gDrum && n) {
+      // the drum turns one chamber per shot (eased), and its pips show the loaded share of the magazine
+      this.drumA += (this.drumStep * Math.PI * 2 / n - this.drumA) * Math.min(1, dt * 16);
+      this.gDrum.rotation.z = this.drumA;
+      const cap = G.m.magCap || 1, lit = Math.max(0, Math.min(n, Math.round((Math.floor(this.ammo ?? cap) / cap) * n)));
+      const key = lit * 64 + this.drumStep % n;
+      if (key !== this.litWas) { this.litWas = key; setPips(this.gDrum, this.pips, lit, this.drumStep); }
+    }
+    if (this.gSpin) {
+      // the drill crown and feeder idle slowly, whirl up while firing and reloading
+      const want = 1.5 + (this.ammo < (G.m.magCap || 1) ? 5 : 0) + 18 * Math.min(1, this.recoil);
+      this.spinV += (want - this.spinV) * Math.min(1, dt * 4); this.gSpin.rotation.z -= this.spinV * dt;
+    }
   }
 
   chest() { return this.tmp.set(this.pos.x, this.pos.y + 1.0, this.pos.z); }
@@ -98,6 +128,7 @@ export class Player {
     if (!I.alt) this.slugHint = false;
     { const a = this.ammo ?? 1, ld = a >= 1 ? 1 : 0.25 + 0.6 * (a % 1);   // the loaded ball sits on the gun; it shrinks away when the magazine is dry
       this.orb.scale.setScalar(this.orbBase * ld * (1 + 1.6 * (this.charge || 0))); }
+    this.gunTick(dt);
     const auto = G.touch && G.S.settings.autofire && G.aimBlock && this.pos.z < 0.5;   // touch: fire while the crosshair is on a block
     // active reload: a fresh trigger pull while the magazine is empty, timed inside the sweet spot, snaps the ball in hot
     if (this.ammo >= 1) this.jam = false;
@@ -157,13 +188,13 @@ export class Player {
     const G = this.G, S = G.S; this.orbN = this.orbN || 0;
     const M = G.m; const max = M.maxBalls;
     if (this.ammo < 1 || G.balls.playerCount() >= 120 || (M.loneBall && G.balls.playerCount() >= 1)) { if (!this.dryT || this.dryT < performance.now()) { this.dryT = performance.now() + 400; G.sfx.dry?.(); } return; }
-    this.ammo -= 1; this.cool = 0.11;   // burst gap
+    this.ammo -= 1; this.cool = 0.11; this.drumStep++;   // burst gap
     const cam = G.camera;
     cam.getWorldDirection(this.fwd);
     const eye = cam.position;
     // aim where the crosshair actually lands, then fire from the muzzle at that point
     G.balls.aimPoint(eye, this.fwd, this.aim);
-    this.mz.set(0, 0.04, -0.9); this.gun.localToWorld(this.mz);
+    this.mz.set(0, 0.04, this.muzzleZ); this.gun.localToWorld(this.mz);
     G.balls.clampSegment(eye, this.mz, M.radius * 1.3, this.safe);
     const spread = this.spreadNow() * Math.PI / 180;
     if (G.power.laser <= 0) this.bloom = Math.min(M.bloom * 6, this.bloom + M.bloom);
@@ -191,10 +222,10 @@ export class Player {
   slug(c) {
     const G = this.G, M = G.m, S = G.S;
     if (this.ammo < 1 || this.cool > 0) return G.sfx.dry?.();
-    this.ammo -= 1;
+    this.ammo -= 1; this.drumStep++;
     const cam = G.camera; cam.getWorldDirection(this.fwd);
     G.balls.aimPoint(cam.position, this.fwd, this.aim);
-    this.mz.set(0, 0.04, -0.9); this.gun.localToWorld(this.mz);
+    this.mz.set(0, 0.04, this.muzzleZ); this.gun.localToWorld(this.mz);
     G.balls.clampSegment(cam.position, this.mz, M.radius * 2.5, this.safe);
     const dir = this.aim.clone().sub(this.safe); if (dir.lengthSq() < 1e-4) dir.copy(this.fwd); dir.normalize();
     const full = c >= 0.999;
@@ -212,7 +243,7 @@ export class Player {
     if (this.cdF > 0) return G.sfx.deny();
     this.cdF = 35 * G.m.abilityCd;
     const cam = G.camera; cam.getWorldDirection(this.fwd);
-    this.mz.set(0, 0.04, -0.9); this.gun.localToWorld(this.mz);
+    this.mz.set(0, 0.04, this.muzzleZ); this.gun.localToWorld(this.mz);
     G.balls.clampSegment(cam.position, this.mz, G.m.radius * 1.3, this.safe);
     const n = 12 + G.m.barrageAdd;
     for (let i = 0; i < n; i++) {
