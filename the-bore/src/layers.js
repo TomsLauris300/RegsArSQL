@@ -1,7 +1,7 @@
 // Block layers inside the Bore: generation, damage and status effects, gravity, chain reactions,
 // Warden boss layers and collapse.
 import * as THREE from 'three';
-import { TUN, BLOCKS, BLOCK_HALF, layerZ, hpScale, valueScale, stratumOf, isBossLayer, wardenOf, AFFIXES, AFFIX_IDS, deepCycle } from './config.js';
+import { TUN, BLOCKS, BLOCK_HALF, layerZ, blockScale, wardenScale, valueScale, stratumOf, isBossLayer, wardenOf, AFFIXES, AFFIX_IDS, deepCycle } from './config.js';
 import { blockXp } from './meta.js';
 import { blockTex, blockGlow, blockMaterial } from './ps1.js';
 import { MineRender } from './mine.js';
@@ -68,7 +68,7 @@ class Layer {
       const cx = 0, cy = 3, cz = this.z - 0.5;
       mesh.position.set(cx, cy, cz); G.scene.add(mesh);
       // a player's very first Warden is a gentler fight (8-12 minutes in, not a wall)
-      const hp = def.hp * hpScale(n) * G.m.hpMul * (WV.hpMul || 1) * (!S.wardensEver.length && !S.resets ? 0.4 : 1);
+      const hp = def.hp * wardenScale(n) * G.m.hpMul * (WV.hpMul || 1) * (!S.wardensEver.length && !S.resets ? 0.4 : 1);
       const b = this.boss = { type: 'warden', hp, max: hp, r: 2, c: 3, k: 0, cx, cy, cz, half: 1.0, mesh, layer: this, flash: 0, dead: false, anchored: true, boss: true, phase: 0, lastHit: 0, wob: 0, wobDir: new THREE.Vector3(), frozen: 0, frostMul: 1, acid: null, exp: true, slot: -1, ec: 0, baseE: 0, bri: 1 };
       mesh.userData.block = b;
       for (const [rr, cc, kk] of [[2, 3, 0], [2, 4, 0], [3, 3, 0], [3, 4, 0], [2, 3, 1], [2, 4, 1], [3, 3, 1], [3, 4, 1]]) this.cells[this.idx(rr, cc, kk)] = b;
@@ -107,7 +107,7 @@ class Layer {
     const base = type === 'stone' ? st.stone : def.filler ? fillerBase(type, st) : BASE[type];
     const vr = (row * 7 + c * 3 + k * 5 + this.n) & 7;   // rock pattern variant so a wall never visibly repeats
     const x = -TUN.halfW + 0.5 + c, y = 0.5 + row, z = this.z - k;
-    const hp = def.hp * hpScale(this.n) * this.G.m.hpMul * (this.ax?.hp || 1);
+    const hp = def.hp * blockScale(this.n) * this.G.m.hpMul * (this.ax?.hp || 1);
     let baseE = BASE_E[type] || 0;
     if (this.ax && !baseE && !def.filler) { TC.setHex(this.ax.color).multiplyScalar(0.13); baseE = TC.getHex(); }
     const b = { type, hp, max: hp, r: row, c, k, cx: x, cy: y, cz: z, half: BLOCK_HALF, layer: this, flash: 0, dead: false, filler: !!def.filler,
@@ -361,7 +361,7 @@ export class Layers {
         let count = 1; if (G.events?.is('rush')) count *= 2;
         G.drops.spawn(def.drop[0], count, valueScale(L.n) * (o.valueMul || 1) * (G.power.gold > 0 ? 3 : 1), p);
       }
-      if (!o.collapse && G.m.seamChance && Math.random() < G.m.seamChance) this.pending.push({ t: 0.05, fn: () => this.explode(p, 1.4, 6 * hpScale(L.n) * G.m.hpMul, { src: 'Seam charge' }) });
+      if (!o.collapse && G.m.seamChance && Math.random() < G.m.seamChance) this.pending.push({ t: 0.05, fn: () => this.explode(p, 1.4, 6 * blockScale(L.n) * G.m.hpMul, { wall: true, src: 'Seam charge' }) });
       if (o.collapse) return;
       this.checkCollapse(L); return;
     }
@@ -377,8 +377,8 @@ export class Layers {
     if (G.m.motherlode && !b.boss && ++S.lodeN % 30 === 0) {
       G.drops.spawn('gold', 6, valueScale(L.n) * 2, p); G.fx.sparks(p, 0xffd700, 24, 8); G.sfx.cash(); G.fx.number(p, 0, true, false, null, 'MOTHER LODE');
     }
-    if (L.ax?.boom && !def.explode && !o.quiet && Math.random() < L.ax.boom) this.pending.push({ t: 0.08, fn: () => this.explode(p, 1.5, 12 * hpScale(L.n), { src: 'Volatile wall' }) });
-    if (G.m.explodeChance && !def.explode && !b.boss && Math.random() < G.m.explodeChance) this.pending.push({ t: 0.06, fn: () => this.explode(p, 1.3, 10 * hpScale(L.n), { src: 'Chain Reaction' }) });
+    if (L.ax?.boom && !def.explode && !o.quiet && Math.random() < L.ax.boom) this.pending.push({ t: 0.08, fn: () => this.explode(p, 1.5, 12 * blockScale(L.n), { wall: true, src: 'Volatile wall' }) });
+    if (G.m.explodeChance && !def.explode && !b.boss && Math.random() < G.m.explodeChance) this.pending.push({ t: 0.06, fn: () => this.explode(p, 1.3, 10 * blockScale(L.n), { wall: true, src: 'Chain Reaction' }) });
     if (drop) {
       const [res, a, z] = drop; let count = a + Math.floor(Math.random() * (z - a + 1));
       let mul = (1 + (o.drillBonus || 0)) * (L.ax?.loot || 1) * G.m.dropMul * (o.collapse ? 1 + G.m.collapseLoot : 1);
@@ -390,11 +390,11 @@ export class Layers {
     }
     G.loot?.onBreak(b, L, p, o);
     G.works?.onBreak(b, p, o);   // rare finds and seeds (works.js)   // gear, collection finds (items.js)
-    if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8 * G.m.tntRad, 40 * hpScale(L.n) * G.m.tntMul, { tnt: true }) });
+    if (def.explode) this.pending.push({ t: 0.09, fn: () => this.explode(p, 1.8 * G.m.tntRad, 40 * blockScale(L.n) * G.m.tntMul, { wall: true, tnt: true }) });
     if (def.capsule) G.powerup(p);
     if (def.lucky) G.lucky?.(p, valueScale(L.n) * (o.valueMul || 1));
     if (def.rift) { S.riftShards = (S.riftShards || 0) + 0.25 * (G.m.riftW / 2) * Math.max(1, (S.stats.lastShardGain || 0) / 40); G.fx.sparks(p, 0xc07aff, 18, 6); G.fx.number(p, 0, true, false, null, 'RIFT +SHARDS'); }
-    if (def.ember) { G.drops.spawn('gold', 3, valueScale(L.n) * 5 * (o.valueMul || 1), p); this.pending.push({ t: 0.05, fn: () => this.explode(p, 1.5, 15 * hpScale(L.n), { src: 'Ember burst' }) }); }
+    if (def.ember) { G.drops.spawn('gold', 3, valueScale(L.n) * 5 * (o.valueMul || 1), p); this.pending.push({ t: 0.05, fn: () => this.explode(p, 1.5, 15 * blockScale(L.n), { wall: true, src: 'Ember burst' }) }); }
     if (def.vault) { S.ware.lens += 3; G.fx.sparks(p, 0xffd700, 20, 7); G.sfx.cash(); }
     if (def.spore) for (const nb of this.blocksInRadius(p, 1.6)) if (!nb.acid && !nb.boss) this.corrode(nb, nb.max * 0.6, 1, false);
     if (b.acid && b.acid.spread) {
@@ -420,7 +420,8 @@ export class Layers {
     if (o.pull) G.drops.pullAll(1.5);
     for (const b of this.blocksInRadius(p, rad)) {
       if (o.freeze) this.freeze(b, 3, 1.5);
-      this.damage(b, dmg, { blast: true, tnt: !!o.tnt, src: o.src, crit: false, show: !o.tnt, drillBonus: o.drillBonus, midas: o.midas || 0, dir: this.tmp.copy(this.blockPos(b, new THREE.Vector3())).sub(p) });
+      // blasts sized to rock (o.wall) hit a Warden for its own, softer scale
+      this.damage(b, o.wall && b.boss ? dmg * wardenScale(b.layer.n) / blockScale(b.layer.n) : dmg, { blast: true, tnt: !!o.tnt, src: o.src, crit: false, show: !o.tnt, drillBonus: o.drillBonus, midas: o.midas || 0, dir: this.tmp.copy(this.blockPos(b, new THREE.Vector3())).sub(p) });
     }
   }
 

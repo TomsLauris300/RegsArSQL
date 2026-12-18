@@ -24,6 +24,19 @@ export function layerAt(z) { return Math.max(1, Math.floor((TUN.firstZ + 0.5 - z
 // each stratum past the first is a wall: +90% hp on top of the per-layer curve
 export function overdriveMul(l) { return Math.pow(1.06, l) * Math.pow(2, Math.floor(l / 25)); }
 export function hpScale(n) { return Math.pow(1.24, n - 1) * Math.pow(1.9, Math.floor((n - 1) / 10)); }
+// The mid-game climb. Past the first Warden every cheap workshop line, ball mod and AoE effect opens at
+// once, so plain rock used to fall in seconds between Wardens (layers 10 -> 60 in ~6 minutes). Ordinary
+// rock now thickens steeply from layer 10 to 30 (x62), eases 3% a layer to 60, then fades 8% a layer back
+// onto the classic curve by ~layer 100, so the deep game and the prestige tiers keep their old tuning.
+const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+export function wallHump(n) {
+  return Math.max(1, Math.pow(1.35, clampN(n - 10, 0, 10)) * Math.pow(1.12, clampN(n - 20, 0, 10))
+    / Math.pow(1.03, clampN(n - 30, 0, 30)) / Math.pow(1.08, clampN(n - 60, 0, 60)));
+}
+// rock (and explosions sized to rock: TNT, seams, chain reactions) vs Wardens. Wardens take a softer share
+// of the hump: they stay the gate of each stratum without making the rock behind them free.
+export function blockScale(n) { return hpScale(n) * wallHump(n); }
+export function wardenScale(n) { return hpScale(n) * Math.pow(wallHump(n), 0.6); }
 // sale value keeps pace a little better in the deep cycles (past layer 70)
 export function valueScale(n) { return Math.pow(1.09, n - 1) * (n > 70 ? Math.pow(1.03, n - 70) : 1); }
 export function isBossLayer(n) { return n % 10 === 0; }
