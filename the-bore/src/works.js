@@ -7,6 +7,7 @@
 // scrap) take "a bar's worth at this depth" (n x valueScale(deepest layer this run)), and works
 // items sell for base x the same scale, so the Works keep pace with the dig.
 import { valueScale } from './config.js';
+import { isUnlocked } from './unlocks.js';
 
 const V = S => valueScale(Math.max(1, S.maxLayer || 1));
 
@@ -106,7 +107,7 @@ export const WUP = [
   { id: 'hopper',   cat: 'Fabricator', name: 'Plated sack',      max: 5,  desc: l => `+${10 * l}% sack space`, cost: l => C(700 * Math.pow(2.2, l), { plate: 3 + 3 * l }) },
   // logistics: the camp runs itself
   { id: 'harvester', cat: 'Logistics', name: 'Harvest drone',    max: 1,  desc: l => l ? 'Picks ripe crops and replants the bed with the same seed' : 'A drone that harvests and replants for you', cost: () => C(3000, { plate: 6, coil: 3, drillbit: 1 }) },
-  { id: 'composter', cat: 'Logistics', name: 'Auto-composter',   max: 1,  desc: l => l ? 'Turns spare soil into compost and feeds every new planting' : 'Composts soil and fertilises new plantings', cost: () => C(1500, { plate: 4, compost: 6 }) },
+  { id: 'composter', cat: 'Logistics', name: 'Auto-composter',   max: 1,  desc: l => l ? 'Turns spare soil into compost (up to 20), so every planting is fed' : 'Composts spare soil by itself', cost: () => C(1500, { plate: 4, compost: 6 }) },
   { id: 'loader',   cat: 'Logistics', name: 'Fabricator autoloader', max: 1, desc: l => l ? 'Keeps every recipe stocked to the target you set' : 'Crafts by itself to stock targets', cost: () => C(4000, { plate: 6, coil: 4 }) },
   { id: 'brokers',  cat: 'Logistics', name: 'Works brokers',    max: 1,  desc: l => l ? 'Sells any works item above its keep amount, every 10 s' : 'Sell rules for every works item', cost: () => C(5000, { coil: 3, plate: 4 }) },
   { id: 'feeder',   cat: 'Logistics', name: 'Crew feeder',      max: 1,  desc: l => l ? 'Feeds a ration whenever the crew gets hungry' : 'Keeps the crew fed from your rations', cost: () => C(3500, { plate: 4, ration: 4 }) },
@@ -151,7 +152,7 @@ export class Works {
   n(id) { return this.W.st[id] || 0; }
   add(id, k) { const W = this.W; W.st[id] = Math.max(0, (W.st[id] || 0) + k); if (k > 0 && !W.seen[id]) { W.seen[id] = 1; this.first(id); } }
   plots() { return PLOTS_BASE + (this.W.up.beds || 0); }
-  unlocked() { const S = this.G.S; return this.W.found > 0 || S.deepest >= 6 || S.resets > 0 || S.asc.n > 0; }
+  unlocked() { return isUnlocked(this.G.S, 'Works'); }
 
   first(id) {
     const G = this.G, r = RES[id];
@@ -184,7 +185,7 @@ export class Works {
     const W = this.W, P = W.plots[i], c = CROPS[crop]; if (!P || P.crop || !c || this.n(c.seed) < 1) return false;
     this.add(c.seed, -1);
     P.crop = crop; P.t = 0; P.need = c.grow; P.fert = 0;
-    if (this.n('compost') >= 1 && (W.up.composter || W.autoFert !== false)) { this.add('compost', -1); P.fert = 1; }
+    if (this.n('compost') >= 1) { this.add('compost', -1); P.fert = 1; }   // every planting takes compost when there is some
     return true;
   }
   ripe(P) { return P.crop && P.t >= P.need; }
@@ -197,7 +198,7 @@ export class Works {
     if (c.bonus && Math.random() < c.bonus[1]) this.add(c.bonus[0], 1);
     this.G.S.stats.harvests = (this.G.S.stats.harvests || 0) + 1;
     P.crop = null; P.t = 0; P.need = 0; P.fert = 0;
-    this.events.push({ k: 'harvest', i, crop, n });
+    if (this.events.length < 64) this.events.push({ k: 'harvest', i, crop, n });
     if (auto || W.up.harvester) this.plant(i, crop);   // replant the same crop
     return n;
   }
@@ -245,7 +246,7 @@ export class Works {
       if (Math.random() < 0.25) this.add('glowseed', 1);
     } else this.add(r.out[0], r.out[1]);
     S.stats.crafted = (S.stats.crafted || 0) + 1;
-    this.events.push({ k: 'craft', r: rid });
+    if (this.events.length < 64) this.events.push({ k: 'craft', r: rid });
   }
 
   // refined goods the bulk sellers leave alone: enough for 3 plates and 2 coils at this depth
@@ -284,7 +285,7 @@ export class Works {
     const got = Math.floor(n * this.price(id)); this.add(id, -n);
     // dumping a lot dents the price; it recovers over a few minutes
     const mk = S.works.mk || (S.works.mk = {}); mk[id] = Math.max(0.5, (mk[id] || 1) - Math.min(0.3, n * RES[id].price / (400 + 40 * RES[id].price)));
-    if (got > 0) { S.credits += got; S.stats.earned += got; G.earned?.(got, auto); }
+    if (got > 0) { S.credits += got; S.stats.earned += got; if (!this.away) G.earned?.(got, auto); }   // away sales never feed the night-shift rate
     return got;
   }
   upgrade(id) {
@@ -306,8 +307,22 @@ export class Works {
   }
 
   // ------------------------------------------------------------ the clock (live and offline)
+  // saves from other builds: drop jobs and crops this build doesn't know
+  sanitize() {
+    const W = this.W;
+    if (!Array.isArray(W.plots)) W.plots = [];
+    if (!W.fab || typeof W.fab !== 'object') W.fab = { lines: [], target: {}, auto: {} };
+    if (!Array.isArray(W.fab.lines)) W.fab.lines = [];
+    W.fab.target = W.fab.target || {};
+    W.fab.lines = W.fab.lines.filter(l => l && RECIPES[l.r] && isFinite(l.t) && isFinite(l.need));
+    W.plots = W.plots.filter(P => P && typeof P === 'object').map(P => (P.crop && !CROPS[P.crop]) || !isFinite(P.t) ? { crop: null, t: 0, need: 0, fert: 0 } : P);
+    for (const k of ['st', 'up', 'keep', 'sell', 'seen', 'awake']) if (!W[k] || typeof W[k] !== 'object') W[k] = {};
+    for (const k in W.st) if (!RES[k] || !isFinite(W.st[k])) delete W.st[k];
+    this.clean = true;
+  }
   tick(dt) {
     const S = this.G.S, W = this.W; if (!W) return;
+    if (!this.clean) this.sanitize();
     this.ensurePlots();
     const g = this.growMul();
     for (let i = 0; i < W.plots.length; i++) {
@@ -321,9 +336,11 @@ export class Works {
     for (let i = run - 1; i >= 0; i--) { const L = W.fab.lines[i]; L.t += dt * sp; if (L.t >= L.need) { W.fab.lines.splice(i, 1); this.finish(L.r); } }
     this.busy = W.fab.lines.length > 0;
     // timers
-    if (W.fed > 0) W.fed = Math.max(0, W.fed - dt);
-    if (W.over > 0) W.over = Math.max(0, W.over - dt);
-    if (W.fluxT > 0) W.fluxT = Math.max(0, W.fluxT - dt);
+    if (!this.away) {   // boosts only tick while their machines run
+      if (W.fed > 0) W.fed = Math.max(0, W.fed - dt);
+      if (W.over > 0) W.over = Math.max(0, W.over - dt);
+      if (W.fluxT > 0) W.fluxT = Math.max(0, W.fluxT - dt);
+    }
     if (W.mk) for (const k in W.mk) { W.mk[k] += (1 - W.mk[k]) * Math.min(1, 0.004 * dt); if (Math.abs(W.mk[k] - 1) < 0.001) delete W.mk[k]; }
     // logistics, a few times a second
     this.autoT -= dt; if (this.autoT <= 0) { this.autoT = 0.5; this.logistics(); }
@@ -342,11 +359,12 @@ export class Works {
       for (const rid of RECIPE_IDS) {
         if (W.fab.lines.length >= this.queueMax()) break;
         const want = W.fab.target[rid] || 0; if (want <= 0) continue;
-        const have = RECIPES[rid].crack ? (this.n('geode') > 0 ? -1 : 1e9) : this.n(RECIPES[rid].out[0]);
         const queued = W.fab.lines.filter(l => l.r === rid).length;
-        if (have + queued < want && this.canCraft(rid)) this.craft(rid);
+        if (RECIPES[rid].crack) { if (this.n('geode') > want && this.canCraft(rid)) this.craft(rid); continue; }   // crack: keep this many geodes, crack the rest
+        if (this.n(RECIPES[rid].out[0]) + queued < want && this.canCraft(rid)) this.craft(rid);
       }
     }
+    if (this.away) return;   // the crew and the furnace sleep while you're away: don't burn rations or fuel for nothing
     if (W.up.feeder && W.fed <= 5 && this.G.comps && this.G.comps.list.length && this.n('ration') >= 1) this.use('ration');
     if (W.up.stoker && (S.queue.ore + S.queue.crystal + S.queue.gold) > 20 * valueScale(Math.max(1, S.maxLayer))) {
       if (W.over <= 2 && this.n('fuelcell') >= 1 && (W.keep.fuelcell || 0) < this.n('fuelcell')) this.use('fuelcell');
@@ -360,18 +378,19 @@ export class Works {
       const longest = G.EXPEDITIONS[G.EXPEDITIONS.length - 1];
       for (const id in S.comp.lv) if (S.comp.lv[id] > 0 && !S.comp.active.includes(id) && !(S.comp.exp || {})[id]) { G.sendExpedition(id, longest.id); break; }
     }
-    if (W.up.clerk && G.claimContract) S.contracts.forEach((c, i) => { if (c.claimed) return; if (c.done || (c.k === 'deliver' && S.ware[c.t] >= c.need * 2)) G.claimContract(i); });
+    if (W.up.clerk && G.claimContract) for (const c of S.contracts.slice()) { if (c.claimed) continue; if (c.done || (c.k === 'deliver' && S.ware[c.t] >= c.need * 2)) { const i = S.contracts.indexOf(c); if (i >= 0) G.claimContract(i); } }
     if (W.up.scheduler && !S.research.cur && G.startResearch) G.startResearch();
   }
   brokers() {
     const W = this.W;
-    for (const id of RES_IDS) if (W.sell[id]) { const extra = Math.floor(this.n(id) - (W.keep[id] || 0)); if (extra > 0) this.sell(id, extra, true); }
+    for (const id of RES_IDS) if (W.sell[id]) { const extra = Math.floor(this.n(id) - (W.keep[id] || 0)); if (extra > 0) this.sell(id, extra, false); }   // not 'auto': offline pay already runs the brokers itself
   }
   // away from the game: grow, craft and sell in coarse steps
   offline(sec) {
     if (!this.W || sec <= 0) return;
-    const step = Math.max(5, sec / 400);
-    for (let t = 0; t < sec; t += step) this.tick(Math.min(step, sec - t));
+    const step = Math.max(5, sec / 1500);
+    this.away = true;
+    try { for (let t = 0; t < sec; t += step) this.tick(Math.min(step, sec - t)); } finally { this.away = false; }
   }
   readyCount() { let n = 0; for (const P of this.W.plots) if (this.ripe(P)) n++; return n; }
   emptyCount() { let n = 0; for (const P of this.W.plots) if (!P.crop) n++; return n; }

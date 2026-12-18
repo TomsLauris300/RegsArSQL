@@ -502,7 +502,7 @@ function start(hotData) {
   // Works lab scheduler: the cheapest open project, if affordable
   G.startResearch = () => {
     const av = RESEARCH.filter(r => researchAvailable(S, r)).sort((a, b) => a.cost[0] - b.cost[0]);
-    const r = av[0]; if (!r || !G.ui.canPay4(r.cost)) return false;
+    const r = av[0]; if (!r || !isUnlocked(S, 'lab') || !G.ui.canPay4(r.cost)) return false;
     G.ui.pay4(r.cost); S.research.cur = r.id; S.research.prog = 0; G.ui.toast(`Lab scheduler started: ${r.name}`); return true;
   };
   G.EXPEDITIONS = EXPEDITIONS;
@@ -866,7 +866,8 @@ function start(hotData) {
     }
   }
   // research keeps running while you're away
-  if (!fromHot && S.savedAt > 0) G.works.offline(Math.min(Math.max(0, (Date.now() - S.savedAt) / 1000), (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600));   // the garden grew, the machines ran
+  const bootSavedAt = S.savedAt;   // offline steps below must not see a save made while catching up
+  if (!fromHot && S.savedAt > 0) { G.loadingSave = true; try { G.works.offline(Math.min(Math.max(0, (Date.now() - S.savedAt) / 1000), (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600)); } catch (e) { console.error(e); } G.loadingSave = false; S.savedAt = bootSavedAt; }   // the garden grew, the machines ran
   if (!fromHot && S.savedAt > 0 && G.m.shardForge) {
     const pressed = G.forgeTick(Math.max(0, (Date.now() - S.savedAt) / 1000));
     if (pressed > 0) setTimeout(() => G.ui.toast(`Shard Forge pressed ${pressed} Core shard${pressed > 1 ? 's' : ''} while you were away`), 3000);
@@ -905,7 +906,7 @@ function start(hotData) {
       const away = G.hiddenAt ? (Date.now() - G.hiddenAt) / 1000 : 0; G.hiddenAt = 0;
       if (away > 60 && G.started && !G.manual) {
         if (S.research.cur) S.research.prog += away * G.m.labSpeed;
-        G.works.offline(Math.min(away, (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600));
+        try { G.works.offline(Math.min(away, (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600)); } catch (e) { console.error(e); }
         { const f = G.forgeTick(away); if (f > 0) setTimeout(() => G.ui.toast(`SHARD FORGE: +${f} Core shards while you were away`), 1500); }
         if (S.rate > 0 && (S.up.drone > 0 || S.up.turret > 0 || S.up.autosell > 0)) {
           const cap = (2 + 2 * S.perks.offline + G.m.offlineCapAdd) * 3600, frac = (0.1 + 0.08 * S.perks.offline) * G.m.offlineMul;
