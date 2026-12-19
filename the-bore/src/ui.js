@@ -335,7 +335,7 @@ export class UI {
           if (full < 1) h += `<s class="rl"${P.jam ? ' style="opacity:.35"' : ''}><u style="left:${RELOAD_SWEET[0] * 100}%;width:${(RELOAD_SWEET[1] - RELOAD_SWEET[0]) * 100}%"></u><em style="left:${part * 100}%"></em></s>`;
           el.innerHTML = h; } }
       // teach the active reload once, the first few times the bar shows up at the wall
-      if (!hide && a < 1 && !S.stats.arTaught && (S.stats.shots || 0) >= 3) { S.stats.arTaught = 1; this.toast(G.touch ? 'Reloading: tap FIRE as the white mark crosses the gold zone' : 'Reloading: click again as the white mark crosses the gold zone'); } }
+      if (!hide && a < 1 && !S.stats.arTaught && (S.stats.shots || 0) >= 3) { S.stats.arTaught = 1; this.toast(G.touch ? 'Reloading: tap the screen (or FIRE) as the white mark crosses the gold zone. Hold FIRE and slide your thumb to aim' : 'Reloading: click again as the white mark crosses the gold zone'); } }
     this.set('relics', S.relics ? `RELICS ${S.relics} · ${Object.keys(S.relicN).length} kinds` : '');
     this.show('relicRow', S.relics > 0);
     // XP bar, talent points, research

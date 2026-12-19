@@ -132,9 +132,10 @@ export class Player {
     const auto = G.touch && G.S.settings.autofire && G.aimBlock && this.pos.z < 0.5;   // touch: fire while the crosshair is on a block
     // active reload: a fresh trigger pull while the magazine is empty, timed inside the sweet spot, snaps the ball in hot
     if (this.ammo >= 1) this.jam = false;
-    if (I.fire && !this.fireWas && !G.menuOpen && this.ammo < 1 && this.pos.z < 0.5 && !this.jam) {
-      const p = this.ammo % 1;
-      if (p < RELOAD_SWEET[0] || p > RELOAD_SWEET[1]) { this.jam = true; G.sfx.deny?.(); }   // a missed pull jams the active reload until this ball is in: no click-spamming the window
+    const tapPull = (I.pull | 0) !== (this.pullSeen | 0); this.pullSeen = I.pull | 0;   // touch: a quick tap on the look side also pulls
+    if (((I.fire && !this.fireWas) || tapPull) && !G.menuOpen && this.ammo < 1 && this.pos.z < 0.5 && !this.jam) {
+      const p = tapPull && I.pullP != null ? I.pullP : this.ammo % 1, pad = G.touch ? 0.03 : 0;   // a tap is judged where it landed, not where it lifted
+      if (p < RELOAD_SWEET[0] - pad || p > RELOAD_SWEET[1] + pad) { this.jam = true; G.sfx.deny?.(); }   // a missed pull jams the active reload until this ball is in: no click-spamming the window
       else { this.ammo = Math.floor(this.ammo) + 1; this.hot = 1; this.perfects = (this.perfects || 0) + 1; G.S.stats.perfectReloads = (G.S.stats.perfectReloads || 0) + 1; G.sfx.reload?.(); G.pop?.('PERFECT RELOAD'); G.buzz?.(15); }
     }
     this.fireWas = !!I.fire;

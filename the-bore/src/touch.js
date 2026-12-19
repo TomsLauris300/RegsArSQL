@@ -40,7 +40,11 @@ export function initTouch(G, I, api) {
     else if (t === 'pause') api.pause(true);
   };
   for (const b of root.querySelectorAll('.tb')) {
-    b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); onBtn(b.dataset.t, true); }, { passive: false });
+    b.addEventListener('touchstart', e => {
+      e.preventDefault(); e.stopPropagation(); b.classList.add('on'); onBtn(b.dataset.t, true);
+      // the fire button is also a look pad: hold it and slide the same thumb to aim while shooting
+      if (b.dataset.t === 'fire') for (const t of e.changedTouches) look.set(t.identifier, { x: t.clientX, y: t.clientY, tap: null, dist: 0, fire: true });
+    }, { passive: false });
     const up = e => { e.preventDefault(); b.classList.remove('on'); onBtn(b.dataset.t, false); };
     b.addEventListener('touchend', up, { passive: false }); b.addEventListener('touchcancel', up, { passive: false });
   }
@@ -86,7 +90,7 @@ export function initTouch(G, I, api) {
       if (t.clientX < innerWidth * 0.4 && stickId === null) {
         stickId = t.identifier; sx = t.clientX; sy = t.clientY; stickTap = tap;
         stick.style.left = sx - R + 'px'; stick.style.top = sy - R + 'px'; stick.classList.add('on'); if (!(taught() & 1)) teach(1);
-      } else look.set(t.identifier, { x: t.clientX, y: t.clientY, tap, dist: 0 });
+      } else look.set(t.identifier, { x: t.clientX, y: t.clientY, tap, dist: 0, x0: t.clientX, y0: t.clientY, t0: performance.now(), p0: G.player.ammo < 1 ? G.player.ammo % 1 : null });
     }
   };
   const canvas = G.renderer.domElement;
@@ -116,7 +120,11 @@ export function initTouch(G, I, api) {
     for (const t of e.changedTouches) {
       let tap = null;
       if (t.identifier === stickId) { tap = stickTap; stickId = null; stickTap = null; I.ax = I.az = 0; knob.style.transform = ''; stick.classList.remove('on'); }
-      else if (look.has(t.identifier)) { tap = look.get(t.identifier).tap; look.delete(t.identifier); }
+      else if (look.has(t.identifier)) {
+        const p = look.get(t.identifier); tap = p.tap; look.delete(t.identifier);
+        // a quick, still tap on the look side while reloading is the active-reload pull (judged at touch-down)
+        if (!p.fire && !tap && p.p0 != null && e.type === 'touchend' && performance.now() - p.t0 < 300 && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) < TAP_PX && G.player.ammo < 1) { I.pullP = p.p0; I.pull = (I.pull | 0) + 1; }
+      }
       if (tap && e.type === 'touchend' && !moved(tap, t) && performance.now() - tap.t0 < 350 && !G.menuOpen && G.started) tap.fn();
     }
   };
