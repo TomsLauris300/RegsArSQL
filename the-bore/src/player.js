@@ -9,6 +9,7 @@ export const SLUG_LVL = 8;
 const R = 0.35, EYE = 1.6;
 
 export const RELOAD_SWEET = [0.5, 0.7];   // active reload window, as a fraction of the reloading ball
+export const RELOAD_PAD = 0.03;   // touch: this much extra on each side of the window (a thumb lands a frame or two late)
 
 export class Player {
   constructor(G) {
@@ -114,7 +115,11 @@ export class Player {
     this.cool -= dt;
     // magazine: balls reload one at a time; a full magazine fires as a quick burst
     { const M = G.m, cap = M.magCap || 1; if (!(this.ammo >= 0)) this.ammo = cap;
-      if (this.ammo < cap) { this.ammo = Math.min(cap, this.ammo + dt / this.reloadTime()); if (this.ammo >= cap && this.ammoWas < cap && cap > 1) G.sfx.reload?.(); }
+      if (this.ammo < cap) {
+        const a0 = this.ammo; this.ammo = Math.min(cap, this.ammo + dt / this.reloadTime());
+        if (this.ammo >= cap && this.ammoWas < cap && cap > 1) G.sfx.reload?.();
+        else if (a0 < 1 && this.ammo >= 1) this.seated();
+      }
       else this.ammo = Math.min(this.ammo, cap);
       this.ammoWas = this.ammo; }
     // charge shot: hold right mouse / LT, release to fire a Slug
@@ -127,16 +132,23 @@ export class Player {
     else if (I.alt && G.S.level < SLUG_LVL && !G.menuOpen && !this.slugHint) { this.slugHint = true; G.ui.toast(`Charge shot unlocks at level ${SLUG_LVL}`); }
     if (!I.alt) this.slugHint = false;
     { const a = this.ammo ?? 1, ld = a >= 1 ? 1 : 0.25 + 0.6 * (a % 1);   // the loaded ball sits on the gun; it shrinks away when the magazine is dry
-      this.orb.scale.setScalar(this.orbBase * ld * (1 + 1.6 * (this.charge || 0))); }
+      this.orb.scale.setScalar(this.orbBase * ld * (1 + 1.6 * (this.charge || 0)) * (this.hot ? 1.3 + 0.15 * Math.sin(performance.now() / 55) : 1)); }
     this.gunTick(dt);
     const auto = G.touch && G.S.settings.autofire && G.aimBlock && this.pos.z < 0.5;   // touch: fire while the crosshair is on a block
     // active reload: a fresh trigger pull while the magazine is empty, timed inside the sweet spot, snaps the ball in hot
     if (this.ammo >= 1) this.jam = false;
     const tapPull = (I.pull | 0) !== (this.pullSeen | 0); this.pullSeen = I.pull | 0;   // touch: a quick tap on the look side also pulls
     if (((I.fire && !this.fireWas) || tapPull) && !G.menuOpen && this.ammo < 1 && this.pos.z < 0.5 && !this.jam) {
-      const p = tapPull && I.pullP != null ? I.pullP : this.ammo % 1, pad = G.touch ? 0.03 : 0;   // a tap is judged where it landed, not where it lifted
-      if (p < RELOAD_SWEET[0] - pad || p > RELOAD_SWEET[1] + pad) { this.jam = true; G.sfx.deny?.(); }   // a missed pull jams the active reload until this ball is in: no click-spamming the window
-      else { this.ammo = Math.floor(this.ammo) + 1; this.hot = 1; this.perfects = (this.perfects || 0) + 1; G.S.stats.perfectReloads = (G.S.stats.perfectReloads || 0) + 1; G.sfx.reload?.(); G.pop?.('PERFECT RELOAD'); G.buzz?.(15); }
+      const p = tapPull && I.pullP != null ? I.pullP : this.ammo % 1, pad = G.touch ? RELOAD_PAD : 0;   // a tap is judged where it landed, not where it lifted
+      if (p < RELOAD_SWEET[0] - pad || p > RELOAD_SWEET[1] + pad) { this.jam = true; this.pstreak = 0; G.sfx.jam?.(); G.pop?.('JAMMED', 'bad'); this.recoil = 0.35; }   // a missed pull jams the active reload until this ball is in: no click-spamming the window
+      else {
+        this.ammo = Math.floor(this.ammo) + 1; this.hot = 1; this.perfects = (this.perfects || 0) + 1; G.S.stats.perfectReloads = (G.S.stats.perfectReloads || 0) + 1;
+        // perfect reloads in a row build a streak: the chime climbs and the callout counts it
+        this.pstreak = (this.pstreak || 0) + 1;
+        G.sfx.perfect?.(this.pstreak - 1); G.pop?.(this.pstreak > 1 ? `PERFECT x${this.pstreak}` : 'PERFECT RELOAD', this.pstreak > 2 ? 'gold combo' : 'gold'); G.buzz?.(15);
+        this.recoil = 0.6; G.fovKick?.(1.2);
+        if (!G.noRender) this.orb.material.color.setHex(0xffd060);   // the hot ball glows gold on the launcher until it's fired
+      }
     }
     this.fireWas = !!I.fire;
     if ((I.fire || auto) && !G.menuOpen && this.cool <= 0 && !(this.charge > 0)) this.fire();
@@ -173,6 +185,13 @@ export class Player {
     p.x += opts[0][1] * opts[0][0]; p.z += opts[0][2] * opts[0][0];
   }
 
+  // a ball seats into an empty magazine by itself: a click-clack so a one-ball launcher has a rhythm
+  // (skipped once reloads get so quick it would chatter). It also means the active reload was missed.
+  seated() {
+    const G = this.G; this.pstreak = 0;
+    if (G.noRender || this.pos.z > 0.5 || this.reloadTime() < 0.3) return;
+    G.sfx.load?.(); this.recoil = Math.max(this.recoil, 0.2);
+  }
   reloadTime() { const G = this.G; return G.m.fireInterval * (G.power.rapid > 0 ? 0.45 : 1) * (G.frenzy > 0 ? 0.6 : 1); }
   spreadNow() { const G = this.G; return G.power.laser > 0 ? 0 : G.m.spread + this.bloom; }
 
@@ -209,12 +228,12 @@ export class Player {
       if (i > 0 && G.balls.playerCount() >= 120) break;
       const dir = this.cone(base.clone(), spread);
       if (shots > 1) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), (i - (shots - 1) / 2) * 0.07);
-      const hb = G.balls.spawn(this.safe, dir, this.hot ? { dmgMul: 1.6, color: 0xffd060 } : {}); if (hb && this.hot) { this.hot = 0; G.fx.sparks?.(this.safe, 0xffd060, 6, 4); }
+      const hb = G.balls.spawn(this.safe, dir, this.hot ? { dmgMul: 1.6, color: 0xffd060 } : {}); if (hb && this.hot) { this.hot = 0; G.fx.sparks?.(this.safe, 0xffd060, 6, 4); G.sfx.hotShot?.(); G.fovKick?.(2); this.recoil = 1.4; }
     }
     // Void Orb (Reforge chart): every Nth shot is a heavy orb that eats filler and pierces
     if (M.voidOrb && ++this.orbN % (10 - 2 * M.voidOrb) === 0) G.balls.spawn(this.safe, base.clone(), { orb: true, dmgMul: 3, pierce: 2, color: 0xb070ff });
     S.stats.shots++;
-    this.recoil = 1; this.muzzleT = 0.045; G.sfx.shoot();
+    this.recoil = Math.max(this.recoil, 1); this.muzzleT = 0.045; G.sfx.shoot();
     const c = G.balls.colorFor(G.balls.recipe().mods, G.balls.recipe().fus);
     this.orb.material.color.setHex(c); this.flashM.material.color.setHex(c);
   }

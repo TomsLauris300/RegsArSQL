@@ -294,7 +294,7 @@ export class Layers {
     b.layer.tint(b);
     // filler is chewed in bulk: no number per pebble unless it crits
     if (o.show !== false && (!b.filler || o.crit)) G.fx.number(this.blockPos(b, new THREE.Vector3()), amount, o.crit, o.bank, b);
-    if (b.boss) this.bossPhase(b);
+    if (b.boss) { if (!o.acid && !G.noRender) G.sfx.bossHit?.(Math.max(0, b.hp / b.max)); this.bossPhase(b); }
     if (b.hp <= 0) { this.destroy(b, o); return true; }
     G.fx.hitMat?.(b, o);
     return false;
@@ -327,6 +327,7 @@ export class Layers {
     const first = !G.S.wardensEver.length && !G.S.resets;
     if (first && ph === 1) { b.phase = 1; return; }
     b.phase = ph;
+    G.hitstop(0.1); G.fovKick?.(5); G.fx.screenFlash = Math.max(G.fx.screenFlash || 0, 0.3); G.buzz?.([30, 20, 50]);   // a phase break lands like a hit on the Warden itself
     const W = wardenOf(L.n);
     G.fx.toast(`THE ${W.name.toUpperCase()} REBUILDS ITS SHELL`); G.sfx.collapse(); G.shake(0.5);
     let made = 0;
@@ -369,9 +370,9 @@ export class Layers {
     G.contractEvent('break', b.type);
     G.fx.debris(p, col, o.quiet ? 4 : b.boss ? 40 : 9, b.boss ? 2 : 1);
     G.fx.breakMat?.(b, p, o);
-    if (!o.quiet) G.sfx.brk();
     let drop = def.drop;
     if (drop && drop[0] !== 'gold' && drop[0] !== 'relic' && Math.random() < (o.midas || 0) + G.m.goldChance + (L.ax?.gold || 0)) { drop = ['gold', 1, 2]; G.fx.sparks(p, 0xffd700, 10, 5); }
+    if (!o.quiet) G.sfx.brk(false, drop && drop[0], G.comboN || 0);
     G.gainXp(blockXp(def.hp, L.n) * (b.boss ? 3 : 1) * (L.ax?.xp || 1));
     // Mother Lode: every 30th block is a jackpot
     if (G.m.motherlode && !b.boss && ++S.lodeN % 30 === 0) {

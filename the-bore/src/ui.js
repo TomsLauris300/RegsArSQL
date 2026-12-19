@@ -25,7 +25,8 @@ import { boonById, BOONS, BOON_RARITY } from './boons.js';
 import { PRESSURES, PRESSURE_UNLOCK, pressureBonus } from './pressure.js';
 import { JOURNAL } from './journal.js';
 import { isUnlocked, isNew, seen, upgradeOpen } from './unlocks.js';
-import { RELOAD_SWEET } from './player.js';
+import { RELOAD_SWEET, RELOAD_PAD } from './player.js';
+import { richKind } from './touch.js';
 import { lootTabs, lootTab, lootAct, lootWallet } from './items.js';
 import { chipsHtml, chipsAct } from './autopilot.js';
 
@@ -52,6 +53,8 @@ export class UI {
     addEventListener('blur', unpress);
     $('shopBody').addEventListener('scroll', () => { this.scrollT = performance.now(); }, { passive: true });
     $('tabs').addEventListener('scroll', () => this.tabHints(), { passive: true });
+    // phone tab strip: the arrows page it along (a swipe works too)
+    for (const [id, d] of [['tabL', -1], ['tabR', 1]]) $(id)?.addEventListener('click', () => { const t = $('tabs'); t.scrollBy?.({ left: d * t.clientWidth * 0.7, behavior: 'smooth' }); this.G.sfx?.ui?.(); });
     $('shopBody').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
     $('wallet').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.id); });
     $('shopBody').addEventListener('change', e => { const c = e.target.closest('input[data-act]'); if (c) this.act(c.dataset.act, c.dataset.id); });
@@ -299,7 +302,7 @@ export class UI {
     // target readout: what the crosshair is on (name, HP; a one-line explainer while the type is new)
     this.tgtT = (this.tgtT || 0) - 1;
     if (this.tgtT <= 0) {
-      this.tgtT = 6; let txt = '';
+      this.tgtT = 6; let txt = ''; G.aimKind = null;
       if (!G.menuOpen && G.player.pos.z < 0.5 && !(G.S.settings && G.S.settings.noTarget)) {
         const cam = G.camera, dir = this.tgtDir || (this.tgtDir = new Vector3()); cam.getWorldDirection(dir);
         const fz = G.fieldZ; G.fieldZ = undefined;   // look through the containment field
@@ -307,6 +310,7 @@ export class UI {
         G.fieldZ = fz;
         // auto-fire (touch) wants any live block under the crosshair, or at least a look down the tunnel at the wall
         G.aimHit = !!(blk && !blk.dead) || (G.player.pos.z < -0.5 && dir.z < -0.55 * dir.length() && !!G.layers.front());
+        G.aimKind = richKind(blk);   // touch aim assist slows the look over loot and Wardens
         if (blk && !blk.dead && BLOCKS[blk.type] && (blk.type !== 'stone' || blk.hp < blk.max)) {   // plain stone needs no label until it is hurt
           const def = BLOCKS[blk.type], nm = blk.boss ? wardenOf(blk.layer.n).name : def.name, pct = Math.max(0, Math.ceil(100 * blk.hp / blk.max));
           const fresh = (S.stats.kinds[blk.type] || 0) < 15 && blk.type !== 'stone';
@@ -322,7 +326,7 @@ export class UI {
     const ch = G.player.charge || 0;
     const sz = (ch > 0 ? Math.round(56 - 40 * ch) : Math.max(14, 2 * px + 10)) + 'px';
     if (this.cache.cross !== sz) { this.cache.cross = sz; $('cross').style.width = $('cross').style.height = sz; }
-    const cst = ch >= 1 ? 2 : ch > 0 ? 1 : 0; if (this.cache.crossC !== cst) { this.cache.crossC = cst; $('cross').className = ['', 'chg', 'chg full'][cst]; }
+    const cst = (ch >= 1 ? 2 : ch > 0 ? 1 : 0) + (G.touch && S.settings.assist && G.aimKind && !ch ? 3 : 0); if (this.cache.crossC !== cst) { this.cache.crossC = cst; $('cross').className = ['', 'chg', 'chg full', 'hi'][cst]; }
     // magazine readout under the crosshair: one pip per ball, the reloading pip fills up
     { const P = G.player, cap = G.m.magCap || 1, a = Math.max(0, Math.min(cap, P.ammo ?? cap)), hide = modal || inCamp;
       const pips = Math.min(cap, 12), full = Math.floor(a), part = a - full;
@@ -335,7 +339,8 @@ export class UI {
           if (full < 1) h += `<s class="rl"${P.jam ? ' style="opacity:.35"' : ''}><u style="left:${RELOAD_SWEET[0] * 100}%;width:${(RELOAD_SWEET[1] - RELOAD_SWEET[0]) * 100}%"></u><em style="left:${part * 100}%"></em></s>`;
           el.innerHTML = h; } }
       // teach the active reload once, the first few times the bar shows up at the wall
-      if (!hide && a < 1 && !S.stats.arTaught && (S.stats.shots || 0) >= 3) { S.stats.arTaught = 1; this.toast(G.touch ? 'Reloading: tap the screen (or FIRE) as the white mark crosses the gold zone. Hold FIRE and slide your thumb to aim' : 'Reloading: click again as the white mark crosses the gold zone'); } }
+      if (!hide && a < 1 && !S.stats.arTaught && (S.stats.shots || 0) >= 3) { S.stats.arTaught = 1; this.toast(G.touch ? 'Reloading: tap the screen (or FIRE) when the white mark on the ring hits gold. Hold FIRE and slide your thumb to aim' : 'Reloading: click again when the white mark on the ring hits gold'); }
+      this.reloadRing(P, a, part, full, hide); }
     this.set('relics', S.relics ? `RELICS ${S.relics} · ${Object.keys(S.relicN).length} kinds` : '');
     this.show('relicRow', S.relics > 0);
     // XP bar, talent points, research
@@ -384,6 +389,25 @@ export class UI {
   // ---------- shared ----------
   // Floating station labels in camp: the 3D signs are unreadable at 240p, so the HUD names each
   // station and shows its live state (refinery queue + ETA, affordable upgrades, research).
+  // Active reload ring around the crosshair (the bar under it is too small to read mid-fight on a
+  // phone): it fills as the ball reloads, lights up and buzzes as the gold window opens, says TAP!
+  // until the player has landed a handful, flashes on a perfect pull and shakes red on a jam.
+  reloadRing(P, a, part, full, hide) {
+    const G = this.G, S = G.S, el = $('arRing'), c = this.ring || (this.ring = { perf: P.perfects || 0, jam: false, zone: false, cls: '' });
+    const now = performance.now(), pad = G.touch ? RELOAD_PAD : 0;
+    if ((P.perfects || 0) !== c.perf) { c.perf = P.perfects || 0; c.perfT = now + 350; el.style.setProperty('--p', 1); }
+    if (P.jam && !c.jam) { G.buzz?.([25, 40, 25]); c.jamT = now + 300; }
+    c.jam = !!P.jam;
+    const dry = !hide && full < 1 && a < 1;
+    const zone = dry && !P.jam && part >= RELOAD_SWEET[0] - pad && part <= RELOAD_SWEET[1] + pad;
+    if (zone && !c.zone) G.buzz?.(8);   // a haptic tick as the window opens
+    c.zone = zone;
+    let cls = '';
+    if (!hide && c.perfT > now) cls = 'perf';
+    else if (dry) cls = 'on' + (zone ? ' zone' : '') + (P.jam ? ' jam' : '') + ((S.stats.perfectReloads || 0) < 6 ? ' teach' : '');
+    if (cls !== c.cls) { c.cls = cls; el.className = cls; if (dry && !c.zoneSet) { c.zoneSet = 1; el.style.setProperty('--a', (RELOAD_SWEET[0] - pad) + 'turn'); el.style.setProperty('--b', (RELOAD_SWEET[1] + pad) + 'turn'); } }
+    if (dry) { const k = Math.round(part * 200); if (c.pk !== k) { c.pk = k; el.style.setProperty('--p', part.toFixed(3)); } }
+  }
   tags() {
     const G = this.G, S = G.S, st = G.world.stations;
     if (!this.tagEls) {
@@ -798,10 +822,10 @@ export class UI {
     if (a === 'pload') { const p = S.presets[+id]; if (!p) return; for (let i = 0; i < 3; i++) S.recipe[i] = p[i] && S.mods[p[i]] > 0 && (i < 2 || S.slotC) ? p[i] : null; G.sfx.ui(); G.refresh(); this.renderShop(); return; }
     if (a === 'trail') { if (trailsOwned(S).includes(id)) { S.trail = id; G.sfx.buy(); G.save(); this.renderShop(); } return; }
     if (a === 'pup' || a === 'pdn') { const p = PRESSURES.find(x => x.id === id), r = S.pressureNext[id] || 0; S.pressureNext[id] = Math.max(0, Math.min(p.max, r + (a === 'pup' ? 1 : -1))); G.sfx.ui(); this.renderShop(); return; }
-    if (a === 'upmax') { const u = UPGRADES.find(x => x.id === id); let n = 0; while (n < 1000 && S.up[id] < this.maxFor(u)) { const c = [upgradeCost(u, S.up[id], G.m.discount)]; if (!this.canPay(c)) break; this.pay(c); S.up[id]++; n++; G.onUpgrade(id); } if (!n) return G.sfx.deny(); G.sfx.buy(); this.toast(`${u.name} +${n} level${n > 1 ? 's' : ''}`); this.renderShop(); return; }
-    if (a === 'up') { const u = UPGRADES.find(x => x.id === id); const c = [upgradeCost(u, S.up[id], G.m.discount)]; if (S.up[id] >= this.maxFor(u) || !this.canPay(c)) return G.sfx.deny(); this.pay(c); S.up[id]++; G.sfx.buy(); G.onUpgrade(id); }
+    if (a === 'upmax') { const u = UPGRADES.find(x => x.id === id); let n = 0; const cr0 = S.credits; while (n < 1000 && S.up[id] < this.maxFor(u)) { const c = [upgradeCost(u, S.up[id], G.m.discount)]; if (!this.canPay(c)) break; this.pay(c); S.up[id]++; n++; G.onUpgrade(id); } if (!n) return G.sfx.deny(); G.sfx.buy((G.juice?.buyStreak() || 0) + 2); this.toast(`${u.name} +${n} level${n > 1 ? 's' : ''}`); this.renderShop(); G.juice?.bought('u:' + id, `+${n} LV`, cr0); return; }
+    if (a === 'up') { const u = UPGRADES.find(x => x.id === id); const c = [upgradeCost(u, S.up[id], G.m.discount)]; if (S.up[id] >= this.maxFor(u) || !this.canPay(c)) return G.sfx.deny(); const cr0 = S.credits; this.pay(c); S.up[id]++; G.sfx.buy(G.juice?.buyStreak()); G.onUpgrade(id); this.punch = ['u:' + id, `LV ${S.up[id]}`, cr0]; }
     if (a === 'unlock') { const c = MODS[id].unlock; if (!this.canPay(c)) return G.sfx.deny(); this.pay(c); S.mods[id] = 1; G.sfx.buy(); const free = S.recipe.findIndex((x, i) => !x && (i < 2 || S.slotC)); if (free >= 0) S.recipe[free] = id; this.toast(`${MODS[id].name} unlocked`); }
-    if (a === 'mod') { const c = modCost(id, S.mods[id]); if (!this.canPay(c) || S.mods[id] >= MOD_MAX + G.m.modMaxAdd) return G.sfx.deny(); this.pay(c); S.mods[id]++; G.sfx.buy(); }
+    if (a === 'mod') { const c = modCost(id, S.mods[id]); if (!this.canPay(c) || S.mods[id] >= MOD_MAX + G.m.modMaxAdd) return G.sfx.deny(); const cr0 = S.credits; this.pay(c); S.mods[id]++; G.sfx.buy(G.juice?.buyStreak()); this.punch = ['m:' + id, `LV ${S.mods[id]}`, cr0]; }
     if (a === 'slotC') { if (!this.canPay(SLOT_C_COST)) return G.sfx.deny(); this.pay(SLOT_C_COST); S.slotC = true; G.sfx.power(); this.toast('SLOT C ONLINE'); }
     if (/^slot\d$/.test(a)) {
       const i = +a[4]; const o = S.recipe.indexOf(id);
@@ -852,5 +876,6 @@ export class UI {
     for (const f of fusionsOf(rec, S.mods, G.m.fusionLvl)) if (!S.fusionsSeen.includes(f.id)) { S.fusionsSeen.push(f.id); this.toast(`FUSION DISCOVERED: ${f.name}`); G.sfx.power(); }
     if (S.tutorial === 4 && this.mode === 'workshop' && (a === 'up' || a === 'mod' || a === 'unlock')) S.tutorial = 5;
     this.renderShop(); G.save();
+    if (this.punch) { G.juice?.bought(...this.punch); this.punch = null; }
   }
 }

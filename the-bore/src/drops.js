@@ -51,6 +51,7 @@ export class Drops {
     S.carry[d.res] += d.amt; S.carryN += d.n; S.carryC[d.res] = (S.carryC[d.res] || 0) + d.n;
     this.juice(d);
     this.remove(d);
+    if (S.carryN >= this.G.m.carry) this.fullPing();   // the pickup that tops the sack off says so right away
   }
   // pickup feedback: a rising streak note and a pixel icon that zips into the SACK counter
   juice(d) {

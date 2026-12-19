@@ -8,6 +8,9 @@ const CSS = `
 #flyLayer img{position:absolute;left:0;top:0;width:24px;height:24px;margin:-12px 0 0 -12px;image-rendering:pixelated;image-rendering:crisp-edges;will-change:transform,opacity;display:none;filter:drop-shadow(2px 2px 0 #000)}
 #flyLayer .jt{position:absolute;left:0;top:0;font:22px VT323,monospace;color:#ffd9a0;text-shadow:2px 2px 0 #000,0 0 8px #000;white-space:nowrap;will-change:transform,opacity;display:none;transform-origin:50% 50%}
 #flyLayer .jt.bad{color:#ff6a4a;font-size:24px}#flyLayer .jt.good{color:#9dff7a}#flyLayer .jt.gold{color:#ffd700;font-size:26px}
+.jt.stamp{font-size:46px!important;letter-spacing:5px;color:#ffe9a0!important;text-shadow:0 0 16px rgba(255,140,40,.75),3px 3px 0 #000,-1px -1px 0 #5a2a00}body.touch #flyLayer .jt.stamp{font-size:34px!important}
+#flyLayer .jt.tally{font-size:20px;color:#ffe9a0;background:rgba(10,8,6,.72);padding:2px 10px;border-top:2px solid #ffb347;border-bottom:2px solid #ffb347}
+#flyLayer .jt.lvup{font-size:22px;color:#9dff7a}
 .cnt-up{color:#c8ff9a!important}.cnt-dn{color:#ff9a7a!important}
 `;
 
@@ -66,11 +69,12 @@ export function flyIcon(name, from, to, o = {}) {
 }
 
 // Floating text (e.g. SACK FULL, +120) that rises and fades. Pooled.
-export function popText(text, at, cls = '', ms = 900) {
+// o.slam: stamps in from big and holds still (no drift) instead of popping up and rising
+export function popText(text, at, cls = '', ms = 900, o) {
   if (!init()) return;
   const p = centerOf(at); if (!p) return;
   let e = texts.find(t => t.life <= 0); if (!e) e = texts.reduce((m, t) => (t.t > m.t ? t : m));
-  e.d.textContent = text; e.d.className = 'jt ' + cls; e.x = p.x; e.y = p.y; e.t = 0; e.dur = ms / 1000; e.life = 1; e.d.style.display = 'block';
+  e.d.textContent = text; e.d.className = 'jt ' + cls; e.x = p.x; e.y = p.y; e.t = 0; e.dur = ms / 1000; e.life = 1; e.d.style.display = 'block'; e.slam = !!(o && o.slam) && !reduce; e.rise = o && o.rise != null ? o.rise : 36;
   kick();
 }
 
@@ -118,8 +122,10 @@ function loop(now) {
     if (e.life <= 0) continue; busy = true;
     e.t += dt; const t = e.t / e.dur;
     if (t >= 1) { e.life = 0; e.d.style.display = 'none'; continue; }
-    const sc = t < 0.12 ? 0.5 + 0.9 * (t / 0.12) : 1.4 - 0.4 * Math.min(1, (t - 0.12) / 0.2);
-    e.d.style.transform = `translate(-50%,-50%) translate(${e.x}px,${(e.y - 36 * easeOut(t)).toFixed(1)}px) scale(${sc.toFixed(2)})`;
+    const sc = e.slam ? (t < 0.08 ? 2.6 - 1.75 * (t / 0.08) : 0.85 + 0.15 * Math.min(1, (t - 0.08) / 0.1) + (t > 0.7 ? (t - 0.7) * 0.4 : 0))
+      : t < 0.12 ? 0.5 + 0.9 * (t / 0.12) : 1.4 - 0.4 * Math.min(1, (t - 0.12) / 0.2);
+    const dy = e.slam ? (t > 0.7 ? -20 * (t - 0.7) / 0.3 : 0) : -e.rise * easeOut(t);
+    e.d.style.transform = `translate(-50%,-50%) translate(${e.x}px,${(e.y + dy).toFixed(1)}px) scale(${sc.toFixed(2)})`;
     e.d.style.opacity = t > 0.7 ? ((1 - t) / 0.3).toFixed(2) : '1';
   }
   for (const [el, s] of tweens) {

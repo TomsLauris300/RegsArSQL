@@ -194,10 +194,13 @@ function start(hotData) {
   G.frontCart = G.world.makeCart(0, layerZ(S.layer) + 7.5);
 
   G.save = () => { if (G.loadingSave || G.cacheSpinning) return; /* mid-spin: keep the last save */ const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
-  G.hitstop = t => { G.hs = Math.max(G.hs, t); };
+  // hit-stop and slow motion are motion effects: off with screen shake at 0 or the OS "reduce motion" setting
+  const rmq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const stillMode = () => (S.settings.shake ?? 1) <= 0 || !!(rmq && rmq.matches);
+  G.hitstop = t => { if (!stillMode()) G.hs = Math.max(G.hs, t); };
   G.buzz = p => { if (G.touch && S.settings.haptics && !G.manual && navigator.vibrate) try { navigator.vibrate(p); } catch (e) { /* unsupported */ } };
   // big moments: a short slow-motion and a field-of-view punch (scaled by the screen shake setting)
-  G.slowmo = t => { if (!G.manual) G.slow = Math.max(G.slow || 0, t); };
+  G.slowmo = t => { if (!G.manual && !stillMode()) G.slow = Math.max(G.slow || 0, t); };
   G.fovKick = k => { G.fk = Math.max(G.fk || 0, k * (S.settings.shake ?? 1)); };
   G.shake = a => { a *= S.settings.shake; G.shakeAmt = Math.min(1.2, Math.max(G.shakeAmt, a)); };
   G.comboMul = () => 1 + 0.01 * Math.min(G.comboN, 100) * G.m.comboMul;
@@ -281,7 +284,9 @@ function start(hotData) {
     if (S.layer % 10 === 1) G.journal('stratum', S.layer);
     if (S.layer % 10 === 0) { const W = CFG.wardenOf(S.layer); setTimeout(() => G.ui.banner(W.name.toUpperCase(), W.tip, '#ff5a3a'), 900); }
     else if (S.layer % 10 === 1 && S.layer > 1) setTimeout(() => G.ui.banner(st.name.toUpperCase(), `Stratum ${Math.floor((S.layer - 1) / 10) + 1} · layers ${S.layer}-${S.layer + 9}`, '#' + new THREE.Color(st.lamp).getHexString()), 900);
-    G.ui.toast(S.layer % 10 === 1 && S.layer > 1 ? `NEW STRATUM: ${st.name.toUpperCase()}` : S.layer % 10 === 0 ? `LAYER ${n} BROKEN. THE ${CFG.wardenOf(n + 1).name.toUpperCase()} STIRS AHEAD` : `LAYER ${n} BROKEN`);
+    const plainLayer = S.layer % 10 !== 0 && !(S.layer % 10 === 1 && S.layer > 1);
+    const stamped = G.juice?.layerClear(n, !plainLayer);   // the cleared-layer beat (stamp, sting, depth punch); it replaces the plain toast
+    if (!(plainLayer && stamped)) G.ui.toast(S.layer % 10 === 1 && S.layer > 1 ? `NEW STRATUM: ${st.name.toUpperCase()}` : S.layer % 10 === 0 ? `LAYER ${n} BROKEN. THE ${CFG.wardenOf(n + 1).name.toUpperCase()} STIRS AHEAD` : `LAYER ${n} BROKEN`);
     G.save();
   };
   // speed records: fastest run time to each 10th layer, across all runs
@@ -745,17 +750,20 @@ function start(hotData) {
   }
   // ---------------------------------------------------------------- settings
   const SET = [
-    ['sens', 'Look sensitivity', 0.2, 3, 0.05, v => v.toFixed(2) + 'x'], ['fov', 'Field of view', 55, 100, 1, v => v + '°'],
+    ['sens', 'Look sensitivity', 0.2, 3, 0.05, v => v.toFixed(2) + 'x', 2], ['fov', 'Field of view', 55, 100, 1, v => v + '°'],
     ['vol', 'Sound volume', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'], ['mus', 'Music volume', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'],
     ['res', 'Render lines (PS1 = 240)', 180, 480, 60, v => v + 'p'], ['shake', 'Screen shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'],
     ['fps', 'Frame rate cap (30 saves battery)', 30, 60, 30, v => v + ' fps'],
+    // touch-only rows (flag 1: hidden on desktop, listed first on touch): their own look speed, the gyro and the button layout; flag 2: mouse/pad only
+    ['tsens', 'Touch: look sensitivity', 0.3, 3, 0.05, v => v.toFixed(2) + 'x', 1], ['gyroSens', 'Touch: gyro sensitivity', 0.3, 3, 0.05, v => v.toFixed(2) + 'x', 1],
+    ['tbSize', 'Touch: button size', 0.85, 1.15, 0.15, v => (v < 0.9 ? 'S' : v > 1.1 ? 'L' : 'M'), 1],
   ];
-  const CHK = [['invY', 'Invert look Y'], ['autofire', 'Touch: auto-fire at blocks'], ['haptics', 'Touch: vibration']];
+  const CHK = [['invY', 'Invert look Y'], ['autofire', 'Touch: auto-fire at blocks', 1], ['assist', 'Touch: aim assist (slows on loot, Wardens)', 1], ['gyro', 'Touch: gyro aiming (tilt the phone)', 1], ['lefty', 'Touch: swap sides (left-handed)', 1], ['haptics', 'Touch: vibration', 1]];
   G.applySettings = () => {
-    const c = S.settings; camera.fov = c.fov; pipeline.lh = c.res; resize(); setVolume(c.vol, c.mus);
+    const c = S.settings; camera.fov = c.fov; pipeline.lh = c.res; resize(); setVolume(c.vol, c.mus); G.touchLayout?.();
   };
-  $('settings').innerHTML = SET.map(([k, label, lo, hi, st]) => `<label><span>${label}</span><input type="range" data-set="${k}" min="${lo}" max="${hi}" step="${st}"><em id="set_${k}"></em></label>`).join('')
-    + CHK.map(([k, l]) => `<label><span>${l}</span><input type="checkbox" data-set="${k}"><em></em></label>`).join('');
+  $('settings').innerHTML = SET.map(([k, label, lo, hi, st, , tc]) => `<label${tc ? ` class="${tc > 1 ? 'kb' : 'tc'}"` : ''}><span>${label}</span><input type="range" data-set="${k}" min="${lo}" max="${hi}" step="${st}"><em id="set_${k}"></em></label>`).join('')
+    + CHK.map(([k, l, tc]) => `<label${tc ? ' class="tc"' : ''}><span>${l}</span><input type="checkbox" data-set="${k}"><em></em></label>`).join('');
   const syncSettings = () => {
     for (const [k, , , , , f] of SET) { $('settings').querySelector(`[data-set="${k}"]`).value = S.settings[k]; $('set_' + k).textContent = f(S.settings[k]); }
     for (const [k] of CHK) $('settings').querySelector(`[data-set="${k}"]`).checked = !!S.settings[k];
@@ -763,6 +771,7 @@ function start(hotData) {
   $('settings').addEventListener('input', e => {
     const k = e.target.dataset.set; if (!k) return;
     S.settings[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; syncSettings(); G.applySettings();
+    if (k === 'gyro' && S.settings.gyro) G.gyroAsk?.();   // iOS asks for motion access, and only from inside a tap
   });
   syncSettings(); G.applySettings();
   $('bExport').addEventListener('click', () => {
@@ -937,7 +946,7 @@ function start(hotData) {
     G.player.update(dt);
     G.balls.update(gdt); G.layers.update(gdt); G.drops.update(gdt); G.auto.update(gdt); G.comps.update(gdt); G.works.tick(gdt); G.worksView.update(gdt, performance.now() / 1000); G.events.update(gdt); G.loot.update(dt);
     for (const k in G.power) if (G.power[k] > 0) G.power[k] = Math.max(0, G.power[k] - gdt);
-    G.comboT -= gdt; if (G.comboT <= 0) G.comboN = Math.min(G.comboN, G.m.comboFloor);
+    G.comboT -= gdt; if (G.comboT <= 0 && G.comboN > G.m.comboFloor) { G.juice?.comboEnd(G.comboN); G.comboN = G.m.comboFloor; }
     G.frenzy = Math.max(0, G.frenzy - gdt); G.frenzyCd -= gdt;
     G.shakeAmt = Math.max(0, G.shakeAmt - dt * 2.5);
     const dk = Math.pow(0.5, dt / 30); for (const k in G.dmgSrc) G.dmgSrc[k] *= dk;   // 30 s half-life

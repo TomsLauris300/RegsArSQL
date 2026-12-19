@@ -129,7 +129,7 @@ export class Automation {
     const fl = G.world.furnace.material.color; const pulse = (busy ? 0.7 + 0.3 * Math.sin(performance.now() / 120) : 0.25) + (G.furnaceFlare || 0) * (0.8 + 0.4 * Math.random());   // flare: unloading (juice.js) fl.setRGB(1 * pulse, 0.48 * pulse, 0.1 * pulse);
     const q = Math.min(1, (S.queue.ore + S.queue.crystal + S.queue.gold) / 60); G.world.tankGauge.scale.y = Math.max(0.05, q); G.world.tankGauge.position.y = 0.7 + 0.8 * Math.max(0.05, q);
     // auto sell
-    if (S.up.autosell) { this.sellT -= dt; if (this.sellT <= 0) { this.sellT = 4; const got = sell(G, null, [0, 0, 1.0, 1.2][S.up.autosell], true); if (got > 0 && S.tutorial === 3) S.tutorial = 4; } }
+    if (S.up.autosell) { this.sellT -= dt; if (this.sellT <= 0) { this.sellT = 4; const got = sell(G, null, [0, 0, 1.0, 1.2][S.up.autosell], true); if (got > 0) G.juice?.income(got); if (got > 0 && S.tutorial === 3) S.tutorial = 4; } }
     // drones
     const dSpeed = G.m.droneSpeed * (G.works ? G.works.droneMul() : 1), cap = G.m.droneCap;
     for (const d of this.drones) {

@@ -39,7 +39,8 @@ function noise(dur, vol, freq, q = 1, type = 'lowpass', sweepTo = null) {
   const g = ctx.createGain(); env(g, t, 0.003, vol, dur); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05); s.onended = done;
 }
 
-let lastHit = 0, lastBounce = 0;
+let lastHit = 0, lastBounce = 0, lastBrk = 0, lastClink = 0, lastBoss = 0;
+const LADDER = [0, 2, 4, 7, 9];   // major pentatonic steps: any run of them sounds musical
 export const sfx = {
   shoot() { tone('square', 520, 180, 0.09, 0.08); noise(0.05, 0.06, 2500, 1, 'highpass'); },
   dry() { tone('square', 900, 700, 0.025, 0.03); },                                                  // empty magazine: a dry click
@@ -56,7 +57,31 @@ export const sfx = {
   fizzle() { noise(0.08, 0.03, 3000, 1, 'highpass'); },
   crit() { tone('square', 900, 1400, 0.08, 0.06); },
   wall() { tone('triangle', 160, 90, 0.05, 0.04); },
-  brk() { noise(0.22, 0.22, 900, 1, 'lowpass', 120); tone('square', 140, 50, 0.18, 0.08); },
+  // a block breaks: the rock crunch, plus a material voice for what it drops (ore clinks, crystal rings,
+  // gold dings) that climbs with the combo, so a streak of veins plays a rising run
+  brk(filler, res, combo = 0) {
+    combo = Math.max(0, combo | 0);
+    if (!ctx) return; const now = ctx.currentTime;
+    if (filler) { if (now - lastBrk < 0.03) return; lastBrk = now; noise(0.14, 0.13, 700, 1, 'lowpass', 120); tone('square', 120, 50, 0.1, 0.04); return; }
+    if (now - lastBrk < 0.02) return; lastBrk = now;
+    noise(0.22, 0.22, 900, 1, 'lowpass', 120); tone('square', 140, 50, 0.18, 0.08);
+    if (now - lastClink < 0.05 || !res || res === 'scrap') return; lastClink = now;
+    const k = Math.pow(2, (LADDER[Math.min(combo >> 2, 14) % 5] + 12 * Math.floor(Math.min(combo >> 2, 14) / 5)) / 12);
+    if (res === 'ore') { tone('triangle', 1250 * k, 1180 * k, 0.09, 0.05, 0.01); noise(0.03, 0.05, 6000, 5, 'bandpass'); }
+    else if (res === 'crystal') { tone('sine', 1760 * k, 1760 * k, 0.28, 0.045, 0.01); tone('sine', 2637 * k, 2637 * k, 0.22, 0.03, 0.05); }
+    else if (res === 'gold') { tone('square', 1568 * k, 1568 * k, 0.05, 0.04, 0.01); tone('square', 2093 * k, 2093 * k, 0.16, 0.04, 0.06); noise(0.2, 0.03, 8000, 2, 'highpass'); }
+    else if (res === 'relic') { tone('triangle', 440, 880, 0.3, 0.06); tone('triangle', 660, 1320, 0.3, 0.05, 0.08); }
+  },
+  // a hit on a Warden: a heavy armoured gong whose pitch sinks as it weakens (f = hp left, 0..1)
+  bossHit(f = 1) { if (!ctx) return; const now = ctx.currentTime; if (now - lastBoss < 0.09) return; lastBoss = now; const p = 70 + 60 * f; tone('square', p, p * 0.7, 0.14, 0.07); tone('triangle', p * 4.1, p * 3.6, 0.12, 0.03); noise(0.06, 0.08, 1200, 3, 'bandpass'); },
+  // the magazine: a ball seats with a click-clack; a PERFECT active reload rings a chime that climbs
+  // with the streak; a missed pull jams with a dull clunk
+  load() { noise(0.02, 0.05, 4200, 2, 'bandpass'); tone('square', 380, 300, 0.03, 0.03); tone('square', 620, 560, 0.03, 0.03, 0.055); noise(0.02, 0.04, 3000, 2, 'bandpass'); },
+  perfect(n = 0) { n = Math.max(0, +n || 0); const k = Math.pow(2, LADDER[Math.min(n, 9) % 5] / 12 + Math.floor(Math.min(n, 9) / 5)); noise(0.025, 0.07, 3500, 2, 'bandpass'); tone('square', 520 * k, 520 * k, 0.04, 0.05); tone('triangle', 1046 * k, 1046 * k, 0.16, 0.07, 0.04); tone('sine', 1568 * k, 1580 * k, 0.3, 0.05, 0.09); noise(0.25, 0.03, 9000, 2, 'highpass'); },
+  jam() { tone('square', 160, 90, 0.12, 0.08); noise(0.08, 0.1, 500, 3, 'bandpass'); tone('sawtooth', 70, 60, 0.18, 0.04, 0.04); },
+  hotShot() { tone('sawtooth', 300, 90, 0.16, 0.08); noise(0.12, 0.12, 1800, 1, 'lowpass', 300); tone('square', 900, 1400, 0.06, 0.04); },
+  // a layer caves in and the dig drops a level: a short rising sting over the rumble
+  clear(n = 0) { n = Math.max(0, +n || 0); const r = 262 * Math.pow(2, ((n % 5) * 2) / 12); [0, 4, 7, 12].forEach((s, i) => tone('square', r * Math.pow(2, s / 12), r * Math.pow(2, s / 12), i === 3 ? 0.42 : 0.09, 0.06, 0.05 + i * 0.07)); tone('triangle', r / 2, r / 2, 0.6, 0.08, 0.05); noise(0.7, 0.05, 7000, 1.5, 'highpass'); },
   boom() { noise(0.6, 0.45, 1500, 0.7, 'lowpass', 60); tone('sawtooth', 90, 30, 0.5, 0.15); },
   zap() { tone('sawtooth', 1200, 300, 0.12, 0.05); noise(0.08, 0.06, 4000, 3, 'bandpass'); },
   // pickups climb a pentatonic ladder while a streak lasts, so vacuuming a pile plays a little run
@@ -70,8 +95,10 @@ export const sfx = {
   pneu() { noise(0.35, 0.14, 2500, 1.5, 'bandpass', 500); tone('sine', 300, 900, 0.2, 0.04); },
   rail(heavy) { tone('square', heavy ? 95 : 120, 60, 0.05, heavy ? 0.07 : 0.045); noise(0.03, heavy ? 0.09 : 0.06, 3200, 3, 'bandpass'); },
   brake() { noise(0.45, 0.08, 4200, 6, 'bandpass', 2600); tone('square', 110, 55, 0.12, 0.08, 0.3); },
-  cash() { tone('square', 660, 660, 0.07, 0.07); tone('square', 990, 990, 0.12, 0.07, 0.07); },
-  buy() { tone('square', 440, 880, 0.12, 0.08); tone('square', 880, 1320, 0.12, 0.06, 0.1); },
+  // ka-ching: drawer clack, two bells; back-to-back sales step up the scale
+  cash(n = 0) { n = Math.max(0, +n || 0); const k = Math.pow(2, LADDER[Math.min(n, 9) % 5] / 12 + Math.floor(Math.min(n, 9) / 5) * 0.5); noise(0.04, 0.08, 2500, 2, 'bandpass'); tone('square', 660 * k, 660 * k, 0.07, 0.07); tone('square', 990 * k, 990 * k, 0.12, 0.07, 0.07); tone('sine', 1980 * k, 1980 * k, 0.3, 0.03, 0.12); },
+  // purchases climb a ladder too, so buying five levels in a row sounds like progress
+  buy(n = 0) { n = Math.max(0, +n || 0); const k = Math.pow(2, LADDER[Math.min(n, 14) % 5] / 12 + Math.floor(Math.min(n, 14) / 5) * 0.5); tone('square', 440 * k, 880 * k, 0.1, 0.08); tone('square', 880 * k, 1320 * k, 0.12, 0.06, 0.08); noise(0.03, 0.05, 5000, 3, 'bandpass'); },
   deny() { tone('square', 200, 120, 0.15, 0.08); },
   ui() { tone('square', 800, 800, 0.03, 0.04); },
   collapse() { noise(1.4, 0.5, 600, 0.7, 'lowpass', 40); tone('sawtooth', 70, 25, 1.2, 0.2); },
