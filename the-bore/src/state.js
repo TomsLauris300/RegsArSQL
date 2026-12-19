@@ -98,6 +98,9 @@ export function loadState(hotData) {
   while (S.recipe.length < 3) S.recipe.push(null);
   // saves from before the Drill tip predate the magazine/reload/drill/rubber orders: move them to the same order, not 5 back (re-paid rewards)
   if (saved && saved.quest && saved.up && !('drill' in saved.up) && S.quest.i > 3) { const j = S.quest.i; S.quest.i = j >= 11 ? j + 5 : [0, 1, 2, 3, 4, 8, 10, 8, 13, 13, 14][j]; }
+  // orders 1-3 were reordered (reload moved first): a save sitting on order 2 or 3 without the Reload upgrade
+  // came from the old order, so send it back to the reload order instead of skipping it
+  if (saved && saved.quest && (S.quest.i === 2 || S.quest.i === 3) && !(S.up.rate > 0)) { S.quest.i = 1; S.quest.gen = null; }
   return S;
 }
 

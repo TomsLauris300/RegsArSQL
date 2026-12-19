@@ -397,7 +397,7 @@ function start(hotData) {
     $('bBoonRe').textContent = `Reroll${G.touch?'':' [X]'} (${S.boonRerolls} left)`; $('bBoonRe').disabled = S.boonRerolls <= 0;
   }
   function openBoon() {
-    boonOpen = true; renderBoon(); $('boon').classList.add('on'); G.paused = true; I.fire = false;
+    boonOpen = true; renderBoon(); $('boon').classList.add('on'); G.paused = true; I.fire = false; G.touchReset?.();
     try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
   }
   function closeBoon() { if (!boonOpen) return; boonOpen = false; $('boon').classList.remove('on'); G.paused = false; lock(); }
@@ -506,7 +506,7 @@ function start(hotData) {
   }
   function openCache() {
     if (!cacheCount(S) || cacheOpen || boonOpen || !G.started || G.paused || G.shopOpen) return;
-    cacheOpen = true; renderCacheIdle(true); $('cache').classList.add('on'); G.paused = true; I.fire = false;
+    cacheOpen = true; renderCacheIdle(true); $('cache').classList.add('on'); G.paused = true; I.fire = false; G.touchReset?.();
     try { document.exitPointerLock?.(); } catch (e) { /* ignore */ }
   }
   function closeCache() { if (!cacheOpen || cacheSpin) return; cacheOpen = false; $('cache').classList.remove('on'); G.paused = false; lock(); }

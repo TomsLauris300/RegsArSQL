@@ -145,6 +145,7 @@ export class Player {
     }
     if (((I.fire && !this.fireWas) || tapPull) && !G.menuOpen && this.ammo < 1 && this.pos.z < 0.5 && !this.jam) {
       const p = tapPull && I.pullP != null ? I.pullP : this.ammo % 1, pad = G.touch ? RELOAD_PAD : 0;   // a tap is judged where it landed, not where it lifted
+      this.lateOk = false;   // this dry spell's pull is spent: a second finger lifting right after can't claim the late grace too
       if (p < RELOAD_SWEET[0] - pad || p > RELOAD_SWEET[1] + pad) { this.jam = true; this.pstreak = 0; G.sfx.jam?.(); G.pop?.('JAMMED', 'bad'); this.recoil = 0.35; }   // a missed pull jams the active reload until this ball is in: no click-spamming the window
       else { this.ammo = Math.floor(this.ammo) + 1; this.perfect(); }
     }

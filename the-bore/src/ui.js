@@ -98,6 +98,7 @@ export class UI {
   callout(fn, gap = 750, kind = '', kgap = 0) {
     const now = performance.now(), K = this.coK || (this.coK = {});
     const at = Math.max(now, this.coAt || 0, K[kind] || 0);
+    if (kind === 'stamp' && at - now > 2500) return;   // layers clearing faster than the stamps play: skip, don't queue minutes of stale callouts
     this.coAt = at + gap; if (kind) K[kind] = at + kgap;
     if (at - now < 16) fn(); else setTimeout(fn, at - now);
   }
