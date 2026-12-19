@@ -154,7 +154,7 @@ export class UI {
     if (!S.trial && G.stalled(240) && sgN >= Math.max(3, Math.ceil(S.shards * 0.4))) return `Progress is slowing. A <span>Depth Reset</span> now pays <span>${fmt(sgN)} Core shards</span>: Workshop [Tab] > Deep Core`;
     const full = S.carryN >= G.m.carry ? `<span>SACK FULL</span>: ${inCamp ? 'unload at the <span>REFINERY [E]</span>' : 'ride the <span>cart [E]</span> back to camp'}<br>` : '';
     const hints = {
-      dig: S.stats.blocks + (S.stats.filler || 0) < 25 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Your magazine holds one ball: it reloads by itself') : null,
+      dig: S.stats.blocks + (S.stats.filler || 0) < 20 ? (inCamp ? 'Ride the <span>CART [E]</span> in front of THE BORE down to the wall' : 'Hold <span>left click</span> to fire. Your magazine holds one ball: it reloads by itself') : null,
       unloads: S.carryN > 0 ? (inCamp ? 'Unload at the <span>REFINERY [E]</span>: follow the beacon' : 'Ride the <span>cart [E]</span> back to camp to unload') : 'Walk over the glowing drops to <span>collect</span> them',
       sold: S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap >= 1 ? 'Sell refined goods at the <span>EXCHANGE [E]</span>: follow the beacon' : 'The refinery is working. Goods appear in the warehouse (top right)',
       ups: 'Open the <span>WORKSHOP [Tab]</span> and buy upgrades. Accuracy tightens your aim',
@@ -201,7 +201,7 @@ export class UI {
     const goods = S.ware.bar + S.ware.lens + S.ware.ingot + S.ware.scrap;
     const chainIn = S.recipe[1] === 'chain' || S.recipe[0] === 'chain';
     const H = {
-      dig: S.stats.blocks + (S.stats.filler || 0) < 25 ? (inCamp ? 'Ride the <span>CART</span> [E] to the wall' : T ? 'Aim at the wall: <span>auto-fire</span>' : '<span>Hold click</span> to fire') : null,
+      dig: S.stats.blocks + (S.stats.filler || 0) < 20 ? (inCamp ? 'Ride the <span>CART</span> [E] to the wall' : T ? 'Aim at the wall: <span>auto-fire</span>' : '<span>Hold click</span> to fire') : null,
       unloads: S.carryN > 0 ? (inCamp ? 'Unload at the <span>REFINERY</span> [E]' : 'Ride the <span>cart</span> back [E]') : 'Collect the glowing drops',
       sold: goods >= 1 ? 'Sell at the <span>EXCHANGE</span> [E]' : 'The refinery is working',
       ups: 'Buy upgrades: <span>WORKSHOP</span> [Tab]',
@@ -297,7 +297,7 @@ export class UI {
     if (pw.rapid > 0) act.push(`RAPID ${Math.ceil(pw.rapid)}s`); if (pw.vacuum > 0) act.push('VACUUM');
     if (pw.laser > 0) act.push(`LASER SIGHT ${Math.ceil(pw.laser)}s`); if (pw.gold > 0) act.push(`GOLD FEVER ${Math.ceil(pw.gold)}s`);
     this.show('power', act.length > 0); this.set('power', act.join(' · '));
-    const pr = (G.input.fire || (G.touch && G.aimBlock && G.S.settings.autofire)) && G.player.pos.z < 0 ? '' : G.player.prompt;  // don't cover the wall while shooting
+    const pr = (G.input.fire || (G.touch && G.aimBlock && G.S.settings.autofire)) && G.player.pos.z < 0 && G.S.carryN < G.m.carry ? '' : G.player.prompt;  // don't cover the wall while shooting (unless the sack is full: then the way home is the point)
     this.show('prompt', !!pr && !modal); if (pr) this.set('prompt', this.tt(pr), 'innerHTML');
     // target readout: what the crosshair is on (name, HP; a one-line explainer while the type is new)
     this.tgtT = (this.tgtT || 0) - 1;
@@ -309,15 +309,19 @@ export class UI {
         const h = G.balls.sweep(cam.position, dir.multiplyScalar(60), 1, 0.03, null), blk = h && h.blk;   // a hair of radius so the ray cannot slip between blocks
         G.fieldZ = fz;
         // auto-fire (touch) wants any live block under the crosshair, or at least a look down the tunnel at the wall
-        G.aimHit = !!(blk && !blk.dead) || (G.player.pos.z < -0.5 && dir.z < -0.55 * dir.length() && !!G.layers.front());
+        // ...but not a block of a deeper layer seen through a hole: the containment field stops every ball before it
+        const reach = !!(blk && !blk.dead && (!blk.layer || blk.layer.n <= S.layer));
+        G.aimHit = reach || (!blk && G.player.pos.z < -0.5 && dir.z < -0.55 * dir.length() && !!G.layers.front());
         G.aimKind = richKind(blk);   // touch aim assist slows the look over loot and Wardens
-        if (blk && !blk.dead && BLOCKS[blk.type] && (blk.type !== 'stone' || blk.hp < blk.max)) {   // plain stone needs no label until it is hurt
-          const def = BLOCKS[blk.type], nm = blk.boss ? wardenOf(blk.layer.n).name : def.name, pct = Math.max(0, Math.ceil(100 * blk.hp / blk.max));
+        if (reach && BLOCKS[blk.type] && (blk.type !== 'stone' || blk.hp < blk.max)) {   // plain stone needs no label until it is hurt
+          const def = BLOCKS[blk.type], nm = blk.boss ? wardenOf(blk.layer.n).name : def.name, pct = Math.max(0, Math.min(100, Math.ceil(100 * blk.hp / blk.max)));
           const fresh = (S.stats.kinds[blk.type] || 0) < 15 && blk.type !== 'stone';
           txt = `<b>${nm}</b> <i style="--p:${pct}%"></i> ${pct}%${fresh && BLOCK_INFO[blk.type] ? `<br><span>${BLOCK_INFO[blk.type]}</span>` : ''}`;
         }
       }
-      G.aimBlock = !!txt || !!G.aimHit; G.aimHit = false;
+      G.aimBlock = !!G.aimHit; G.aimHit = false;
+      // auto-fire holds while the crosshair sits on a hole: say why once, so a stalled launcher never looks broken
+      if (G.touch && S.settings.autofire && G.player.pos.z < -0.5 && !G.menuOpen && !G.aimBlock && G.layers.front()) { this.holeT = (this.holeT || 0) + 0.1; if (this.holeT > 2.5 && !this.holeHint) { this.holeHint = true; this.toast('Auto-fire only shoots at blocks: aim at what is left of the wall (shots into holes are lost)'); } } else this.holeT = 0;
       if (this.cache.tgt !== txt) { this.cache.tgt = txt; $('tgt').innerHTML = txt; $('tgt').style.display = txt ? '' : 'none'; }
     }
     // crosshair opens with the real spread cone
@@ -326,7 +330,8 @@ export class UI {
     const ch = G.player.charge || 0;
     const sz = (ch > 0 ? Math.round(56 - 40 * ch) : Math.max(14, 2 * px + 10)) + 'px';
     if (this.cache.cross !== sz) { this.cache.cross = sz; $('cross').style.width = $('cross').style.height = sz; }
-    const cst = (ch >= 1 ? 2 : ch > 0 ? 1 : 0) + (G.touch && S.settings.assist && G.aimKind && !ch ? 3 : 0); if (this.cache.crossC !== cst) { this.cache.crossC = cst; $('cross').className = ['', 'chg', 'chg full', 'hi'][cst]; }
+    const cst = (ch >= 1 ? 2 : ch > 0 ? 1 : 0) + (G.touch && S.settings.assist && G.aimKind && !ch ? 3 : 0); const idle = G.touch && S.settings.autofire && G.player.pos.z < -0.5 && !G.aimBlock && !ch && !G.input.fire;   // auto-fire is holding: a dim, dashed sight
+    if (this.cache.crossC !== cst + idle * 10) { this.cache.crossC = cst + idle * 10; $('cross').className = ['', 'chg', 'chg full', 'hi'][cst] + (idle ? ' idle' : ''); }
     // magazine readout under the crosshair: one pip per ball, the reloading pip fills up
     { const P = G.player, cap = G.m.magCap || 1, a = Math.max(0, Math.min(cap, P.ammo ?? cap)), hide = modal || inCamp;
       const pips = Math.min(cap, 12), full = Math.floor(a), part = a - full;
@@ -339,7 +344,7 @@ export class UI {
           if (full < 1) h += `<s class="rl"${P.jam ? ' style="opacity:.35"' : ''}><u style="left:${RELOAD_SWEET[0] * 100}%;width:${(RELOAD_SWEET[1] - RELOAD_SWEET[0]) * 100}%"></u><em style="left:${part * 100}%"></em></s>`;
           el.innerHTML = h; } }
       // teach the active reload once, the first few times the bar shows up at the wall
-      if (!hide && a < 1 && !S.stats.arTaught && (S.stats.shots || 0) >= 3) { S.stats.arTaught = 1; this.toast(G.touch ? 'Reloading: tap the screen (or FIRE) when the white mark on the ring hits gold. Hold FIRE and slide your thumb to aim' : 'Reloading: click again when the white mark on the ring hits gold'); }
+      if (!hide && a < 1 && !S.stats.arTaught && (S.stats.shots || 0) >= 3) { S.stats.arTaught = 1; this.toast(G.touch ? 'Reloading: when the white mark on the ring hits gold, tap anywhere with either thumb. Keep aiming with the other' : 'Reloading: click again when the white mark on the ring hits gold'); }
       this.reloadRing(P, a, part, full, hide); }
     this.set('relics', S.relics ? `RELICS ${S.relics} · ${Object.keys(S.relicN).length} kinds` : '');
     this.show('relicRow', S.relics > 0);
@@ -365,10 +370,14 @@ export class UI {
     }
     const oq = G.quest(), qp = questProgress(oq, S);
     this.set('qN', `ORDER ${S.quest.i + 1}`);
-    this.set('qS', `${oq.text.replace(/\s*\[[A-Z]\]/g, '').replace(/:.*$/, '')}${oq.need > 1 ? `<em>${fmt(qp)}/${fmt(oq.need)}</em>` : ''}`, 'innerHTML');
+    // "break through to layer N" one layer away: count the wall's way to collapse, not "1/2" (a layer number reads like progress)
+    const wallQ = (oq.v === 'layer' || oq.v === 'runLayer') && qp === oq.need - 1 && S.layer === qp && F && !F.boss && F.total > 0;
+    const wf = wallQ ? Math.max(0, Math.min(1, (F.total - F.alive) / (F.total * (1 - G.m.collapseAt)))) : 0;
+    const qn = wallQ ? `wall ${Math.floor(wf * 100)}%` : `${fmt(qp)}/${fmt(oq.need)}`;
+    this.set('qS', `${oq.text.replace(/\s*\[[A-Z]\]/g, '').replace(/:.*$/, '')}${oq.need > 1 ? `<em>${qn}</em>` : ''}`, 'innerHTML');
     this.set('qR', rewardText(oq.reward, G.questCredits(oq), fmt));
-    this.set('qT', oq.need > 1 ? `${oq.text} <span class="small">${fmt(qp)}/${fmt(oq.need)}</span>` : oq.text, 'innerHTML');
-    const qw = Math.floor(100 * qp / oq.need); if (this.cache.qW !== qw) { this.cache.qW = qw; $('qFill').style.width = qw + '%'; }
+    this.set('qT', oq.need > 1 ? `${oq.text} <span class="small">${qn}</span>` : oq.text, 'innerHTML');
+    const qw = wallQ ? Math.floor(100 * wf) : Math.floor(100 * qp / oq.need); if (this.cache.qW !== qw) { this.cache.qW = qw; $('qFill').style.width = qw + '%'; }
     const P = G.player;
     for (const [id, key, name, lvl, cd] of [['abF', 'F', 'BARRAGE', 5, P.cdF], ['abR', 'R', 'SHOCKWAVE', 15, P.cdR]]) {
       const on = S.level >= lvl; this.show(id, on); if (!on) continue;
@@ -417,6 +426,7 @@ export class UI {
     const inCamp = G.player.pos.z > 0.5, full = S.carryN >= G.m.carry, on = !G.menuOpen && (inCamp || full);
     if (this.cache.tagsOn !== on) { this.cache.tagsOn = on; $('tags').style.display = on ? '' : 'none'; }
     if (!on) return;
+    this.edgeArrow(inCamp ? G.world.beaconTarget : full ? G.frontCart.position : null, inCamp);
     const now = performance.now();
     if (now - (this.tagT || 0) > 400) {
       this.tagT = now;
@@ -431,7 +441,7 @@ export class UI {
         exchange: ['EXCHANGE', goods >= 1 ? `${fmt(goods)} goods to sell` : 'market · contracts'],
         lab: ['LAB', !G.isUnlocked('lab') ? 'locked · opens soon' : r ? `${r.name} ${Math.floor(100 * S.research.prog / r.time)}%` : 'research · companions'],
         campCart: ['CART', `ride to layer ${S.layer}`],
-        frontCart: ['CART', 'ride back to camp [E]'],
+        frontCart: ['CART', G.touch ? 'ride back to camp [USE]' : 'ride back to camp [E]'],
         supply: ['SUPPLY DROP', 'walk up and open it'],
       };
     }
@@ -452,6 +462,33 @@ export class UI {
       el.style.left = Math.max(70, Math.min(w - 70, (v.x + 1) / 2 * w)).toFixed(0) + 'px'; el.style.top = Math.max(48, Math.min(h - 40, (1 - v.y) / 2 * h)).toFixed(0) + 'px';
       el.style.opacity = Math.max(0.6, Math.min(1, 1.5 - dist / 24)).toFixed(2);
     }
+  }
+  // When the place the player needs next (the beaconed station, or the cart with a full sack) is off
+  // screen, an arrow on the screen edge points the way to turn, with its name.
+  edgeArrow(p, inCamp) {
+    const G = this.G, st = G.world.stations;
+    let el = this.edgeEl; if (!el) { el = this.edgeEl = document.createElement('div'); el.id = 'edgeArrow'; $('tags').appendChild(el); }
+    let side = '';
+    if (p && !G.shopOpen) {
+      const q = this.tagV.set(p.x, p.y + 1.2, p.z).project(G.camera);
+      if (!(q.z < 1 && Math.abs(q.x) < 0.8 && Math.abs(q.y) < 1)) {
+        const v = this.tagV.set(p.x, p.y + 1.2, p.z).applyMatrix4(G.camera.matrixWorldInverse);
+        side = v.x > 0 ? 'r' : 'l';   // turn the short way round
+      }
+    }
+    if (!side) { if (el.className) el.className = ''; return; }
+    const name = !inCamp ? 'CART' : p === st.refinery ? 'REFINERY' : p === st.exchange ? 'EXCHANGE' : p === st.workshop ? 'WORKSHOP' : p === st.lab ? 'LAB' : 'CART';
+    const html = side === 'l' ? `<b>◀</b>${name}` : `${name}<b>▶</b>`;
+    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+    if (el.className !== 'on ' + side) el.className = 'on ' + side;
+  }
+  // how many Workshop upgrades the player can buy right now, in tabs they can see (the SHOP button badge)
+  affordN() {
+    const G = this.G, S = G.S, now = performance.now();
+    if (now - (this.affT || 0) < 500) return this.affV || 0; this.affT = now;
+    const open = u => u.cat === 'Launcher' || isUnlocked(S, u.cat);
+    this.affV = UPGRADES.filter(u => open(u) && (!u.req || u.req(S)) && upgradeOpen(S, u.id) && S.up[u.id] < this.maxFor(u) && this.canPay([upgradeCost(u, S.up[u.id], G.m.discount)])).length;
+    return this.affV;
   }
   canPay(c) { const S = this.G.S; return S.credits >= c[0] && S.ware.bar >= (c[1] || 0) && S.ware.lens >= (c[2] || 0); }
   pay(c) { const S = this.G.S; S.credits -= c[0]; S.ware.bar -= c[1] || 0; S.ware.lens -= c[2] || 0; }
@@ -554,13 +591,15 @@ export class UI {
     }
     if (this.tab === 'Automation') pre += chipsHtml(this.G, this);
     const inTab = UPGRADES.filter(u => u.cat === this.tab && (!u.req || u.req(S))), hidden = inTab.filter(u => !upgradeOpen(S, u.id)).length;
+    // the card the current Foreman order asks for wears the order's colour, so a new player buys the right thing
+    const q = this.G.quest(), goal = { reload: 'rate', magazine: 'balls', drill: 'drill', rubber: 'rubber' }[q.v], goalOn = goal && (S.up[goal] || 0) < q.need;
     return pre + '<div class="grid">' + inTab.filter(u => upgradeOpen(S, u.id)).sort((a, b) => (S.up[a.id] >= this.maxFor(a)) - (S.up[b.id] >= this.maxFor(b))).map(u => {
       const l = S.up[u.id];
       const max = l >= this.maxFor(u); const c = [upgradeCost(u, l, disc)];
       const can = !max && this.canPay(c), mx = this.maxFor(u), pct = Math.round(100 * l / mx);
       const btn = max ? '<span class="small">MAX LEVEL</span>' : `<button class="buy" data-act="up" data-id="${u.id}" ${can ? '' : 'disabled'}>${this.costHtml(c)}</button><button class="mx" data-act="upmax" data-id="${u.id}" ${can ? '' : 'disabled'} title="Buy as many levels as you can afford">MAX</button>`;
       const now = this.tt(u.desc(l)), nxt = max ? '' : this.tt(u.desc(l + 1));
-      return `<div class="up uc tcard ${can ? 'can' : ''} ${max ? 'maxd' : ''}" data-k="u:${u.id}"><div class="t"><span>${u.name}</span><span class="lv">${l}/${mx}</span></div><div class="pip"><i style="width:${pct}%"></i></div><div class="d">${now}${nxt ? `<span class="nx">next: ${nxt}</span>` : ''}${u.id === 'dmg' && S.deepest >= 5 ? `<span class="nx">real hit with every bonus: <b>${fmt(this.G.m.dmg)}</b></span>` : ''}</div><div class="c">${btn}</div></div>`;
+      return `<div class="up uc tcard ${can ? 'can' : ''} ${max ? 'maxd' : ''}${goalOn && u.id === goal ? ' goal' : ''}" data-k="u:${u.id}"><div class="t"><span>${u.name}${goalOn && u.id === goal ? '<em class="ord">ORDER</em>' : ''}</span><span class="lv">${l}/${mx}</span></div><div class="pip"><i style="width:${pct}%"></i></div><div class="d">${now}${nxt ? `<span class="nx">next: ${nxt}</span>` : ''}${u.id === 'dmg' && S.deepest >= 5 ? `<span class="nx">real hit with every bonus: <b>${fmt(this.G.m.dmg)}</b></span>` : ''}</div><div class="c">${btn}</div></div>`;
     }).join('') + (hidden ? `<div class="up uc lockd"><div class="t"><span>${hidden} more</span><span class="lv">locked</span></div><div class="d">New upgrades arrive as you dig deeper.</div></div>` : '') + '</div>';
   }
 
@@ -839,7 +878,7 @@ export class UI {
     if (a === 'ascend') { if (!this.confirmAsc) { this.confirmAsc = true; this.wantConfirm = true; G.sfx.ui(); } else { this.confirmAsc = false; G.ascend(); return; } }
     if (a === 'reset') { if (!this.confirmReset) { this.confirmReset = true; this.wantConfirm = true; G.sfx.ui(); } else { this.confirmReset = false; G.depthReset(); return; } }
     if (a === 'reserve') { S.keepReserve = S.keepReserve === false; }
-    if (a === 'sell' || a === 'sellall') { const keep = a === 'sellall' && S.keepReserve !== false ? { bar: 20, lens: 10 } : {}; const held = {}; for (const k in keep) { held[k] = Math.min(S.ware[k], keep[k]); S.ware[k] -= held[k]; } const got = sell(G, a === 'sell' ? id : null); for (const k in held) S.ware[k] += held[k]; if (got > 0) { G.sfx.cash(); if (G.juice) G.juice.sell(got, $('shop').querySelector(`button[data-act="${a}"]${a === 'sell' ? `[data-id="${id}"]` : ''}`)); else this.toast(`Sold for ${fmt(got)} cr`); if (S.tutorial === 3) S.tutorial = 4; } else G.sfx.deny(); }
+    if (a === 'sell' || a === 'sellall') { const keep = a === 'sellall' && S.keepReserve !== false ? { bar: 20, lens: 10 } : {}; const held = {}; for (const k in keep) { held[k] = Math.min(S.ware[k], keep[k]); S.ware[k] -= held[k]; } const got = sell(G, a === 'sell' ? id : null); for (const k in held) S.ware[k] += held[k]; if (got > 0) { const now = performance.now(), sn = this.sellN = now - (this.sellT || 0) < 2500 ? (this.sellN || 0) + 1 : 0; this.sellT = now; G.sfx.cash(sn); if (G.juice) G.juice.sell(got, $('shop').querySelector(`button[data-act="${a}"]${a === 'sell' ? `[data-id="${id}"]` : ''}`), sn); else this.toast(`Sold for ${fmt(got)} cr`); if (S.tutorial === 3) S.tutorial = 4; } else G.sfx.deny(); }
     if (a === 'claim') G.claimContract(+id);
     if (a === 'tal') {
       const t = TALENTS.find(x => x.id === id); const r = S.talents[id] || 0;

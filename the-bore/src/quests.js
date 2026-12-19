@@ -49,10 +49,10 @@ const V = {
 // reward: cr (or `secs` of current income, whichever is more), lens, bar, shards, relic (min rarity), xp levels
 const Q = (v, need, text, reward, kind = 'abs') => ({ v, need, text, reward, kind });
 export const QUESTS = [
-  Q('dig', 25, 'Break 25 blocks', { cr: 20 }),
+  Q('dig', 20, 'Break 20 blocks', { cr: 20 }),
+  Q('reload', 1, 'Upgrade Reload speed (Workshop > Launcher)', { cr: 25 }),   // the first upgrade lands inside the first minute, bought right at the wall
   Q('unloads', 1, 'Unload your sack at the Refinery', { cr: 20 }),
   Q('sold', 1, 'Sell goods at the Exchange', { cr: 30 }),
-  Q('reload', 1, 'Upgrade Reload speed (Workshop > Launcher)', { cr: 25 }),
   Q('magazine', 1, 'Upgrade the Magazine: two balls per burst', { cr: 30 }),
   Q('layer', 2, 'Break through to layer 2', { cr: 40 }),
   Q('drill', 1, 'Fit a Drill tip: balls chew through soft dirt', { cr: 40 }),

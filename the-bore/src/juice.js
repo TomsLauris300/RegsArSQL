@@ -85,18 +85,19 @@ export class Juice {
       const c = Math.min(4, 1 + Math.floor(Math.log2(C[r] + 1)));
       for (let i = 0; i < c; i++, d += 0.06) flyIcon(REFINED[r], at, ware, { delay: d, burst: true, size: G.touch ? 24 : 30, pop: 1.9, dur: 0.6, onLand: () => G.sfx.coin?.(i) });
     }
-    const tot = Object.values(C).reduce((a, b) => a + (b || 0), 0), y0 = Math.max(60, at.y - 120);
-    popText(`+${tot} INTO THE FURNACE`, { x: at.x, y: y0 }, 'gold', 1500, { rise: 14 });
+    // the tally stands to the left of the furnace mouth: the goods burst up and right to the STOCK readout, so they never cross it
+    const tot = Object.values(C).reduce((a, b) => a + (b || 0), 0), y0 = Math.max(60, at.y - 120), tx = Math.max(130, Math.min(innerWidth - 130, at.x - 170));
+    popText(`+${tot} INTO THE FURNACE`, { x: tx, y: y0 }, 'gold', 1500, { rise: 14 });
     // the delivery tally: one line per kind, ticking in one after another
     const kinds = Object.keys(C).filter(r => C[r] > 0).sort((a, b) => C[b] - C[a]).slice(0, 4);
-    kinds.forEach((r, i) => this.later(0.16 + i * 0.15, () => { popText(`${TALLY[r] || r.toUpperCase()}  x${C[r]}`, { x: at.x, y: y0 + 34 + i * 28 }, 'tally', 1350 - i * 120, { rise: 8 }); G.sfx.tick?.(8 + i * 4); }));
+    kinds.forEach((r, i) => this.later(0.16 + i * 0.15, () => { popText(`${TALLY[r] || r.toUpperCase()}  x${C[r]}`, { x: tx, y: y0 + 34 + i * 28 }, 'tally', 1350 - i * 120, { rise: 8 }); G.sfx.tick?.(8 + i * 4); }));
     // a personal best for one trip
     const best = S.stats.bestHaul || 0;
-    if (tot > best) { S.stats.bestHaul = tot; if (best >= 10) this.later(0.2 + kinds.length * 0.15, () => { popText('BIGGEST HAUL!', { x: at.x, y: y0 - 34 }, 'gold stamp', 1300, { slam: true }); G.sfx.levelup?.(); G.buzz?.([15, 30, 15]); }); }
+    if (tot > best) { S.stats.bestHaul = tot; if (best >= 10) this.later(0.2 + kinds.length * 0.15, () => { popText('BIGGEST HAUL!', { x: tx, y: y0 - 34 }, 'gold stamp', 1300, { slam: true }); G.sfx.levelup?.(); G.buzz?.([15, 30, 15]); }); }
   }
 
   // ------------------------------------------------------------ selling: coins burst to the credits
-  sell(got, srcEl) {
+  sell(got, srcEl, streak = 0) {
     if (this.off || !(got > 0)) return;
     const G = this.G, S = G.S;
     const shopOn = $('shop')?.classList.contains('on');
@@ -104,9 +105,11 @@ export class Juice {
     const src = srcEl && srcEl.getBoundingClientRect ? srcEl : null;
     const r = src ? src.getBoundingClientRect() : null;
     const at = r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight * 0.6 };
-    const n = Math.max(4, Math.min(G.touch ? 9 : 14, 3 + Math.round(Math.log2(got + 1))));
-    for (let i = 0; i < n; i++) flyIcon('cr', at, target, { delay: i * 0.035, burst: true, size: G.touch ? 22 : 26, pop: 1.8, dur: 0.5 + Math.random() * 0.15, onLand: () => G.sfx.coin?.(i) });
-    popText(`+${fmtBig(got)} cr`, { x: at.x, y: at.y - 24 }, 'gold', 1100);
+    // back-to-back sales build a streak: more coins, a climbing chime (audio.js) and a counted callout
+    const n = Math.max(4, Math.min((G.touch ? 9 : 14) + 2 * Math.min(streak, 3), 3 + Math.round(Math.log2(got + 1)) + streak));
+    for (let i = 0; i < n; i++) flyIcon('cr', at, target, { delay: i * 0.035, burst: true, size: G.touch ? 22 : 26, pop: 1.8, dur: 0.5 + Math.random() * 0.15, onLand: () => G.sfx.coin?.(i + streak) });
+    popText(streak ? `+${fmtBig(got)} cr  x${streak + 1}` : `+${fmtBig(got)} cr`, { x: at.x, y: Math.max(40, at.y - 24) }, streak >= 2 ? 'gold combo' : 'gold', 1100);
+    if (streak >= 2) { requestAnimationFrame(() => bump($('wallet'), 1.15)); G.buzz?.(10 + 4 * Math.min(streak, 5)); }
     const old = S.credits - got, hold = 480;
     if ($('cr')) countHint($('cr'), { hold, dur: 700 });
     // the shop wallet is re-rendered as HTML: count its credits up once it is back on the page

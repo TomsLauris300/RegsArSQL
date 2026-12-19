@@ -73,8 +73,9 @@ export function flyIcon(name, from, to, o = {}) {
 export function popText(text, at, cls = '', ms = 900, o) {
   if (!init()) return;
   const p = centerOf(at); if (!p) return;
-  let e = texts.find(t => t.life <= 0); if (!e) e = texts.reduce((m, t) => (t.t > m.t ? t : m));
-  e.d.textContent = text; e.d.className = 'jt ' + cls; e.x = p.x; e.y = p.y; e.t = 0; e.dur = ms / 1000; e.life = 1; e.d.style.display = 'block'; e.slam = !!(o && o.slam) && !reduce; e.rise = o && o.rise != null ? o.rise : 36;
+  // o.key: a newer callout of the same kind replaces the live one instead of stacking on it
+  let e = (o && o.key && texts.find(t => t.life > 0 && t.key === o.key)) || texts.find(t => t.life <= 0); if (!e) e = texts.reduce((m, t) => (t.t > m.t ? t : m));
+  e.key = o && o.key; e.d.textContent = text; e.d.className = 'jt ' + cls; e.x = p.x; e.y = p.y; e.t = 0; e.dur = ms / 1000; e.life = 1; e.d.style.display = 'block'; e.slam = !!(o && o.slam) && !reduce; e.rise = o && o.rise != null ? o.rise : 36;
   kick();
 }
 

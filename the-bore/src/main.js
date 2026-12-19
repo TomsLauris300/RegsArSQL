@@ -162,6 +162,8 @@ function start(hotData) {
     }
     if (!done.length) return;
     G.ui.toast(done.length === 1 ? `ORDER DONE: ${done[0]}` : `${done.length} ORDERS DONE: ${done.map(t => t.split('.')[0]).join(' · ')}`); sfx.levelup(); G.fx.screenFlash = 0.2;
+    // toasts sit under the shop: an order finished from inside one (a purchase, a sale) gets a stamp on top so it is seen
+    if (G.shopOpen && !G.manual && !G.noRender) popText(done.length === 1 ? 'ORDER DONE' : `${done.length} ORDERS DONE`, { x: innerWidth / 2, y: innerHeight - (G.touch ? 34 : 60) }, 'gold stamp', 1500, { slam: true });
   };
   G.checkTrial = () => {
     const T = S.trial; if (!T) return; const t = trialById(T.id); if (!t) { S.trial = null; return; }   // a trial this build doesn't know
@@ -218,7 +220,7 @@ function start(hotData) {
       sfx.tick?.(Math.min(24, G.comboN / 5)); G.buzz(12);
     }
   };
-  G.pop = (t, cls = 'gold') => { if (!G.manual && !G.noRender) popText(t, { x: innerWidth / 2, y: innerHeight * 0.62 }, cls, 800); };
+  G.pop = (t, cls = 'gold') => { if (!G.manual && !G.noRender) popText(t, { x: innerWidth / 2, y: G.touch ? innerHeight / 2 - 92 : innerHeight * 0.62 }, cls, 800, { key: 'gun', rise: G.touch ? 14 : 36 }); };   // phones: above the ring, clear of the block label and the prompt
   G.contractEvent = (kind, val) => {
     const c = contractEvent(S, kind, val);
     if (c) { G.ui.toast(`CONTRACT DONE: ${c.text}. Claim at the Exchange`); sfx.power(); }
@@ -675,9 +677,13 @@ function start(hotData) {
   const front = new THREE.Vector3();
   const stations = [
     { pos: G.world.stations.workshop, label: () => 'Workshop: upgrades, Ball Lab', use: () => openShop('workshop') },
-    { pos: G.world.stations.refinery, label: () => S.carryN > 0 ? `Unload ${S.carryN} items into the refinery` : 'Refinery (your sack is empty)', use: unload },
+    { pos: G.world.stations.refinery, r: 3.4, label: () => S.carryN > 0 ? `Unload ${S.carryN} items into the refinery` : 'Refinery (your sack is empty)', use: unload },
     { pos: G.world.stations.exchange, label: () => 'Exchange: market and contracts', use: () => openShop('exchange') },
-    { pos: G.world.stations.campCart, label: () => `Ride the cart to the front (layer ${S.layer})`, use: () => ride(true) },
+    { pos: G.world.stations.campCart, label: () => S.carryN >= G.m.carry ? 'Sack full: unload at the REFINERY first' : `Ride the cart to the front (layer ${S.layer})`, use: () => {
+      // a full sack can't take any more loot: the first press on the cart says so (a double tap on arrival won't bounce you back)
+      if (S.carryN >= G.m.carry && !G.manual && !G.noRender && performance.now() - (G.cartWarn || 0) > 3000) { G.cartWarn = performance.now(); G.ui.toast('Your sack is full: unload it at the REFINERY first (use the cart again to ride anyway)'); sfx.deny(); return; }
+      ride(true);
+    } },
     { pos: front, label: () => `Ride the cart back to camp${S.carryN ? ` (${S.carryN} items)` : ''}`, use: () => ride(false) },
     { pos: G.world.stations.lab, locked: () => !isUnlocked(S, 'lab'), lockText: 'Research Lab: opens after the next Foreman orders (or layer 5)', label: () => S.research.cur ? `Research Lab: ${RESEARCH.find(r => r.id === S.research.cur).name} ${Math.floor(100 * S.research.prog / RESEARCH.find(r => r.id === S.research.cur).time)}%` : 'Research Lab: tech tree and companions', use: () => openShop('lab') },
   ];

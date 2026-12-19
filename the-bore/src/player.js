@@ -138,17 +138,15 @@ export class Player {
     // active reload: a fresh trigger pull while the magazine is empty, timed inside the sweet spot, snaps the ball in hot
     if (this.ammo >= 1) this.jam = false;
     const tapPull = (I.pull | 0) !== (this.pullSeen | 0); this.pullSeen = I.pull | 0;   // touch: a quick tap on the look side also pulls
+    this.seatAgo = (this.seatAgo ?? 9) + dt;
+    // a thumb tap is judged where it landed but only arrives when it lifts: if the ball seated in between, still pay the perfect
+    if (tapPull && this.ammo >= 1 && this.seatAgo < 0.3 && this.lateOk && I.pullP != null && I.pullP >= RELOAD_SWEET[0] - RELOAD_PAD && I.pullP <= RELOAD_SWEET[1] + RELOAD_PAD && this.pos.z < 0.5 && !G.menuOpen) {
+      this.lateOk = false; this.pstreak = this.pstreakWas || 0; this.perfect();
+    }
     if (((I.fire && !this.fireWas) || tapPull) && !G.menuOpen && this.ammo < 1 && this.pos.z < 0.5 && !this.jam) {
       const p = tapPull && I.pullP != null ? I.pullP : this.ammo % 1, pad = G.touch ? RELOAD_PAD : 0;   // a tap is judged where it landed, not where it lifted
       if (p < RELOAD_SWEET[0] - pad || p > RELOAD_SWEET[1] + pad) { this.jam = true; this.pstreak = 0; G.sfx.jam?.(); G.pop?.('JAMMED', 'bad'); this.recoil = 0.35; }   // a missed pull jams the active reload until this ball is in: no click-spamming the window
-      else {
-        this.ammo = Math.floor(this.ammo) + 1; this.hot = 1; this.perfects = (this.perfects || 0) + 1; G.S.stats.perfectReloads = (G.S.stats.perfectReloads || 0) + 1;
-        // perfect reloads in a row build a streak: the chime climbs and the callout counts it
-        this.pstreak = (this.pstreak || 0) + 1;
-        G.sfx.perfect?.(this.pstreak - 1); G.pop?.(this.pstreak > 1 ? `PERFECT x${this.pstreak}` : 'PERFECT RELOAD', this.pstreak > 2 ? 'gold combo' : 'gold'); G.buzz?.(15);
-        this.recoil = 0.6; G.fovKick?.(1.2);
-        if (!G.noRender) this.orb.material.color.setHex(0xffd060);   // the hot ball glows gold on the launcher until it's fired
-      }
+      else { this.ammo = Math.floor(this.ammo) + 1; this.perfect(); }
     }
     this.fireWas = !!I.fire;
     if ((I.fire || auto) && !G.menuOpen && this.cool <= 0 && !(this.charge > 0)) this.fire();
@@ -187,8 +185,16 @@ export class Player {
 
   // a ball seats into an empty magazine by itself: a click-clack so a one-ball launcher has a rhythm
   // (skipped once reloads get so quick it would chatter). It also means the active reload was missed.
+  perfect() {
+    const G = this.G; this.hot = 1; this.perfects = (this.perfects || 0) + 1; G.S.stats.perfectReloads = (G.S.stats.perfectReloads || 0) + 1;
+    // perfect reloads in a row build a streak: the chime climbs and the callout counts it
+    this.pstreak = (this.pstreak || 0) + 1;
+    G.sfx.perfect?.(this.pstreak - 1); G.pop?.(this.pstreak > 1 ? `PERFECT x${this.pstreak}` : 'PERFECT RELOAD', this.pstreak > 2 ? 'gold combo' : 'gold'); G.buzz?.(15);
+    this.recoil = 0.6; G.fovKick?.(1.2);
+    if (!G.noRender) this.orb.material.color.setHex(0xffd060);   // the hot ball glows gold on the launcher until it's fired
+  }
   seated() {
-    const G = this.G; this.pstreak = 0;
+    const G = this.G; this.pstreakWas = this.pstreak; this.pstreak = 0; this.seatAgo = 0; this.lateOk = !this.jam;
     if (G.noRender || this.pos.z > 0.5 || this.reloadTime() < 0.3) return;
     G.sfx.load?.(); this.recoil = Math.max(this.recoil, 0.2);
   }
@@ -296,7 +302,7 @@ export class Player {
       const dx = s.pos.x - this.pos.x, dz = s.pos.z - this.pos.z, d = Math.hypot(dx, dz), r = s.r || 2.6;
       if (d >= r) continue;
       const dot = d < 0.6 ? 1 : (dx * fx + dz * fz) / d;
-      const sc = dot - 0.25 * d / r;
+      const sc = dot - 0.25 * d / r - (s.locked?.() ? 0.6 : 0);   // a locked station never steals the prompt from an open one
       if (sc > bs) { bs = sc; best = s; }
     }
     this.target = best; this.prompt = best ? `<b>[E]</b> ${best.label()}` : '';
