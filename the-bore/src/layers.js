@@ -193,6 +193,45 @@ export class Layers {
     this.G.world.ensureSegments(S.layer + TUN.ahead);
   }
   reset() { for (const L of this.map.values()) L.dispose(); this.map.clear(); this.pending.length = 0; }
+  // Save the dug state of the loaded walls (front and the ones behind it) compactly: per layer a base64
+  // bitset of emptied cells, damaged blocks as [cell, hp%] and the Warden's hp% and phase. 'sd' ties it to
+  // this run's wall seed, so a stale entry is ignored after any reset.
+  seedKey() { const S = this.G.S; return S.resets + '.' + (S.asc?.n || 0); }
+  snapshot() {
+    const out = [], sd = this.seedKey();
+    for (const [n, L] of this.map) {
+      if (n < this.G.S.layer || L.collapsed) continue;
+      const bits = new Uint8Array(Math.ceil(L.cells.length / 8)), h = []; let any = false;
+      for (let i = 0; i < L.cells.length; i++) {
+        const b = L.cells[i];
+        if (!b || b.dead) { bits[i >> 3] |= 1 << (i & 7); any = true; }
+        else if (!b.boss && b.hp < b.max) { const p = Math.max(1, Math.min(99, Math.round(b.hp / b.max * 100))); if (p < 99) { h.push(i, p); any = true; } }
+      }
+      const e = { n, sd, g: btoa(String.fromCharCode(...bits)) };
+      if (h.length) e.h = h;
+      if (L.boss && !L.boss.dead && (L.boss.hp < L.boss.max || L.boss.phase)) { e.w = [Math.round(L.boss.hp / L.boss.max * 1000), L.boss.phase]; any = true; }
+      if (any) out.push(e);
+    }
+    return out.length ? out : null;
+  }
+  restore(list) {
+    if (!Array.isArray(list)) return 0;
+    const sd = this.seedKey(); let gone = 0;
+    for (const e of list) {
+      const L = e && this.map.get(e.n);
+      if (!L || e.sd !== sd || L.collapsed || typeof e.g !== 'string') continue;
+      let bits; try { bits = atob(e.g); } catch (err) { continue; }
+      const kill = [];
+      for (let i = 0; i < L.cells.length; i++) if ((bits.charCodeAt(i >> 3) >> (i & 7)) & 1) { const b = L.cells[i]; if (b && !b.dead && !b.boss && !kill.includes(b)) kill.push(b); }
+      for (const b of kill) { b.dead = true; L.remove(b); this.render.hide(b); gone++; }
+      const h = Array.isArray(e.h) ? e.h : [];
+      for (let j = 0; j + 1 < h.length; j += 2) { const b = L.cells[h[j]]; if (b && !b.dead && !b.boss) { b.hp = b.max * Math.max(0.01, Math.min(1, h[j + 1] / 100)); L.tint(b); } }
+      const B = L.boss;
+      if (B && !B.dead && Array.isArray(e.w)) { B.hp = B.max * Math.max(0.001, Math.min(1, (+e.w[0] || 1000) / 1000)); B.phase = Math.max(0, Math.min(2, e.w[1] | 0)); L.tint(B); }
+    }
+    if (gone) for (const L of this.map.values()) for (const b of L.blocks) this.refreshExp(b);
+    return gone;
+  }
   front() { return this.map.get(this.G.S.layer); }
   boss() { const F = this.front(); return F && F.boss && !F.boss.dead ? F.boss : null; }
   near(z, pad) { const out = []; for (const L of this.map.values()) if (z < L.z + 0.5 + pad && z > L.z - D + 0.5 - pad) out.push(L); return out; }

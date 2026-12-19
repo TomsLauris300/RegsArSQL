@@ -88,6 +88,7 @@ body.touch #settings label.tc{order:-1}#settings input[type=range]{accent-color:
 .tag.hot{color:#fff2b8}.tag.hot::after{content:'';display:block;margin:2px auto 0;width:0;height:0;border:5px solid transparent;border-top-color:#ffd25a}
 #bstack{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:min(620px,56vw);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 #toasts{display:grid;gap:6px;justify-items:center;width:100%;pointer-events:none}#toasts:empty{display:none}
+#toastsTop{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:110;display:grid;gap:6px;justify-items:center;width:min(620px,80vw);pointer-events:none}#toastsTop:empty{display:none}#toastsTop .toast{box-shadow:0 0 0 3px #000,0 0 18px rgba(0,0,0,.8)}
 .toast{padding:4px 14px;color:var(--acc);font-size:22px;line-height:1.1;text-align:center;animation:tin .25s;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
 #goal{padding:6px 12px;font-size:18px;width:100%}

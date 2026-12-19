@@ -162,8 +162,8 @@ function start(hotData) {
     }
     if (!done.length) return;
     G.ui.toast(done.length === 1 ? `ORDER DONE: ${done[0]}` : `${done.length} ORDERS DONE: ${done.map(t => t.split('.')[0]).join(' · ')}`); sfx.levelup(); G.fx.screenFlash = 0.2;
-    // toasts sit under the shop: an order finished from inside one (a purchase, a sale) gets a stamp on top so it is seen
-    if (G.shopOpen && !G.manual && !G.noRender) popText(done.length === 1 ? 'ORDER DONE' : `${done.length} ORDERS DONE`, { x: innerWidth / 2, y: innerHeight - (G.touch ? 34 : 60) }, 'gold stamp', 1500, { slam: true });
+    // an order finished from inside the shop (a purchase, a sale) also gets a stamp, just above the toast box that sits over the shop
+    if (G.shopOpen && !G.manual && !G.noRender) popText(done.length === 1 ? 'ORDER DONE' : `${done.length} ORDERS DONE`, { x: innerWidth / 2, y: innerHeight - (G.touch ? 92 : 112) }, 'gold stamp', 1500, { slam: true });
   };
   G.checkTrial = () => {
     const T = S.trial; if (!T) return; const t = trialById(T.id); if (!t) { S.trial = null; return; }   // a trial this build doesn't know
@@ -195,7 +195,7 @@ function start(hotData) {
   const newDay = rollDaily(S); G.m = computeMods(S);
   G.frontCart = G.world.makeCart(0, layerZ(S.layer) + 7.5);
 
-  G.save = () => { if (G.loadingSave || G.cacheSpinning) return; /* mid-spin: keep the last save */ const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; saveState(S); };
+  G.save = () => { if (G.loadingSave || G.cacheSpinning) return; /* mid-spin: keep the last save */ const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; S.wall = G.layers.snapshot(); saveState(S); };
   // hit-stop and slow motion are motion effects: off with screen shake at 0 or the OS "reduce motion" setting
   const rmq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   const stillMode = () => (S.settings.shake ?? 1) <= 0 || !!(rmq && rmq.matches);
@@ -912,12 +912,12 @@ function start(hotData) {
 
   // ---------------------------------------------------------------- boot world
   ensureContracts(S);
-  G.layers.ensure(); G.auto.sync(); G.comps.sync();
+  G.layers.ensure(); try { G.layers.restore(S.wall); } catch (e) { console.error(e); } G.auto.sync(); G.comps.sync();
   G.player.restore(S.pos);
   resize();
 
   // hot reload: keep state across republishes
-  window.claude?.hot?.snapshot?.(() => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; return JSON.parse(JSON.stringify(S)); });
+  window.claude?.hot?.snapshot?.(() => { const p = G.player.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: G.player.yaw }; S.wall = G.layers.snapshot(); return JSON.parse(JSON.stringify(S)); });
   addEventListener('visibilitychange', () => {
     // Phones: going to the home screen or taking a call pauses the run and silences audio
     if (document.hidden) { G.touchReset?.(); I.alt = false; for (const k in I.k) I.k[k] = false; G.hiddenAt = Date.now(); G.save(); suspendAudio(true); if (G.touch && G.started && !G.paused && !G.menuOpen) pause(true); }

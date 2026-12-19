@@ -92,10 +92,24 @@ export class UI {
   set(id, v, prop = 'textContent') { if (this.cache[id + prop] === v) return; this.cache[id + prop] = v; $(id)[prop] = v; }
   show(id, on) { const k = id + 'disp'; if (this.cache[k] === on) return; this.cache[k] = on; $(id).style.display = on ? '' : 'none'; }
 
+  // Big callouts (the LAYER CLEARED stamp, reveal cards, banners) take turns: each starts ~0.75 s after the
+  // one before so a layer collapse does not drop them all at once. Gameplay never waits on this.
+  // kgap keeps two of the same kind (two banners share one element) far enough apart to both be read.
+  callout(fn, gap = 750, kind = '', kgap = 0) {
+    const now = performance.now(), K = this.coK || (this.coK = {});
+    const at = Math.max(now, this.coAt || 0, K[kind] || 0);
+    this.coAt = at + gap; if (kind) K[kind] = at + kgap;
+    if (at - now < 16) fn(); else setTimeout(fn, at - now);
+  }
   banner(title, sub, color) {
     if (this.G.manual) return;
+    this.callout(() => this.bannerNow(title, sub, color), 800, 'ban', 2000);
+  }
+  bannerNow(title, sub, color) {
     const el = $('banner'); $('banT').textContent = title; $('banS').textContent = sub; $('banT').style.color = color || '';
     $('banS').textContent = this.G.touch ? this.terse(this.tt(sub || '')) : this.tt(sub);
+    // a reveal card is still up: slide the banner just under it instead of printing over it
+    const rv = $('reveal'); el.style.top = rv.classList.contains('on') && rv.offsetHeight ? (rv.offsetTop + rv.offsetHeight + 6) + 'px' : '';
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   }
   // Toasts queue up and show one or two at a time; repeats merge into a counter instead of stacking.
@@ -108,18 +122,26 @@ export class UI {
   }
   toast(text) {
     if (this.G.manual && this.G.noRender) return;
-    const t = this.terse(this.tt(text)), box = $('toasts');
-    for (const d of box.children) if (d._t === t) { d._n = (d._n || 1) + 1; d.innerHTML = ''; d.textContent = t; const b = document.createElement('b'); b.textContent = 'x' + d._n; d.appendChild(b); d.classList.add('x'); clearTimeout(d._k); d._k = setTimeout(() => this.toastDone(d), 2200); return; }
+    const t = this.terse(this.tt(text));
+    for (const d of this.toastEls()) if (d._t === t) { d._n = (d._n || 1) + 1; d.innerHTML = ''; d.textContent = t; const b = document.createElement('b'); b.textContent = 'x' + d._n; d.appendChild(b); d.classList.add('x'); clearTimeout(d._k); d._k = setTimeout(() => this.toastDone(d), 2200); return; }
     const Q = this.tq || (this.tq = []);
     const i = Q.findIndex(x => x.t === t); if (i >= 0) { Q[i].n++; return; }
     Q.push({ t, n: 1 }); if (Q.length > 3) Q.shift();
     this.toastPump();
   }
   // drop queued toasts that match (e.g. a stale SACK FULL after unloading)
-  toastDrop(re) { if (this.tq) this.tq = this.tq.filter(x => !re.test(x.t)); for (const d of [...$('toasts').children]) if (re.test(d._t)) { clearTimeout(d._k); this.toastDone(d); } }
-  busyCard() { return $('reveal').classList.contains('on') || !!document.querySelector('#findCard.on'); }
+  toastDrop(re) { if (this.tq) this.tq = this.tq.filter(x => !re.test(x.t)); for (const d of this.toastEls()) if (re.test(d._t)) { clearTimeout(d._k); this.toastDone(d); } }
+  // the HUD sits under overlays: while the shop is open toasts go to a box above it, so ORDER DONE and
+  // friends are still seen
+  toastBox() {
+    if (!this.G.shopOpen) return $('toasts');
+    let b = $('toastsTop'); if (!b) { b = document.createElement('div'); b.id = 'toastsTop'; document.body.appendChild(b); }
+    return b;
+  }
+  toastEls() { const top = $('toastsTop'); return [...$('toasts').children, ...(top ? top.children : [])]; }
+  busyCard() { return !this.G.shopOpen && ($('reveal').classList.contains('on') || !!document.querySelector('#findCard.on')); }
   toastPump() {
-    const box = $('toasts'), max = this.G.touch ? 1 : 2, Q = this.tq || [];
+    const box = this.toastBox(), max = this.G.touch ? 1 : 2, Q = this.tq || [];
     // phones: one message at a time, and none while a reward card is up
     if (this.G.touch && this.busyCard() && Q.length) { clearTimeout(this.tpk); this.tpk = setTimeout(() => this.toastPump(), 600); return; }
     while (box.children.length < max && Q.length) {
@@ -137,13 +159,17 @@ export class UI {
     const u = this.rq && this.rq[0]; if (!u) return;
     // hold cards while paused, in a menu, or face to face with a Warden; they wait their turn
     const G = this.G; if (G.paused || G.menuOpen || G.shopOpen || (G.layers && G.layers.boss && G.layers.boss() && G.player.pos.z < -0.5)) { clearTimeout(this.rvk); this.rvk = setTimeout(() => this.revealNext(), 700); return; }
+    if (this.rvBusy) return; this.rvBusy = true;
+    this.callout(() => this.revealShow(u), 850, 'rv');
+  }
+  revealShow(u) {
     const el = $('reveal'); el.querySelector('img').src = iconURL(u.icon) || ''; el.querySelector('b').textContent = u.name;
     const where = u.kind === 'station' ? 'New station in camp' : u.kind === 'tab' ? `Workshop > ${u.name}` : '';
     const desc = this.G.touch ? String(u.desc || '').replace(/\.\s.*$/, '.') : u.desc;   // phones: one sentence
     el.querySelector('p').textContent = where && !/Workshop|camp/.test(u.desc) ? `${desc} (${where})` : desc;
     el.querySelector('.rk').textContent = u.label || 'UNLOCKED';
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); this.G.sfx.levelup?.();
-    setTimeout(() => { this.rq.shift(); el.classList.remove('on'); this.revealNext(); }, 4300);
+    setTimeout(() => { this.rq.shift(); this.rvBusy = false; el.classList.remove('on'); this.revealNext(); }, 4300);
   }
 
   goal() {

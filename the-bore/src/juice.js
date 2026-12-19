@@ -142,10 +142,11 @@ export class Juice {
     if (this.off || this.G.manual) return false;
     const G = this.G;
     G.sfx.clear?.(n);
-    popText(`LAYER ${n} CLEARED`, { x: innerWidth / 2, y: innerHeight * (G.touch ? 0.58 : 0.33) }, 'gold combo stamp', special ? 1000 : 1400, { slam: true });
     bump($('layer'), 1.7, 380);
     G.fx.screenFlash = Math.max(G.fx.screenFlash || 0, 0.12);
     G.buzz?.([12, 40, 24]);
+    const stamp = () => popText(`LAYER ${n} CLEARED`, { x: innerWidth / 2, y: innerHeight * (G.touch ? 0.58 : 0.33) }, 'gold combo stamp', special ? 1000 : 1400, { slam: true });
+    if (G.ui.callout) G.ui.callout(stamp, 700, 'stamp'); else stamp();
     return true;
   }
 

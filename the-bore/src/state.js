@@ -61,6 +61,7 @@ export function freshState() {
     rate: 0, rateAll: 0,          // smoothed credits per second, for offline earnings
     savedAt: 0,
     pos: null,         // last player position {x,y,z,yaw}
+    wall: null,        // per run: dug cells of the loaded walls (layers.js snapshot/restore); never kept through a prestige
     muted: false, musicOff: false,
     presets: [null, null, null],                 // permanent: saved Ball Lab recipes
     caches: { iron: 0, silver: 0, core: 0 },
